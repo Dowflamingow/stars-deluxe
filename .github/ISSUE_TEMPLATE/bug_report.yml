@@ -1,0 +1,100 @@
+name: Bug report
+description: Something in Stars Deluxe doesn't work or looks wrong.
+labels: ["bug", "beta"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing Stars Deluxe! One bug per report, please, and search the existing issues first.
+
+        **Never attach game files, keys, or ROM links** (they are removed on sight). A save file is fine only if it's your own playthrough.
+        Please don't report Stars Deluxe bugs to Azahar or other projects: they're ours.
+  - type: input
+    id: version
+    attributes:
+      label: Stars Deluxe version
+      description: From the release you downloaded, e.g. 0.1.0-beta.1
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android
+        - macOS
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and system version
+      placeholder: "AYN Thor, Android 13 / MacBook Air M2, macOS 15.5"
+    validations:
+      required: true
+  - type: dropdown
+    id: game
+    attributes:
+      label: Is the game Pokémon Ultra Sun with the v1.2 update installed?
+      options:
+        - "Yes"
+        - "No / not sure"
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of problem
+      options:
+        - Crash or freeze
+        - Visual (something drawn wrong)
+        - Controls / input
+        - Performance (slow, stutter, heat)
+        - Save problem
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where in the game
+      placeholder: "Route 5, Bag > TMs, during a battle against a trainer..."
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The buttons you pressed, in order, if you can.
+  - type: dropdown
+    id: often
+    attributes:
+      label: How often
+      options:
+        - Every time
+        - Sometimes
+        - Once
+  - type: textarea
+    id: settings
+    attributes:
+      label: Settings you changed from the defaults
+      description: Resolution, or lines you edited in usum-onescreen.ini (e.g. fps60 = off).
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Drag the files here. They are overwritten when the app starts again, so copy them before reopening it.
+        - Android: `StarsDeluxe/log/azahar_log.txt` and `StarsDeluxe/sdmc/usum-onescreen.log`
+        - macOS: `~/Library/Application Support/Stars Deluxe/log/azahar_log.txt` and `.../sdmc/usum-onescreen.log`
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshot or video
+      description: A photo of the screen is fine; a short video helps for motion or input bugs.

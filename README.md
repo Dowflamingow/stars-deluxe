@@ -1,0 +1,40 @@
+# Pokémon Stars Deluxe
+
+A single-screen, 16:9, HD modernization of Pokémon Ultra Sun for Android (AYN Thor Pro),
+with desktop builds for development. Unofficial fan project.
+
+- [docs/PLAYING.md](docs/PLAYING.md): install, controls, settings and known limits (for players).
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): feasibility assessment, chosen route, roadmap, risks.
+- [docs/PROTOTYPE.md](docs/PROTOTYPE.md): what has actually been run and what it showed.
+- `tools/`: scripts that start the game and drive it without touching the screen.
+
+**No game files are in this repository.** You need your own decrypted dump of Pokémon
+Ultra Sun (USA) and its v1.2 update in `game-files/`, which is ignored by git. Game
+binaries, extracted assets and keys must never be committed.
+
+Found a bug? Use this repository's Issues (the bug report form), not Azahar's or the
+upstream plugin's trackers: they don't support this modified build.
+
+## Licence
+
+The plugin and the tools are under the GNU GPL v3 (`LICENSE`; the plugin builds on USUM One
+Screen by tylergraydev, see `plugin/THIRD-PARTY.md` for CTRPluginFramework, libctru and other
+parts). The emulator changes in `emulator/stars-deluxe.patch` apply to Azahar, which is GPL v2
+or later; files added by the patch carry that licence. Nunito is under the SIL Open Font
+Licence.
+
+## Privacy
+
+No telemetry, no analytics, no update checks: the apps make no network connections on
+their own (Azahar's update check is compiled out of the macOS app and switched off in the
+Android app). The Android app still lists Azahar's `INTERNET` and network-state
+permissions, which only the emulated 3DS network would use if the game itself tried to go
+online (its online features aren't supported, and the multiplayer menu is hidden); during
+play the app holds no network socket at all.
+
+## Disclaimer
+
+Stars Deluxe is an unofficial, non-commercial fan project. It is not affiliated with or endorsed by
+Nintendo, The Pokémon Company, Creatures Inc., GAME FREAK inc. or the Azahar project. Pokémon and
+Pokémon Ultra Sun are trademarks of their owners. No game code, data or assets are included; you
+must use your own legally obtained copy.

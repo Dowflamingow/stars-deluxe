@@ -1,0 +1,29 @@
+Build/
+*.elf
+*.3gx
+
+# Never commit game files or keys
+*.3ds
+*.cia
+*.cxi
+*.cci
+*.bin
+*.zip
+*.7z
+*.rar
+aes_keys.txt
+analysis/private/
+
+# Host test binaries
+tests/build/
+
+# Python bytecode
+__pycache__/
+
+# Local agent sessions and notes (may name local files)
+.claude/
+.codex/
+
+# Toolchain packages cached by tools/build-plugin.sh
+.ci-pkgs/
+.rngscan/

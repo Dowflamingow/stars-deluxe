@@ -1,0 +1,297 @@
+# Changelog
+
+All notable changes to Stars Deluxe, one section per release
+([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style; versions are
+[SemVer](https://semver.org/) with pre-release tags).
+
+## [Unreleased]
+
+## [0.1.0-beta.1]
+
+The first public beta. Stars Deluxe plays your own copy of Pokémon Ultra Sun on one widescreen
+HD screen, with redrawn menus, cinematic battles and a 60 fps overworld. It is a customized
+Azahar emulator for Android and macOS plus a plugin that changes the game as it runs. No game
+files are included and none are modified.
+
+**What you need:** an Android device (Android 10 or newer) with buttons or a controller, or a Mac
+with Apple silicon (M1 or newer, macOS 13.4+); your own decrypted copy of **Pokémon Ultra Sun
+only**, with its **v1.2 update**. Setup, controls and troubleshooting are in PLAYING.md (in each zip).
+Installs over the closed-test builds (0.1.0-alpha.x); your saves stay.
+
+### Added
+- One-screen play: everything the game did on its bottom (touch) screen works with buttons on
+  the main screen, and with taps (phones) or clicks (Mac) on the HD screens.
+- HD redraws of the menus: X menu dock, Party and Summary (with Judge), Bag (with TMs, Rare
+  Candy level-up card and evolution items), Pokédex (lists, entries, habitat, search), PC boxes
+  (box picker, box options, markings, details), Poké Mart buy and sell, Options, Trainer
+  Passport, Battle Video, Ride Pager, move learning, nickname keyboard, dialogue and choices,
+  evolution messages, Battle Tree and Battle Royal screens.
+- Cinematic battles: compact plates with types and stat changes, a party strip, command and
+  move "diamonds" on the d-pad, toasts for battle messages, a Caught! card, and the HUD stepping
+  aside during attacks and Z-Moves. Battle Size (Medium / Small / Minimal) in the game's Options.
+- A 60 fps overworld (on by default; `fps60 = off` in `usum-onescreen.ini` turns it off).
+- An original title screen and title theme.
+- Optional speed-ups: instant text, faster battle messages and HP/EXP bars.
+- Quick save (R + Y in the overworld) and the PC from anywhere (optional shortcut).
+- L + R (Mac: F9) shows the game's own bottom screen in a corner, large, or hides it.
+- The app installs and updates the plugin itself; a plugin you replaced yourself is left alone.
+- A plain message when Stars Deluxe can't run (missing v1.2 update, another game), and the
+  game's bottom screen then shows so the plain game stays playable.
+- Bring your own save: a Checkpoint or JKSM backup of Ultra Sun (`main`) loads as is.
+- Graphics defaults per device: phones with a GPU below the AYN Thor's class start at 2x
+  resolution with no texture filter; Samsung Exynos (Xclipse) GPUs start without a texture
+  filter; Mali-G68 phones (Galaxy A16, A35 and others) start on OpenGL ES, since their Vulkan
+  driver closed the game at start. A value you set yourself stays.
+
+### Changed since the closed tests (0.1.0-alpha.11)
+- Android: if the game closes while starting on Vulkan, the app switches to OpenGL ES once, says
+  so, and starts the game again (Settings > Graphics > Graphics API switches back). Every start
+  counts now, a tap on the game in the list too.
+- The X menu stays in HD on slower phones: it stood aside for the game's own menu (shown in the
+  corner) at every X, as if L+R had been pressed (tester, Galaxy A35).
+- Phones and Mac: the title menu takes taps: a tap on Continue, Mystery Gift or Live Competition
+  moves the cursor there, a second tap picks it (Continue is chosen first, so one tap goes into
+  your save). Touch-only players couldn't get past it (tester, Galaxy S23 Ultra).
+
+### Known issues
+- Phones with mid-range GPUs (Galaxy A series and similar) run slower than the AYN Thor. Try
+  1x resolution in Settings > Graphics; `fps60 = off` gives the game's own 30 fps everywhere.
+- Photo Album, Pokémon Refresh, the maps and Festival Plaza show the game's own screen
+  (HD versions are planned). So do the Pokédex search's Shape picker, Poké Pelago, and the
+  Pokédex page after an evolution (press A to continue).
+- The Caught! card can draw black on some phones (seen on a Galaxy S23 Ultra); the catch works.
+- After some totem battles the original layout can flash for a moment during the fade to black.
+- No cutscene skip yet. No online play (Festival Plaza's Battle / Trade, Quick Link, QR Scanner).
+- Only Pokémon Ultra Sun (with the v1.2 update) works. Other games won't switch Stars Deluxe on.
+- Taps on phones and clicks on Mac are newer than button play: tell us where one doesn't work.
+
+## [0.1.0-alpha.11]
+
+Eleventh closed test build. Installs over alpha.10; your saves stay. Two fixes from your reports.
+
+### Fixed
+- Move learning names the right Pokémon: when the Pokémon learning a move wasn't first in the
+  party (switched in, or learning through Exp. Share), the HD page could show the first Pokémon's
+  name and moves, while the game applied the choice to the learner. It now finds the learner the
+  way the page already did after an evolution.
+- Without the v1.2 update (Stars Deluxe not active), the plain game now shows its bottom screen
+  in a corner after the "not active" notice, so the name keyboard at New Game and the touch menus
+  can be seen. Installing v1.2 is still what turns Stars Deluxe on.
+
+## [0.1.0-alpha.10]
+
+Tenth closed test build. Installs over alpha.9; your saves stay. One fix from your reports.
+
+### Fixed
+- After a catch with a full party, looking at a summary ("See ...'s summary" or "Check summary
+  of your party Pokémon") and going back no longer loses the HD screen: the "Where do you want to
+  send ...?" choices and the Caught! card come back as before.
+
+## [0.1.0-alpha.9]
+
+Ninth closed test build. Installs over alpha.8; your saves stay. Fixes from your reports since
+alpha.8, and taps on more screens. Real phone taps and real Mac clicks are still worth a word.
+
+### Changed
+- Experimental, opt-in: `edge_blur = off` in usum-onescreen.ini skips the game's soft blur along
+  the screen edges (upscaled by the emulator it shows as a ghosted border). Off by default for
+  the beta while more players try it.
+- The title screen shows the app's version at the bottom right (also on the Continue menu).
+- Rotom's questions: no "D-pad: choose" / "A Answer" hints under the answers (the gold row is
+  the choice, as in the other lists).
+- Learning a fifth move in battle: a card at the left shows the Pokémon (name and level) and the
+  highlighted move's description, as outside battle (it showed only the list and power).
+
+### Fixed
+- Battle: the foe's HP bar shows again while a move hits, also on a one-hit knockout (the plates
+  only came back at "fainted"; a foe's plate left before its bar had drained). Your own Pokémon's
+  bar drops when the hit lands, not after the turn.
+- Battle: picking the Pokémon already in battle showed an empty card and a dark panel behind the
+  list along with the note; the note now shows alone.
+- Battle: switching while trapped (Wrap, Bind, Mean Look...) says the Pokémon can't be switched
+  out, instead of retrying and then "The game didn't answer". Running while trapped taps Run once
+  (it was three times, audibly) and says "You can't escape!" as the game does.
+- Phones and Mac: the questions after a catch (give a nickname?) and in an evolution take taps.
+- Battle: a chosen command or move turns teal while it goes to the game (it gained "...").
+- Text in pills and chips stays inside its shape: type names (GRASS, PSYCHIC, FIGHTING...) on
+  the Party, summary, Bag, battle and Pokédex plates, the status chips (PAR, SLP...), the stat
+  stage chips (Atk+1) and the HA marks. Their letters were taller than the pill and ran over its
+  rim.
+- The X menu no longer shows every entry, locked ones too, for a moment the first time it opens.
+- Android: on a phone with a camera cutout, the HD layer sat half the cutout off the game's
+  picture (the game's own screens in their panel, such as Pokémon Refresh's help, were cut off at
+  one side and ran past the frame at the other; taps landed off by as much).
+- Android: on a nearly square screen (an unfolded Galaxy Z Fold) the HD text and menus ran off the
+  left edge; they now fit the game's picture, which has bars above and below there.
+- Rotom's answer box was cut off at its top and right edge.
+- Phones and Mac: learning a fifth move takes taps (a move or "Don't learn", then "Forget it" or
+  Back), in battle and with a TM.
+- Phones and Mac: the Ride Pager takes taps: a tap on a ride calls it. So do the Options: a tap
+  on a row picks it, on the left / right half of its value turns the value.
+- Phones and Mac: in the Party, Move's second step takes taps too (the Pokémon to swap with).
+- Bag: closing an item's menu (Cancel, B) no longer flashes a column of "Use" rows on the way out.
+- Phones and Mac: the Bag takes taps: a tap picks an item, a second tap on it opens its menu, a
+  tap on the menu chooses, and the pocket name's left / right half turns the pocket.
+- Phones and Mac: in battle, the Pokémon list takes taps: a tap on a Pokémon opens Switch /
+  Cancel, and a tap there chooses. So does the battle Bag: a tap picks an item, a second tap
+  uses it, a tap chooses the Pokémon it is for, and the ends of the pocket name turn the pocket.
+  In double battles and SOS battles a tap on a target card aims the move there.
+
+## [0.1.0-alpha.8]
+
+Eighth closed test build. Installs over alpha.7; your saves stay. Real phone taps and real Mac
+clicks are new and not tried on a device yet: please tell us how they work for you.
+
+### Changed
+- Phones with a GPU below the AYN Thor's class (Adreno under 730, older Mali, PowerVR, software
+  renderers) start at 2x resolution with no texture filter, instead of 4x with xBRZ. Settings you
+  changed yourself are kept.
+- Long choice lists (the Battle Tree's music, hairstyles) show small arrows on the list's top
+  and bottom edges while more choices are above or below; so does the Poké Mart's list.
+
+### Fixed
+- Phones and Mac: a tap (or click) no longer presses the game's hidden bottom screen while it is
+  hidden (tapping our "Pokémon" ran from the battle; in the field it could open the Pokédex, and
+  on the HD Bag, Party or PC it hit whatever game button lay underneath). Only the HD screens that
+  take taps get them; with the bottom screen shown (L+R), taps work on it as before. On the Mac,
+  clicks now reach the HD screens that take them (they were all held back while the bottom screen
+  was hidden).
+- Phones and Mac: a tap (or click) on the HD name keyboard types the key you touched. It used to
+  reach the game's own key under it, a little lower and narrower, so you had to touch below a key.
+- Phones and Mac: the overworld's choice lists (Yes / No, the Battle Tree's music and so on) take
+  a tap (or click) on a choice.
+- Phones and Mac: a tap (or click) on the overworld's message box moves the text on, as A does,
+  a tap on an X menu entry opens it, and in the Party a tap on a Pokémon opens its options and a
+  tap on an option chooses it.
+- Phones and Mac: in battle, a tap (or click) on Fight, Bag, Pokémon or Run, or on a move,
+  chooses it. Other battle screens still take the buttons.
+- Android: if the game closed while starting, the app no longer restarts it straight away on the
+  next launch (an endless loop on some setups); it stays on the home screen with a hint so you can
+  change the settings first.
+- Phones: the game now always plays in landscape (either way up). In portrait it showed the
+  original two-screen layout with our HD layer misplaced over it.
+
+## [0.1.0-alpha.7]
+
+Seventh closed test build. Installs over alpha.6; your saves stay.
+
+### Fixed
+- Rotom: "Rotom wants to talk" now names its key (D-pad Up); on Mac a click on the game also
+  starts the talk. When Rotom asks something, the answers are picked with the D-pad (any
+  direction) and A, shown on the box.
+- HD text now types at the game's Text Speed (Slow / Normal / Fast, or instantly with
+  `instant_text = on`) instead of one fixed speed that lagged behind Fast.
+- Battles: your Pokémon's HP no longer drops before the attack lands, and the foe's bar now
+  drains smoothly instead of jumping.
+- Long choice lists (hairstyles at the salon and the like) no longer jumble their rows while
+  scrolling.
+- 60 fps: turning around quickly while running no longer shows a frame of your character lying
+  on their side. Only the moment of the turn is corrected, so running stays smooth.
+- Mac: clicking on the game window no longer opens the Pokédex or other menus. Clicks only act on
+  the bottom screen when it is shown (for example in Pokémon Refresh).
+- Poké Finder (and Mantine Surf, the Photo Club camera): L+R no longer also resizes the bottom
+  screen window, since L/R are the game's own controls there (the shutter).
+
+### Added
+- Mac: F9 shows, enlarges or hides the bottom-screen window (like L+R on a controller), in every
+  scene, including the Poké Finder.
+
+### Changed
+- 60 fps: the people around you now animate at 60 too (they were kept at 30 to hide an arm
+  flicker, which is now fixed at its source), so towns and routes look smoother.
+
+## [0.1.0-alpha.6]
+
+Sixth closed test build: the 60 fps arm glitch. Installs over alpha.5; your saves stay.
+
+### Fixed
+- 60 fps: your character's right forearm (and other joints) no longer jumps for a single frame
+  while running (quick 180° turns showing a sideways frame had the same cause and should be gone
+  too: tell us if you still see it). The 60 fps smoothing
+  sometimes bent a joint up to 22.5° away from where the animation actually goes; it now follows
+  the animation's path. Smooth 60 fps movement stays as before.
+
+## [0.1.0-alpha.5]
+
+Fifth closed test build. Installs over alpha.4; your saves stay.
+
+### Added
+- `fps60_player = steady` in usum-onescreen.ini: your character's limbs at the game's own 30 while
+  60 fps is on, for anyone who sees the rare forearm or turn glitch (default stays `smooth`).
+
+### Fixed
+- Battles: after a knockout, the messages (EXP, level up, "wants to learn a move… forget a move?")
+  could all be hidden while the game waited for a button, so learning a move was nearly
+  impossible. They now always show; only Z-Move cut-scenes clear the screen.
+- Battles: the HP bars now really come back when a Pokémon takes damage (in alpha.4 they never
+  did: the damage check looked for the wrong part of the game's screen), and "... fainted!"
+  shows during the faint animation instead of after it.
+- Android: if the v1.2 update didn't install completely, the app no longer starts the game by
+  itself (it closed at load); it stays on the home screen so you can install the update again.
+- Mac: a v1.2 update that didn't install completely now gets a clear message ("install it again")
+  instead of the game closing at load.
+- 60 fps: the setting that keeps the people around you from flicking an arm now leaves your own
+  character's attached parts alone (it may have made your arm jitter in alpha.4).
+- Guide: Mac update steps, the "encrypted" error messages, and what to send if the app closes.
+
+### Known issues
+- At 60 fps your own character can still show a one-frame glitch of the right forearm, or a
+  sideways frame on a quick 180° turn while running. We're working on it; until then
+  `fps60_player = steady` avoids it (your character's limbs at 30, everything else at 60).
+
+## [0.1.0-alpha.4]
+
+Fourth closed test build (fixes from the alpha.3 reports). Installs over alpha.3; your saves stay.
+
+### Fixed
+- Mac: in full screen the HD text boxes and menus could go missing or show up seconds late
+  (until a screenshot or switching apps), and trailed behind when the window was moved.
+- The X menu could close by itself right after opening, when the game missed the X press: it
+  now presses X again for you. Also no more brief menu flash just after a quick save.
+- Battles: the HP bars now come back long enough to see the damage, and the EXP bar shows while
+  it fills at the end (the HUD still steps aside during attack animations).
+- People standing around (for example on Route 1 near the Iki Town gate) no longer flick an arm
+  forward and back for a moment while you walk (a 60 fps side effect).
+- Samsung phones with an Exynos (Xclipse) GPU, such as the Galaxy S24 outside the US: large
+  black and blue holes in the ground. The texture filter now defaults to none there (it broke the
+  ground textures); a filter you picked yourself stays.
+
+### Changed
+- The logs from **Export logs** (and the Mac log) now name the Stars Deluxe version.
+- The guide (PLAYING.md) is now in the Mac zip too, and explains: which Macs are supported (M1
+  or newer, macOS 13.4+), what to send if the Mac app won't open, the "encrypted" error messages,
+  and how to evolve Inkay on the Mac (right-drag up about 160 px and hold).
+- The Android zip's README links now point to files that are in the zip; no hidden `._` files
+  in the zips.
+
+## [0.1.0-alpha.3]
+
+### Fixed
+- Opening Pokémon, Options or Trainer Passport from the menu no longer flashes the game's own
+  screen for a moment before the HD screen appears.
+
+## [0.1.0-alpha.2]
+
+Second closed test build. Installs over alpha.1 (no uninstall needed); your saves stay.
+
+### Fixed
+- The title shows "STARTING…" while the game boots (15-30 s), so it no longer looks stuck.
+- Rotating the phone no longer brings the title screen back over the game.
+- Without the v1.2 update, a clear card now says Stars Deluxe is not active and why, at once
+  (before, the title waited a full minute with no explanation).
+- Mac: the game's Properties window no longer draws pages on top of each other.
+- Kukui's opening video call fills the whole width (the scene showed at the edges).
+- Changing the order of moves (Summary, A on a move) works: the game's own move list now shows
+  large instead of opening hidden behind the HD summary.
+
+## [0.1.0-alpha.1]
+
+A closed test for the Discord testers on Android, ahead of the public beta. It has everything
+listed under 0.1.0-beta.1 above, with the same known issues. Release-signed with the same key as
+the public builds, so 0.1.0-beta.1 and later install over it without uninstalling.
+
+Please report bugs in the Discord's bug channel: one bug per post, with the version, what you
+did, where in the game, what you saw, and the zip from **Export logs** in the in-game menu.
+
+[Unreleased]: https://github.com/bigslayerrr/stars-deluxe/compare/v0.1.0-beta.1...HEAD
+[0.1.0-beta.1]: https://github.com/bigslayerrr/stars-deluxe/releases/tag/v0.1.0-beta.1

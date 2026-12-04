@@ -1,0 +1,331 @@
+diff --git a/src/dynarmic/backend/arm64/a32_address_space.cpp b/src/dynarmic/backend/arm64/a32_address_space.cpp
+index bbdf925..e3a6cf3 100644
+--- a/src/dynarmic/backend/arm64/a32_address_space.cpp
++++ b/src/dynarmic/backend/arm64/a32_address_space.cpp
+@@ -5,6 +5,8 @@
+ 
+ #include "dynarmic/backend/arm64/a32_address_space.h"
+ 
++#include <cstring>
++
+ #include "dynarmic/backend/arm64/a32_jitstate.h"
+ #include "dynarmic/backend/arm64/abi.h"
+ #include "dynarmic/backend/arm64/devirtualize.h"
+@@ -182,7 +184,9 @@ IR::Block A32AddressSpace::GenerateIR(IR::LocationDescriptor descriptor) const {
+ }
+ 
+ void A32AddressSpace::InvalidateCacheRanges(const boost::icl::interval_set<u32>& ranges) {
+-    InvalidateBasicBlocks(block_ranges.InvalidateRanges(ranges));
++    const auto descriptors = block_ranges.InvalidateRanges(ranges);
++    MakeDormant(descriptors);
++    InvalidateBasicBlocks(descriptors);
+ }
+ 
+ void A32AddressSpace::EmitPrelude() {
+@@ -419,6 +423,52 @@ void A32AddressSpace::RegisterNewBasicBlock(const IR::Block& block, const Emitte
+     const A32::LocationDescriptor end_location{block.EndLocation()};
+     const auto range = boost::icl::discrete_interval<u32>::closed(descriptor.PC(), end_location.PC() - 1);
+     block_ranges.AddRange(range, descriptor);
++
++    // Remember the guest code this block was compiled from (whole words around [PC, end)).
++    const u32 start = descriptor.PC() & ~u32{3};
++    const u32 end = (end_location.PC() + 3) & ~u32{3};
++    if (end > start && end - start <= 64 * 1024) {
++        if (const auto hash = HashGuestSpan(start, end - start)) {
++            guest_spans[block.Location()] = GuestSpan{start, end - start, *hash};
++            return;
++        }
++    }
++    guest_spans.erase(block.Location());
++}
++
++std::optional<u64> A32AddressSpace::HashGuestSpan(u32 start, u32 size) const {
++    // Read through the page table when it is a plain one (fast: a full-cache check hashes every
++    // compiled block); otherwise, or for an unmapped page, through the code-read callback.
++    const bool direct = conf.page_table && !conf.absolute_offset_page_table && conf.page_table_pointer_mask_bits == 0;
++    u64 hash = 0x9E3779B97F4A7C15ull ^ (u64{start} << 32) ^ size;
++    for (u32 offset = 0; offset < size; offset += 4) {
++        const u32 vaddr = start + offset;
++        u32 value;
++        const std::uint8_t* page = direct ? (*conf.page_table)[vaddr >> A32::UserConfig::PAGE_BITS] : nullptr;
++        if (page) {
++            std::memcpy(&value, page + (vaddr & ((1u << A32::UserConfig::PAGE_BITS) - 1)), sizeof(value));
++        } else {
++            const auto word = conf.callbacks->MemoryReadCode(vaddr);
++            if (!word) {
++                return std::nullopt;
++            }
++            value = *word;
++        }
++        const std::optional<u32> word = value;
++        u64 x = hash ^ (u64{*word} + 0x9E3779B97F4A7C15ull + (u64{offset} << 32));
++        x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
++        x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
++        hash = x ^ (x >> 31);
++    }
++    return hash;
++}
++
++void A32AddressSpace::ReregisterBlock(IR::LocationDescriptor location, const GuestSpan& span) {
++    // The span covers the block's code rounded out to whole words: a slightly wider range, so a
++    // later invalidation can only drop the block more often, never less.
++    const A32::LocationDescriptor descriptor{location};
++    const auto range = boost::icl::discrete_interval<u32>::closed(descriptor.PC(), span.start + span.size - 1);
++    block_ranges.AddRange(range, location);
+ }
+ 
+ }  // namespace Dynarmic::Backend::Arm64
+diff --git a/src/dynarmic/backend/arm64/a32_address_space.h b/src/dynarmic/backend/arm64/a32_address_space.h
+index 3b9e9fb..d92255a 100644
+--- a/src/dynarmic/backend/arm64/a32_address_space.h
++++ b/src/dynarmic/backend/arm64/a32_address_space.h
+@@ -27,6 +27,8 @@ protected:
+     void EmitPrelude();
+     EmitConfig GetEmitConfig() override;
+     void RegisterNewBasicBlock(const IR::Block& block, const EmittedBlockInfo& block_info) override;
++    std::optional<u64> HashGuestSpan(u32 start, u32 size) const override;
++    void ReregisterBlock(IR::LocationDescriptor descriptor, const GuestSpan& span) override;
+ 
+     const A32::UserConfig conf;
+     BlockRangeInformation<u32> block_ranges;
+diff --git a/src/dynarmic/backend/arm64/a32_interface.cpp b/src/dynarmic/backend/arm64/a32_interface.cpp
+index 6b38c41..6a5e1c8 100644
+--- a/src/dynarmic/backend/arm64/a32_interface.cpp
++++ b/src/dynarmic/backend/arm64/a32_interface.cpp
+@@ -66,6 +66,12 @@ struct Jit::Impl final {
+         HaltExecution(HaltReason::CacheInvalidation);
+     }
+ 
++    void InvalidateChangedCode() {
++        std::unique_lock lock{invalidation_mutex};
++        invalidate_changed_code = true;
++        HaltExecution(HaltReason::CacheInvalidation);
++    }
++
+     void InvalidateCacheRange(std::uint32_t start_address, std::size_t length) {
+         std::unique_lock lock{invalidation_mutex};
+         invalid_cache_ranges.add(boost::icl::discrete_interval<u32>::closed(start_address, static_cast<u32>(start_address + length - 1)));
+@@ -137,10 +143,16 @@ private:
+                 current_address_space.ClearCache();
+ 
+                 invalidate_entire_cache = false;
++                invalidate_changed_code = false;
+                 invalid_cache_ranges.clear();
+                 return;
+             }
+ 
++            if (invalidate_changed_code) {
++                current_address_space.InvalidateChangedBlocks();
++                invalidate_changed_code = false;
++            }
++
+             if (!invalid_cache_ranges.empty()) {
+                 current_address_space.InvalidateCacheRanges(invalid_cache_ranges);
+ 
+@@ -161,6 +173,7 @@ private:
+     std::mutex invalidation_mutex;
+     boost::icl::interval_set<u32> invalid_cache_ranges;
+     bool invalidate_entire_cache = false;
++    bool invalidate_changed_code = false;
+ };
+ 
+ Jit::Jit(UserConfig conf)
+@@ -180,6 +193,10 @@ void Jit::ClearCache() {
+     impl->ClearCache();
+ }
+ 
++void Jit::InvalidateChangedCode() {
++    impl->InvalidateChangedCode();
++}
++
+ void Jit::InvalidateCacheRange(std::uint32_t start_address, std::size_t length) {
+     impl->InvalidateCacheRange(start_address, length);
+ }
+diff --git a/src/dynarmic/backend/arm64/address_space.cpp b/src/dynarmic/backend/arm64/address_space.cpp
+index 2c7ae77..4c244c5 100644
+--- a/src/dynarmic/backend/arm64/address_space.cpp
++++ b/src/dynarmic/backend/arm64/address_space.cpp
+@@ -64,6 +64,9 @@ CodePtr AddressSpace::GetOrEmit(IR::LocationDescriptor descriptor) {
+     if (CodePtr block_entry = Get(descriptor)) {
+         return block_entry;
+     }
++    if (CodePtr block_entry = TryRevive(descriptor)) {
++        return block_entry;
++    }
+ 
+     IR::Block ir_block = GenerateIR(descriptor);
+     const EmittedBlockInfo block_info = Emit(std::move(ir_block));
+@@ -89,7 +92,68 @@ void AddressSpace::InvalidateBasicBlocks(const tsl::robin_set<IR::LocationDescri
+     ProtectCodeMemory();
+ }
+ 
++void AddressSpace::MakeDormant(const tsl::robin_set<IR::LocationDescriptor>& descriptors) {
++    for (const auto& descriptor : descriptors) {
++        const auto iter = block_entries.find(descriptor);
++        if (iter != block_entries.end() && guest_spans.find(descriptor) != guest_spans.end()) {
++            dormant_entries[descriptor] = iter->second;
++        }
++    }
++}
++
++CodePtr AddressSpace::TryRevive(IR::LocationDescriptor descriptor) {
++    const auto dormant_iter = dormant_entries.find(descriptor);
++    if (dormant_iter == dormant_entries.end()) {
++        return nullptr;
++    }
++    const CodePtr entry_point = dormant_iter->second;
++    dormant_entries.erase(dormant_iter);
++
++    const auto span_iter = guest_spans.find(descriptor);
++    if (span_iter == guest_spans.end()) {
++        return nullptr;
++    }
++    const GuestSpan span = span_iter->second;
++    const auto hash = HashGuestSpan(span.start, span.size);
++    if (!hash || *hash != span.hash) {
++        return nullptr;
++    }
++    auto info_iter = block_infos.find(entry_point);
++    if (info_iter == block_infos.end()) {
++        return nullptr;
++    }
++
++    UnprotectCodeMemory();
++    block_entries.insert({descriptor, entry_point});
++    Link(info_iter.value());
++    RelinkForDescriptor(descriptor, entry_point);
++    mem.invalidate(reinterpret_cast<u32*>(entry_point), info_iter->second.size);
++    ProtectCodeMemory();
++
++    ReregisterBlock(descriptor, span);
++    return entry_point;
++}
++
++void AddressSpace::InvalidateChangedBlocks() {
++    tsl::robin_set<IR::LocationDescriptor> changed;
++    for (const auto& [descriptor, entry_point] : block_entries) {
++        const auto span = guest_spans.find(descriptor);
++        if (span == guest_spans.end()) {
++            changed.insert(descriptor);
++            continue;
++        }
++        const auto hash = HashGuestSpan(span->second.start, span->second.size);
++        if (!hash || *hash != span->second.hash) {
++            changed.insert(descriptor);
++        }
++    }
++    MakeDormant(changed);
++    InvalidateBasicBlocks(changed);
++}
++
+ void AddressSpace::ClearCache() {
++    guest_spans.clear();
++    dormant_entries.clear();
+     block_entries.clear();
+     reverse_block_entries.clear();
+     block_infos.clear();
+@@ -116,6 +180,7 @@ EmittedBlockInfo AddressSpace::Emit(IR::Block block) {
+ 
+     EmittedBlockInfo block_info = EmitArm64(code, std::move(block), GetEmitConfig(), fastmem_manager);
+ 
++    dormant_entries.erase(block.Location());
+     ASSERT(block_entries.insert({block.Location(), block_info.entry_point}).second);
+     ASSERT(reverse_block_entries.insert({block_info.entry_point, block.Location()}).second);
+     ASSERT(block_infos.insert({block_info.entry_point, block_info}).second);
+diff --git a/src/dynarmic/backend/arm64/address_space.h b/src/dynarmic/backend/arm64/address_space.h
+index 835566b..f3b4079 100644
+--- a/src/dynarmic/backend/arm64/address_space.h
++++ b/src/dynarmic/backend/arm64/address_space.h
+@@ -39,10 +39,23 @@ public:
+ 
+     CodePtr GetOrEmit(IR::LocationDescriptor descriptor);
+ 
++    // Stars Deluxe: blocks dropped by a guest cache invalidation are kept ("dormant") with a hash of
++    // the guest code they were compiled from. If the same bytes are back at the same address when
++    // the block is next needed (a code module unloaded and loaded again), the compiled block is
++    // relinked instead of translated and emitted again. Any byte changed: compiled afresh.
++    struct GuestSpan {
++        u32 start;
++        u32 size;
++        u64 hash;
++    };
++
+     void InvalidateBasicBlocks(const tsl::robin_set<IR::LocationDescriptor>& descriptors);
+ 
+     void ClearCache();
+ 
++    // Drops (to dormant) only the blocks whose guest code no longer matches its hash.
++    void InvalidateChangedBlocks();
++
+     void DumpDisassembly() const;
+ 
+ protected:
+@@ -61,6 +74,11 @@ protected:
+ #endif
+     }
+ 
++    virtual std::optional<u64> HashGuestSpan(u32 start, u32 size) const { return std::nullopt; }
++    virtual void ReregisterBlock(IR::LocationDescriptor, const GuestSpan&) {}
++    void MakeDormant(const tsl::robin_set<IR::LocationDescriptor>& descriptors);
++    CodePtr TryRevive(IR::LocationDescriptor descriptor);
++
+     size_t GetRemainingSize();
+     EmittedBlockInfo Emit(IR::Block ir_block);
+     void Link(EmittedBlockInfo& block);
+@@ -79,6 +97,8 @@ protected:
+     std::map<CodePtr, IR::LocationDescriptor> reverse_block_entries;
+     tsl::robin_map<CodePtr, EmittedBlockInfo> block_infos;
+     tsl::robin_map<IR::LocationDescriptor, tsl::robin_set<CodePtr>> block_references;
++    tsl::robin_map<IR::LocationDescriptor, GuestSpan> guest_spans;
++    tsl::robin_map<IR::LocationDescriptor, CodePtr> dormant_entries;
+ 
+     ExceptionHandler exception_handler;
+     FastmemManager fastmem_manager;
+diff --git a/src/dynarmic/backend/riscv64/a32_interface.cpp b/src/dynarmic/backend/riscv64/a32_interface.cpp
+index dac4d2d..e2e87ec 100644
+--- a/src/dynarmic/backend/riscv64/a32_interface.cpp
++++ b/src/dynarmic/backend/riscv64/a32_interface.cpp
+@@ -158,6 +158,10 @@ void Jit::ClearCache() {
+     impl->ClearCache();
+ }
+ 
++void Jit::InvalidateChangedCode() {
++    impl->ClearCache();
++}
++
+ void Jit::InvalidateCacheRange(u32 start_address, std::size_t length) {
+     impl->InvalidateCacheRange(start_address, length);
+ }
+diff --git a/src/dynarmic/backend/x64/a32_interface.cpp b/src/dynarmic/backend/x64/a32_interface.cpp
+index d690aad..e2aa94a 100644
+--- a/src/dynarmic/backend/x64/a32_interface.cpp
++++ b/src/dynarmic/backend/x64/a32_interface.cpp
+@@ -284,6 +284,10 @@ void Jit::ClearCache() {
+     impl->ClearCache();
+ }
+ 
++void Jit::InvalidateChangedCode() {
++    impl->ClearCache();
++}
++
+ void Jit::InvalidateCacheRange(std::uint32_t start_address, std::size_t length) {
+     impl->InvalidateCacheRange(start_address, length);
+ }
+diff --git a/src/dynarmic/interface/A32/a32.h b/src/dynarmic/interface/A32/a32.h
+index e1c5b40..6c8df1d 100644
+--- a/src/dynarmic/interface/A32/a32.h
++++ b/src/dynarmic/interface/A32/a32.h
+@@ -47,6 +47,13 @@ public:
+      */
+     void InvalidateCacheRange(std::uint32_t start_address, std::size_t length);
+ 
++    /**
++     * Stars Deluxe: like ClearCache for a guest "invalidate the entire instruction cache", but only
++     * drops blocks whose guest code has changed since they were compiled (backends without code
++     * hashes clear the whole cache).
++     */
++    void InvalidateChangedCode();
++
+     /**
+      * Reset CPU state to state at startup. Does not clear code cache.
+      * Cannot be called from a callback.

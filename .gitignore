@@ -1,0 +1,24 @@
+# Copyrighted game data, keys and saves: never commit
+/game-files/
+*.3ds
+*.cia
+*.cci
+*.cxi
+*.app
+*.3dsx
+*.zcci
+*.zcia
+*.sav
+aes_keys.txt
+seeddb.bin
+.DS_Store
+._*
+
+# Local toolchain, emulator builds and runtime data
+/.local/
+
+# Agent worktrees
+/.claude/
+
+# Release packages (tools/package.sh)
+/dist/

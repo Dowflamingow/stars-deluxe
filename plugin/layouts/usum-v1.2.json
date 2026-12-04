@@ -1,0 +1,689 @@
+{
+  "game": "Pokemon Ultra Sun 00040000001B5000 v2048 (0x0800)",
+  "measured": "2026-11-02, Azahar instance, early save (Route 2, 6 Pokemon, no Z-Crystal)",
+  "coordinates": "bottom-screen pixels, x 0-319, y 0-239. rect = [x0, y0, x1, y1] inclusive. tap = the point that was tapped to verify; use it.",
+  "verified_values": {
+    "tap": "a tap at this point produced the result in 'does' (evidence = screenshot names in analysis/private/shots/, not in git, plus scene log)",
+    "measured": "bounds measured from a screenshot, NOT tapped on purpose (would change game state); 'why' says why",
+    "none": "tapped, nothing happens (listed so Phase 2 avoids it)"
+  },
+  "screens": {
+    "ride_pager": {
+      "scene": "FieldRo (FieldMenu Pager object open)",
+      "reach": "Y in the field after receiving the Ride Pager",
+      "buttons": {
+        "row_0": {"rect": [59, 1, 313, 28], "tap": [180, 15], "does": "selects this visible Ride Pager row (mount, dismount or fly map)", "verified": "tap", "evidence": "2026-11-09 postgame research: row tap seen; docs/RIDE-PAGER.md"},
+        "plus_0": {"rect": [31, 2, 56, 27], "tap": [44, 15], "does": "opens D-pad registration dialog; tile selection unverified", "verified": "measured", "evidence": "rp-35-plus on row 3; other rows measured from pitch"},
+        "row_1": {"rect": [59, 31, 313, 58], "tap": [180, 45], "does": "selects this visible Ride Pager row (mount, dismount or fly map)", "verified": "measured", "evidence": "2026-11-09 postgame research: 30 px row pitch; this row was not tapped; docs/RIDE-PAGER.md"},
+        "plus_1": {"rect": [31, 32, 56, 57], "tap": [44, 45], "does": "opens D-pad registration dialog; tile selection unverified", "verified": "measured", "evidence": "rp-35-plus on row 3; other rows measured from pitch"},
+        "row_2": {"rect": [59, 61, 313, 88], "tap": [180, 75], "does": "selects this visible Ride Pager row (mount, dismount or fly map)", "verified": "measured", "evidence": "2026-11-09 postgame research: 30 px row pitch; this row was not tapped; docs/RIDE-PAGER.md"},
+        "plus_2": {"rect": [31, 62, 56, 87], "tap": [44, 75], "does": "opens D-pad registration dialog; tile selection unverified", "verified": "measured", "evidence": "rp-35-plus on row 3; other rows measured from pitch"},
+        "row_3": {"rect": [59, 91, 313, 118], "tap": [180, 105], "does": "selects this visible Ride Pager row (mount, dismount or fly map)", "verified": "tap", "evidence": "2026-11-09 postgame research: row tap seen; docs/RIDE-PAGER.md"},
+        "plus_3": {"rect": [31, 92, 56, 117], "tap": [44, 105], "does": "opens D-pad registration dialog; tile selection unverified", "verified": "tap", "evidence": "rp-35-plus on row 3; other rows measured from pitch"},
+        "row_4": {"rect": [59, 121, 313, 148], "tap": [180, 135], "does": "selects this visible Ride Pager row (mount, dismount or fly map)", "verified": "measured", "evidence": "2026-11-09 postgame research: 30 px row pitch; this row was not tapped; docs/RIDE-PAGER.md"},
+        "plus_4": {"rect": [31, 122, 56, 147], "tap": [44, 135], "does": "opens D-pad registration dialog; tile selection unverified", "verified": "measured", "evidence": "rp-35-plus on row 3; other rows measured from pitch"},
+        "row_5": {"rect": [59, 151, 313, 178], "tap": [180, 165], "does": "selects this visible Ride Pager row (mount, dismount or fly map)", "verified": "measured", "evidence": "2026-11-09 postgame research: 30 px row pitch; this row was not tapped; docs/RIDE-PAGER.md"},
+        "plus_5": {"rect": [31, 152, 56, 177], "tap": [44, 165], "does": "opens D-pad registration dialog; tile selection unverified", "verified": "measured", "evidence": "rp-35-plus on row 3; other rows measured from pitch"},
+        "row_6": {"rect": [59, 181, 313, 208], "tap": [180, 195], "does": "selects this visible Ride Pager row (mount, dismount or fly map)", "verified": "tap", "evidence": "2026-11-09 postgame research: row tap seen; docs/RIDE-PAGER.md"},
+        "plus_6": {"rect": [31, 182, 56, 207], "tap": [44, 195], "does": "opens D-pad registration dialog; tile selection unverified", "verified": "measured", "evidence": "rp-35-plus on row 3; other rows measured from pitch"},
+        "back": {"rect": [0, 205, 28, 239], "tap": [14, 224], "does": "closes the Ride Pager", "verified": "tap", "evidence": "rp-01-pager and Back tap, 2026-11-09; docs/RIDE-PAGER.md"}
+      },
+      "notes": ["Seven visible rows on the postgame save; no scrolling. Names/IDs and reduced lists need another save.", "Availability probe (290,30r+15), registered probe (44,30r+15).", "Native registration is omitted: choosing a D-pad tile was not tested."]
+    },
+    "pelago": {
+      "scene": "main:0064787C + Resort CRO",
+      "buttons": {
+        "previous": {
+          "rect": [
+            6,
+            100,
+            26,
+            140
+          ],
+          "tap": [
+            16,
+            120
+          ],
+          "does": "previous isle (left direction needs emulator verification)",
+          "verified": "tap",
+          "evidence": "rp-leave/rp-p1; task brief supplies both arrow taps; original research did not exercise previous"
+        },
+        "next": {
+          "rect": [
+            294,
+            100,
+            314,
+            140
+          ],
+          "tap": [
+            303,
+            120
+          ],
+          "does": "next isle",
+          "verified": "tap",
+          "evidence": "rp-leave/rp-p1; task brief supplies both arrow taps; original research did not exercise previous"
+        },
+        "mohn": {
+          "rect": [
+            288,
+            210,
+            319,
+            238
+          ],
+          "tap": [
+            300,
+            222
+          ],
+          "does": "opens Mohn menu",
+          "verified": "tap",
+          "evidence": "rp-leave/rp-p1; task brief supplies both arrow taps; original research did not exercise previous"
+        },
+        "back": {
+          "rect": [
+            0,
+            214,
+            33,
+            239
+          ],
+          "tap": [
+            16,
+            223
+          ],
+          "does": "asks to leave",
+          "verified": "tap",
+          "evidence": "rp-leave/rp-p1; task brief supplies both arrow taps; original research did not exercise previous"
+        },
+        "yes": {
+          "rect": [
+            16,
+            78,
+            303,
+            104
+          ],
+          "tap": [
+            160,
+            92
+          ],
+          "does": "confirm leaving; follow with A",
+          "verified": "tap",
+          "evidence": "rp-leave/rp-p1; task brief supplies both arrow taps; original research did not exercise previous"
+        }
+      },
+      "notes": [
+        "Only isle controls; not a native copy of the touch playgrounds."
+      ]
+    },
+    "field": {
+      "scene": "FieldRo",
+      "reach": "overworld, X menu closed",
+      "buttons": {
+        "rotom_face": {"rect": [113, 0, 207, 89], "tap": [160, 35], "does": "opens the Pokedex (scene Zukan)", "verified": "tap", "evidence": "re5-f-rotom, re5-f-rotom2; also (160,5); log scene: Zukan"},
+        "map": {"rect": [29, 84, 290, 231], "tap": [160, 100], "does": "opens the Town Map (scene TownMap)", "verified": "tap", "evidence": "re5-f-edge-160-100; also (60,200) and (280,110); log scene: TownMap"},
+        "rotom_eye_left": {"rect": [56, 17, 116, 80], "tap": [86, 48], "does": "starts a Rotom chat while Rotom wants to talk (its applet shows animation 0x5C, docs/ROTOM-FIELD.md); otherwise nothing", "verified": "tap", "evidence": "re5-f-edge-86-48, also (40,40): nothing; w62 tap2 (2026-11-02): with Rotom ready, the chat 'Heya, Tyler, how're you doing?' opened"},
+        "rotom_eye_right": {"rect": [203, 17, 263, 80], "tap": [233, 48], "does": "nothing", "verified": "none", "evidence": "re5-f-edge-233-48"},
+        "player_marker": {"rect": [150, 148, 169, 167], "tap": [160, 160], "does": "nothing (the map around it opens the Town Map)", "verified": "none", "evidence": "re5-f-map, re5-f-pt-160-160 (tried twice)"},
+        "frame_outside_map": {"rect": null, "tap": [300, 225], "does": "nothing", "verified": "none", "evidence": "re5-f-pt-300-225"}
+      },
+      "notes": ["map rect is the visible map window from pixels; taps inside it except the player marker opened the Town Map at 3 of 3 points tried"]
+    },
+    "rotom_chat": {
+      "scene": "FieldRo (Rotom's screen)",
+      "reach": "a Rotom chat with two answers: field.rotom_eye_left while Rotom wants to talk, or a chat the game starts itself (docs/ROTOM-FIELD.md)",
+      "buttons": {
+        "answer_1": {"rect": [102, 123, 309, 147], "tap": [210, 135], "does": "picks the first answer; Rotom says its reply", "verified": "tap", "evidence": "w62 tap2, ans1 (2026-11-02): 'I'm doing fine!' taken, Rotom applet +0xC8 2 -> 1 -> 0"},
+        "answer_2": {"rect": [102, 151, 309, 175], "tap": [210, 162], "does": "picks the second answer; Rotom says its reply", "verified": "tap", "evidence": "w62 live-down -> ans2-verify (2026-11-02): 'Cute Pokemon!' taken, Rotom replied 'Oh, nizzze! ...', applet +0xC8 2 -> 1"}
+      },
+      "notes": ["Rotom's line is in the text box at y 179-239; B does not end a chat"]
+    },
+    "rotom_loto": {
+      "scene": "FieldRo (Rotom's screen)",
+      "reach": "Roto Loto: field.rotom_eye_left while Rotom wants to talk, when Rotom picks the Roto Loto over a chat (docs/ROTOM-FIELD.md)",
+      "buttons": {
+        "text_box": {"rect": [0, 179, 319, 239], "tap": [160, 210], "does": "goes on from Rotom's line ('It's Roto Loto time!', 'That's an amazing power!', the power's description); after the last one the field's map is back here, so a second tap opens the Town Map", "verified": "tap", "evidence": "w62 loto2 -> loto3, loto4 -> loto51/53, loto53 -> loto61 (2026-11-02); applet +0x100 3 -> 5, 7 -> 8 -> 9, 9 -> 0"},
+        "reel": {"rect": [100, 80, 220, 230], "tap": [160, 150], "does": "stops the spinning reel (applet +0x100 5 -> 6)", "verified": "tap", "evidence": "w62 loto3 -> loto4 (2026-11-02): Roto Prize Money"}
+      },
+      "notes": ["the applet takes any touch while +0x100 is not 0 (FieldMenu 0x7F72C0); these are the points tried"]
+    },
+    "town_map": {
+      "scene": "TownMap",
+      "reach": "field: tap the map",
+      "buttons": {
+        "back": {"rect": [0, 210, 33, 239], "tap": [16, 224], "does": "back to the field (scene FieldRo)", "verified": "tap", "evidence": "re5-map-back"},
+        "zoom": {"rect": [284, 19, 313, 48], "tap": [298, 33], "does": "toggles zoom (Y)", "verified": "tap", "evidence": "re5-map-zoom (in, tapped at 298,47), re5-map-zoomout (out)"},
+        "prev_island": {"rect": [8, 111, 20, 128], "tap": [14, 120], "does": "previous island/area", "verified": "tap", "evidence": "re5-map-left; also (10,120)"},
+        "next_island": {"rect": [299, 111, 311, 128], "tap": [305, 120], "does": "next island/area", "verified": "tap", "evidence": "re5-map-right2; also (306,131)"}
+      },
+      "notes": ["arrow rects are the drawn glyphs; taps up to ~11 px below them (y 131) still worked"]
+    },
+    "pokedex_top": {
+      "scene": "Zukan",
+      "reach": "field: Rotom face, or X menu: Pokedex",
+      "buttons": {
+        "alola_dex": {"rect": [20, 26, 309, 53], "tap": [164, 39], "does": "opens the Alola Pokedex list", "verified": "tap", "evidence": "re5-dex-alola"},
+        "island_dex_1": {"rect": [27, 63, 309, 88], "tap": [168, 75], "does": "opens the Melemele Pokedex grid", "verified": "tap", "evidence": "re5-dex-melemele"},
+        "island_dex_2": {"rect": [29, 95, 307, 116], "tap": [168, 105], "does": "locked in this save: nothing", "verified": "none", "evidence": "re5-dex-locked1"},
+        "island_dex_3": {"rect": [29, 125, 307, 146], "tap": [168, 135], "does": "locked in this save (same row style as island_dex_2)", "verified": "measured", "why": "locked row; island_dex_2 shows locked rows do nothing"},
+        "island_dex_4": {"rect": [29, 155, 307, 176], "tap": [168, 165], "does": "locked in this save (same row style as island_dex_2)", "verified": "measured", "why": "locked row"},
+        "evaluation": {"rect": [60, 191, 309, 212], "tap": [184, 201], "does": "Rotom asks which Pokedex to evaluate (B cancels)", "verified": "tap", "evidence": "re5-dex-eval (top screen shows the question)"},
+        "back": {"rect": [0, 212, 31, 234], "tap": [15, 223], "does": "leaves the Pokedex (to the field or the X menu, wherever it was opened from); from a list it goes back to this screen", "verified": "tap", "evidence": "re5-dex-exit2 (log Zukan -> FieldRo), re5-x-dexback (X menu), re5-dex-back1/back2 (list -> top)"}
+      },
+      "notes": ["row colour is fixed per row, not a selection highlight; the red arrow is the cursor", "rows 2-4 are locked (blank) in this save"]
+    },
+    "box": {
+      "scene": "Box",
+      "reach": "field: A at a Pokemon Center PC (start point pc). Box view, nothing held, no menu (docs/RE6-boxes.md)",
+      "buttons": {
+        "slot_0": {"rect": [8, 58, 39, 86], "tap": [24, 72], "does": "box slot 0 (row 0, column 0): cursor 0; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_1": {"rect": [40, 58, 71, 86], "tap": [56, 72], "does": "box slot 1 (row 0, column 1): cursor 1; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_2": {"rect": [72, 58, 103, 86], "tap": [88, 72], "does": "box slot 2 (row 0, column 2): cursor 2; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_3": {"rect": [104, 58, 135, 86], "tap": [120, 72], "does": "box slot 3 (row 0, column 3): cursor 3; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_4": {"rect": [136, 58, 167, 86], "tap": [152, 72], "does": "box slot 4 (row 0, column 4): cursor 4; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_5": {"rect": [168, 58, 199, 86], "tap": [184, 72], "does": "box slot 5 (row 0, column 5): cursor 5; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_6": {"rect": [8, 87, 39, 115], "tap": [24, 101], "does": "box slot 6 (row 1, column 0): cursor 6; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_7": {"rect": [40, 87, 71, 115], "tap": [56, 101], "does": "box slot 7 (row 1, column 1): cursor 7; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_8": {"rect": [72, 87, 103, 115], "tap": [88, 101], "does": "box slot 8 (row 1, column 2): cursor 8; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_9": {"rect": [104, 87, 135, 115], "tap": [120, 101], "does": "box slot 9 (row 1, column 3): cursor 9; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_10": {"rect": [136, 87, 167, 115], "tap": [152, 101], "does": "box slot 10 (row 1, column 4): cursor 10; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_11": {"rect": [168, 87, 199, 115], "tap": [184, 101], "does": "box slot 11 (row 1, column 5): cursor 11; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_12": {"rect": [8, 116, 39, 144], "tap": [24, 130], "does": "box slot 12 (row 2, column 0): cursor 12; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_13": {"rect": [40, 116, 71, 144], "tap": [56, 130], "does": "box slot 13 (row 2, column 1): cursor 13; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_14": {"rect": [72, 116, 103, 144], "tap": [88, 130], "does": "box slot 14 (row 2, column 2): cursor 14; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_15": {"rect": [104, 116, 135, 144], "tap": [120, 130], "does": "box slot 15 (row 2, column 3): cursor 15; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_16": {"rect": [136, 116, 167, 144], "tap": [152, 130], "does": "box slot 16 (row 2, column 4): cursor 16; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_17": {"rect": [168, 116, 199, 144], "tap": [184, 130], "does": "box slot 17 (row 2, column 5): cursor 17; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_18": {"rect": [8, 145, 39, 173], "tap": [24, 159], "does": "box slot 18 (row 3, column 0): cursor 18; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_19": {"rect": [40, 145, 71, 173], "tap": [56, 159], "does": "box slot 19 (row 3, column 1): cursor 19; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_20": {"rect": [72, 145, 103, 173], "tap": [88, 159], "does": "box slot 20 (row 3, column 2): cursor 20; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_21": {"rect": [104, 145, 135, 173], "tap": [120, 159], "does": "box slot 21 (row 3, column 3): cursor 21; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_22": {"rect": [136, 145, 167, 173], "tap": [152, 159], "does": "box slot 22 (row 3, column 4): cursor 22; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_23": {"rect": [168, 145, 199, 173], "tap": [184, 159], "does": "box slot 23 (row 3, column 5): cursor 23; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_24": {"rect": [8, 174, 39, 202], "tap": [24, 188], "does": "box slot 24 (row 4, column 0): cursor 24; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_25": {"rect": [40, 174, 71, 202], "tap": [56, 188], "does": "box slot 25 (row 4, column 1): cursor 25; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_26": {"rect": [72, 174, 103, 202], "tap": [88, 188], "does": "box slot 26 (row 4, column 2): cursor 26; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_27": {"rect": [104, 174, 135, 202], "tap": [120, 188], "does": "box slot 27 (row 4, column 3): cursor 27; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_28": {"rect": [136, 174, 167, 202], "tap": [152, 188], "does": "box slot 28 (row 4, column 4): cursor 28; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "slot_29": {"rect": [168, 174, 199, 202], "tap": [184, 188], "does": "box slot 29 (row 4, column 5): cursor 29; opens box_menu if a Pokemon is there; while holding one, drops it here (swaps with one already there)", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 tap1, tapdrop, sw1"},
+        "party_0": {"rect": [216, 57, 261, 96], "tap": [238, 76], "does": "party slot 0 (cursor 30; the game compacts the party, so empty slots are at the end); as box slots", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 pmenu, pdrop"},
+        "party_1": {"rect": [266, 77, 311, 116], "tap": [288, 96], "does": "party slot 1 (cursor 31; the game compacts the party, so empty slots are at the end); as box slots", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 pmenu, pdrop"},
+        "party_2": {"rect": [216, 102, 261, 141], "tap": [238, 121], "does": "party slot 2 (cursor 32; the game compacts the party, so empty slots are at the end); as box slots", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 pmenu, pdrop"},
+        "party_3": {"rect": [266, 122, 311, 161], "tap": [288, 141], "does": "party slot 3 (cursor 33; the game compacts the party, so empty slots are at the end); as box slots", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 pmenu, pdrop"},
+        "party_4": {"rect": [216, 147, 261, 186], "tap": [238, 166], "does": "party slot 4 (cursor 34; the game compacts the party, so empty slots are at the end); as box slots", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 pmenu, pdrop"},
+        "party_5": {"rect": [266, 167, 311, 206], "tap": [288, 186], "does": "party slot 5 (cursor 35; the game compacts the party, so empty slots are at the end); as box slots", "verified": "tap", "evidence": "p26 taptest: a tap moved the game cursor (BoxLowBgDraw +0xDC) to this index; an occupied slot also opened box_menu; re6 pmenu, pdrop"},
+        "prev_box": {"rect": [6, 33, 20, 49], "tap": [13, 41], "does": "previous box (Box 1 wraps to the last unlocked box)", "verified": "tap", "evidence": "re6 boxl (Box 1 -> Box 8, tray 0 -> 7)"},
+        "next_box": {"rect": [184, 33, 198, 49], "tap": [191, 41], "does": "next box", "verified": "tap", "evidence": "re6 box2t (Box 1 -> Box 2, tray 0 -> 1); L/R do not change boxes"},
+        "box_list": {"rect": [56, 206, 140, 239], "tap": [95, 222], "does": "all-boxes view (cursor 38)", "verified": "measured", "why": "not needed by the native screen; not tapped"},
+        "back": {"rect": [0, 214, 31, 239], "tap": [16, 226], "does": "leaves the PC (as B: straight to the field, no save question on this save)", "verified": "measured", "why": "B is used instead; not tapped"}
+      },
+      "notes": ["slot rects are the 32x29 grid cells around the icons, measured from screenshots; taps at the cell centres were verified for all 36 slots", "cursor indices: 0-29 box slots, 30-35 party, 36 box name, 38 the box list button (docs/RE6-boxes.md)"]
+    },
+    "box_menu": {
+      "scene": "Box",
+      "reach": "box: tap (or A on) an occupied slot",
+      "buttons": {
+        "move": {"rect": [212, 32, 310, 56], "tap": [265, 44], "does": "picks the Pokemon up (BoxNormalState::DInnerPokeMoveListener); tap a slot to drop it", "verified": "tap", "evidence": "re6 tapmove, pheld"},
+        "summary": {"rect": [212, 60, 310, 84], "tap": [265, 72], "does": "the Summary", "verified": "measured", "why": "not needed: the top screen already shows the Pokemon"},
+        "held_item": {"rect": [212, 88, 310, 112], "tap": [265, 100], "does": "held item menu", "verified": "measured", "why": "would change the game"},
+        "marking": {"rect": [212, 116, 310, 140], "tap": [265, 128], "does": "markings", "verified": "measured", "why": "would change the game"},
+        "release": {"rect": [212, 144, 310, 168], "tap": [265, 156], "does": "release", "verified": "measured", "why": "never: would delete a Pokemon"},
+        "cancel": {"rect": [212, 172, 310, 196], "tap": [265, 184], "does": "closes the menu (as B)", "verified": "tap", "evidence": "re6 cancel test: listener back to DInnerNormalListener"}
+      },
+      "notes": ["entry rects measured from the screenshot s0a (row pitch 28); the red arrow cursor starts on Move"]
+    },
+    "xmenu": {
+      "scene": "FieldRo (overlay)",
+      "reach": "field: press X. The cursor remembers its last entry.",
+      "buttons": {
+        "slot1": {"rect": [34, 29, 143, 68], "tap": [88, 48], "does": "opens the unlocked entry currently in this slot", "verified": "tap", "evidence": "re5-x-party; edges (88,65) and (40,48) also open it"},
+        "slot2": {"rect": [176, 29, 286, 68], "tap": [230, 48], "does": "opens the unlocked entry currently in this slot", "verified": "tap", "evidence": "re5-x-dex"},
+        "slot3": {"rect": [34, 89, 143, 128], "tap": [88, 108], "does": "opens the unlocked entry currently in this slot", "verified": "tap", "evidence": "re5-x-bag"},
+        "slot4": {"rect": [176, 89, 286, 128], "tap": [230, 108], "does": "opens the unlocked entry currently in this slot", "verified": "tap", "evidence": "re5-x-ql, re5-ql-back"},
+        "slot5": {"rect": [34, 149, 143, 188], "tap": [88, 168], "does": "opens the unlocked entry currently in this slot", "verified": "tap", "evidence": "re5-x-fp, re5-fp-back, re5-fp-quit1"},
+        "slot6": {"rect": [176, 149, 286, 188], "tap": [230, 168], "does": "opens the unlocked entry currently in this slot", "verified": "tap", "evidence": "re5-x-tp, re5-tp-back"},
+        "pokemon": {"rect": [34, 29, 143, 68], "tap": [88, 48], "does": "opens Party (scene main:00647FCC)", "verified": "tap", "evidence": "re5-x-party; edges (88,65) and (40,48) also open it"},
+        "pokedex": {"rect": [176, 29, 286, 68], "tap": [230, 48], "does": "opens the Pokedex (scene Zukan)", "verified": "tap", "evidence": "re5-x-dex"},
+        "bag": {"rect": [34, 89, 143, 128], "tap": [88, 108], "does": "opens the Bag (scene main:006488C8)", "verified": "tap", "evidence": "re5-x-bag"},
+        "quick_link": {"rect": [176, 89, 286, 128], "tap": [230, 108], "does": "Quick Link screen (no scene change); back (15,223) returns", "verified": "tap", "evidence": "re5-x-ql, re5-ql-back"},
+        "festival_plaza": {"rect": [34, 149, 143, 188], "tap": [88, 168], "does": "goes straight to Festival Plaza (scene stays FieldRo). To leave: back (16,223) asks 'quit?', then press Y", "verified": "tap", "evidence": "re5-x-fp, re5-fp-back, re5-fp-quit1"},
+        "trainer_passport": {"rect": [176, 149, 286, 188], "tap": [230, 168], "does": "opens the Trainer Passport (scene TrainerPass); back (15,223) returns", "verified": "tap", "evidence": "re5-x-tp, re5-tp-back"},
+        "save": {"rect": [183, 206, 319, 239], "tap": [251, 222], "does": "Save (Y)", "verified": "measured", "why": "never tapped: the rules forbid saving"},
+        "back": {"rect": [0, 210, 33, 239], "tap": [16, 224], "does": "closes the X menu", "verified": "tap", "evidence": "re5-x-preback -> re5-x-back"},
+        "next_page": {"rect": [299, 9, 308, 16], "tap": [303, 12], "does": "page 2 (Pokemon Refresh, QR Scanner, Battle Video, Options)", "verified": "tap", "evidence": "re5-x-page"},
+        "pill_label_area": {"rect": null, "tap": [88, 80], "does": "nothing: the text labels under the pills are not part of the button", "verified": "none", "evidence": "re5-xe-label"},
+        "gap_between_columns": {"rect": null, "tap": [160, 48], "does": "nothing", "verified": "none", "evidence": "re5-xe-gap"}
+      },
+      "notes": ["pill rects: x from the white outline, y from the 60 px row pitch and column scans; edge taps (88,65) and (40,48) opened Party"]
+    },
+    "xmenu_page2": {
+      "scene": "FieldRo (overlay)",
+      "reach": "X menu: next_page",
+      "buttons": {
+        "slot1": {"rect": [34, 29, 143, 68], "tap": [88, 48], "does": "opens the unlocked entry currently in this slot", "verified": "tap", "evidence": "p22 refresh, refresh2, back1; same geometry as page 1"},
+        "slot2": {"rect": [176, 29, 286, 68], "tap": [230, 48], "does": "opens the unlocked entry currently in this slot", "verified": "tap", "evidence": "um1 Ultra Moon postgame 2026-11-03: opened Poke Pelago (scene main:0064787C), by hand and in xmenu-entries-moon"},
+        "slot3": {"rect": [34, 89, 143, 128], "tap": [88, 108], "does": "opens the unlocked entry currently in this slot", "verified": "tap", "evidence": "p22 bv1, bv2"},
+        "slot4": {"rect": [176, 89, 286, 128], "tap": [230, 108], "does": "opens the unlocked entry currently in this slot", "verified": "tap", "evidence": "re5-x2-options, re5-x2-options-back"},
+        "slot5": {"rect": [34, 149, 143, 188], "tap": [88, 168], "does": "opens the unlocked entry currently in this slot", "verified": "tap", "evidence": "scenario xmenu-entries-moon (um1 Ultra Moon postgame, 2026-11-03): opened Battle Video (scene BattleVideoPlayer)"},
+        "slot6": {"rect": [176, 149, 286, 188], "tap": [230, 168], "does": "opens the unlocked entry currently in this slot", "verified": "tap", "evidence": "scenario xmenu-entries-moon (um1 Ultra Moon postgame, 2026-11-03): opened Options (scene Config)"},
+        "pokemon_refresh": {"rect": [34, 29, 143, 68], "tap": [88, 48], "does": "Pokemon Refresh (scene Kawaigari; first time a 4-page tutorial, B skips it); its back (14,222) returns to the X menu, sometimes only on a second tap", "verified": "tap", "evidence": "p22 refresh, refresh2, back1"},
+        "qr_scanner": {"rect": [176, 29, 286, 68], "tap": [230, 48], "does": "QR Scanner", "verified": "measured", "why": "not needed for Phase 2"},
+        "battle_video": {"rect": [34, 89, 143, 128], "tap": [88, 108], "does": "Battle Video (scene BattleVideoPlayer, 'Open the Vs. Recorder'); back (16,224) returns to the X menu", "verified": "tap", "evidence": "p22 bv1, bv2"},
+        "options": {"rect": [176, 89, 286, 128], "tap": [230, 108], "does": "Options (scene Config); back (15,223) leaves without confirming", "verified": "tap", "evidence": "re5-x2-options, re5-x2-options-back"},
+        "prev_page": {"rect": [13, 11, 19, 14], "tap": [16, 12], "does": "page 1", "verified": "tap", "evidence": "re5-x-page1"},
+        "save": {"rect": [183, 206, 319, 239], "tap": [251, 222], "does": "Save", "verified": "measured", "why": "never tapped"},
+        "back": {"rect": [0, 210, 33, 239], "tap": [16, 224], "does": "closes the X menu", "verified": "measured", "why": "same button as page 1"}
+      },
+      "notes": ["slots 5 and 6 are empty on page 2"]
+    },
+    "party": {
+      "scene": "main:00647FCC",
+      "reach": "X menu: Pokemon",
+      "buttons": {
+        "slot1": {"rect": [6, 6, 169, 62], "tap": [87, 35], "does": "opens slot 1's menu", "verified": "tap", "evidence": "re5-party-l1 (Torracat); edge (165,45) also slot 1"},
+        "slot2": {"rect": [170, 24, 319, 80], "tap": [247, 52], "does": "opens slot 2's menu", "verified": "tap", "evidence": "re5-party-r1 (Zorua); edge (176,45) also slot 2"},
+        "slot3": {"rect": [6, 66, 169, 122], "tap": [87, 95], "does": "opens slot 3's menu", "verified": "tap", "evidence": "re5-party-l2 (Pikipek); top edge (87,72) also slot 3, (87,66) is a gap"},
+        "slot4": {"rect": [170, 84, 319, 140], "tap": [247, 112], "does": "opens slot 4's menu", "verified": "tap", "evidence": "re5-party-r2 (Pichu)"},
+        "slot5": {"rect": [6, 126, 169, 182], "tap": [87, 155], "does": "opens slot 5's menu", "verified": "tap", "evidence": "re5-party-l3 (Ledyba)"},
+        "slot6": {"rect": [170, 144, 319, 200], "tap": [247, 172], "does": "opens slot 6's menu", "verified": "tap", "evidence": "re5-party-r3 (Buneary)"},
+        "back": {"rect": [0, 212, 32, 235], "tap": [16, 223], "does": "back to the X menu", "verified": "tap", "evidence": "re5-party-back (log -> FieldRo, x menu still shown)"},
+        "move_pokemon": {"rect": [90, 212, 203, 235], "tap": [146, 223], "does": "(Y) reorder mode: 'Which Pokemon do you want to move?' B cancels", "verified": "tap", "evidence": "re5-party-before-y -> re5-party-y"},
+        "held_item": {"rect": [215, 212, 319, 235], "tap": [267, 223], "does": "(X) move-held-item mode: 'Which item do you want to move?' B cancels", "verified": "tap", "evidence": "tapped at (266,218): re5-pe-87-66 -> re5-pe-87-72"}
+      },
+      "notes": ["party order: slot n is column (n-1)%2, row (n-1)/2; left column y 6+60r, right column y 24+60r", "slot rects: inner panel colours measured, outer edge from edge taps; the left/right columns meet at x 169/170 (x 165 = left, 176 = right, both tested)"]
+    },
+    "party_slot_menu": {
+      "scene": "main:00647FCC",
+      "reach": "Party: tap a slot",
+      "buttons": {
+        "summary": {"rect": [215, 123, 315, 145], "tap": [266, 134], "does": "Summary (scene Status); back (15,223) returns to Party", "verified": "tap", "evidence": "re5-party-summary, re5-summary-back"},
+        "restore": {"rect": [215, 151, 315, 173], "tap": [266, 162], "does": "Restore: the Bag (scene main:006488C8) for this Pokemon, on the pocket it showed last; back (15,224) returns to Party", "verified": "tap", "evidence": "p23-restore (Zorua, Medicine), p23-r1 (Pichu)"},
+        "held_item": {"rect": [215, 179, 315, 201], "tap": [266, 190], "does": "Held Item submenu (party_held_menu)", "verified": "tap", "evidence": "w72-held1 (Torracat: Use/Give, Take, Move, Back)"},
+        "back": {"rect": [215, 207, 315, 229], "tap": [266, 218], "does": "closes the slot menu", "verified": "tap", "evidence": "re5-party-sub-back"}
+      },
+      "notes": ["the top text box names the Pokemon; 28 px pitch; inner highlight rects measured (x 223-308), outer edges approximate"]
+    },
+    "party_held_menu": {
+      "scene": "main:00647FCC",
+      "reach": "Party: tap a slot, Held Item (\"You can choose an item in the Bag and use it or give it to a Pokemon.\")",
+      "buttons": {
+        "use_give": {"rect": [215, 123, 315, 145], "tap": [266, 134], "does": "the Bag for this Pokemon (scene main:006488C8), every pocket; an item's menu has Use this item / Give to Pokemon / Cancel as the item allows; back (15,224) returns to Party", "verified": "tap", "evidence": "w72-held2 (Items pocket, Torracat), w72-tm1 (TMs pocket)"},
+        "take": {"rect": [215, 151, 315, 173], "tap": [266, 162], "does": "takes the held item: 'You received the Quick Claw from Torracat.' stays until B", "verified": "tap", "evidence": "w72-take1, w72-take2 (still up 4 s later), B -> w72-take3"},
+        "move": {"rect": [215, 179, 315, 201], "tap": [266, 190], "does": "move the held item to another Pokemon", "verified": "measured", "why": "not needed (Give/Take cover it)"},
+        "back": {"rect": [215, 207, 315, 229], "tap": [266, 218], "does": "back to the slot menu", "verified": "measured", "why": "B was used instead"}
+      },
+      "notes": ["same positions and 28 px pitch as party_slot_menu; with nothing held, Take is still listed"]
+    },
+    "bag": {
+      "scene": "main:006488C8",
+      "reach": "X menu: Bag",
+      "buttons": {
+        "item_row1": {"rect": [157, 4, 315, 29], "tap": [235, 16], "does": "opens the item menu for the 1st visible row", "verified": "tap", "evidence": "re5-bag-row-y16 (Awakening, list scrolled)"},
+        "item_row2": {"rect": [157, 32, 315, 57], "tap": [235, 44], "does": "item menu, row 2", "verified": "tap", "evidence": "re5-bag-row2 (Paralyze Heal)"},
+        "item_row3": {"rect": [157, 60, 315, 85], "tap": [235, 72], "does": "item menu, row 3", "verified": "tap", "evidence": "p24 pball (Items: Poke Ball menu); p23-row72 (Awakening, Restore bag)"},
+        "item_row4": {"rect": [157, 88, 315, 113], "tap": [235, 100], "does": "item menu, row 4", "verified": "tap", "evidence": "re5-bag-row-y100 (Ice Heal)"},
+        "item_row5": {"rect": [157, 116, 315, 141], "tap": [235, 128], "does": "item menu, row 5", "verified": "tap", "evidence": "p24 row5 (Medicine: Burn Heal menu, item 19); p23-row128 (Burn Heal, Restore bag)"},
+        "item_row6": {"rect": [157, 144, 315, 169], "tap": [235, 156], "does": "item menu, row 6", "verified": "tap", "evidence": "p24 row6 (Medicine: Ice Heal menu, item 20); p23-row156 (Ice Heal, Restore bag)"},
+        "item_row7": {"rect": [157, 172, 315, 197], "tap": [235, 184], "does": "item menu, row 7", "verified": "tap", "evidence": "re5-bag-row-y184 (Fresh Water)"},
+        "item_row8_partial": {"rect": [157, 200, 315, 212], "tap": [235, 210], "does": "nothing (half-visible row)", "verified": "none", "evidence": "re5-bag-partial"},
+        "pocket_rotom_powers": {"rect": [122, 216, 145, 239], "tap": [134, 230], "does": "Rotom Powers pocket", "verified": "tap", "evidence": "re5-bag-tab0 (top: Rotom Powers)"},
+        "pocket_medicine": {"rect": [146, 216, 169, 239], "tap": [158, 230], "does": "Medicine pocket", "verified": "tap", "evidence": "re5-bag-tab1"},
+        "pocket_items": {"rect": [170, 216, 193, 239], "tap": [182, 230], "does": "Items pocket", "verified": "tap", "evidence": "re5-bag-tab2"},
+        "pocket_tms": {"rect": [194, 216, 217, 239], "tap": [206, 230], "does": "TMs pocket", "verified": "tap", "evidence": "re5-bag-tab3"},
+        "pocket_berries": {"rect": [218, 216, 241, 239], "tap": [230, 230], "does": "Berries pocket", "verified": "tap", "evidence": "re5-bag-tab4"},
+        "pocket_key_items": {"rect": [242, 216, 265, 239], "tap": [254, 230], "does": "Key Items pocket", "verified": "tap", "evidence": "re5-bag-tab5"},
+        "pocket_free_space": {"rect": [266, 216, 289, 239], "tap": [278, 230], "does": "Free Space pocket", "verified": "tap", "evidence": "re5-bag-tab6"},
+        "scrollbar": {"rect": [316, 10, 318, 210], "tap": [317, 190], "does": "display only: tap and drag did nothing", "verified": "none", "evidence": "re5-bag-sbtap, re5-bag-sbdrag"},
+        "back": {"rect": [0, 214, 31, 234], "tap": [15, 224], "does": "back to the X menu", "verified": "tap", "evidence": "re5-bag-back"}
+      },
+      "notes": [
+        "DANGER: touch-drag or a fast flick on an item row picks the item up and reorders the pocket. Phase 2 must only tap (touch on/off at one point).",
+        "Scrolling: no touch scroll found. D-pad Up/Down moves the cursor; the list scrolls past row 7 and wraps (Up from row 1 jumps to the last item). Evidence re5-bag-dpad, re5-bag-dpup.",
+        "The party column on the left (x 0-150) was not tapped.",
+        "Tabs: white separators every 24 px at x 146..290; selected tab is taller (top ~210)."
+      ]
+    },
+    "bag_item_menu": {
+      "scene": "main:006488C8",
+      "reach": "Bag: tap an item row",
+      "buttons": {
+        "from_bottom1": {"rect": [161, 209, 316, 236], "tap": [236, 222], "does": "last entry: Cancel (closes the item menu)", "verified": "tap", "evidence": "re5-bag-cancel; p24 menu1 -> list (frame +0x54 back to 0)"},
+        "from_bottom2": {"rect": [161, 181, 316, 206], "tap": [236, 194], "does": "2nd from the bottom: Move to Free Space in every menu seen outside the Free Space pocket, Return to Pocket in it", "verified": "tap", "evidence": "w73 free1 (Quick Claw: 'The Quick Claw was moved to the Free Space.', Items 10 -> 9 items), free2/free3 (Return to Pocket: Free Space empty, Quick Claw at the end of Items)"},
+        "from_bottom3": {"rect": [161, 153, 316, 178], "tap": [236, 166], "does": "3rd from the bottom: Give (Potion, Escape Rope, Quick Claw, Oran Berry), Use (TMs)", "verified": "tap", "evidence": "p24 g1 (Quick Claw, 3 entries: Give -> Which Pokemon), p24 Escape Rope (4 entries: Give)"},
+        "from_bottom4": {"rect": [161, 125, 316, 150], "tap": [236, 138], "does": "4th from the bottom: Use in 4-entry menus (Medicine, Escape Rope, Oran Berry)", "verified": "tap", "evidence": "p24 use1 (Potion: Use -> 'Which Pokemon do you want to use this item on?')"},
+        "from_bottom5": {"rect": [161, 97, 316, 122], "tap": [236, 110], "does": "5th from the bottom: no 5-entry menu seen", "verified": "measured", "why": "same 28 px pitch; never seen"}
+      },
+      "notes": [
+        "The menu grows upwards from Cancel, so entries are named by position from the bottom. Its entries are in the Bag param (docs/BAG.md): Use 0x00, Give 0x03, Move to Free Space 0x04, Cancel 0x11.",
+        "Seen: Medicine/Escape Rope/Oran Berry Use, Give, Free Space, Cancel; Poke Ball/Quick Claw/Roto Boost Give, Free Space, Cancel; TM Use, Free Space, Cancel; Z-Power Ring and Lens Case Free Space, Cancel; Exp. Share Off (0x02) or On (0x01), Free Space, Cancel; in the Free Space pocket Give, Return to Pocket (0x05), Cancel."
+      ]
+    },
+    "bag_yes_no": {
+      "scene": "main:006488C8",
+      "reach": "Bag: Give to a Pokemon that holds an item, A on 'X is already holding Y.'",
+      "buttons": {
+        "yes": {"rect": [206, 94, 310, 120], "tap": [258, 107], "does": "Yes: switches the items ('You took the Pokemon's Quick Claw and gave it the Escape Rope.')", "verified": "tap", "evidence": "p24 g5 -> g6"},
+        "no": {"rect": [206, 122, 310, 148], "tap": [258, 135], "does": "No: back to the list, the held item stays (no message)", "verified": "tap", "evidence": "p24 q1 -> q2 (Poke Ball to Pichu holding Quick Claw)"}
+      },
+      "notes": ["'Would you like to switch the two items?' Same menu object as the item menu, entries 0x12 Yes, 0x13 No."]
+    },
+    "bag_party": {
+      "scene": "main:006488C8",
+      "reach": "Bag: Use or Give ('Which Pokemon do you want to use this item on?')",
+      "buttons": {
+        "slot1": {"rect": [0, 4, 150, 33], "tap": [70, 18], "does": "party slot 1: the first tap moves the cursor there, a tap on the slot under the cursor chooses it", "verified": "tap", "evidence": "p24 s6 run (party cursor 3 -> 0)"},
+        "slot2": {"rect": [0, 36, 150, 65], "tap": [70, 50], "does": "party slot 2 (cursor, then choose)", "verified": "tap", "evidence": "p24 use2 (cursor to Zorua), use3 (Potion on Zorua: 'It won't have any effect.')"},
+        "slot3": {"rect": [0, 68, 150, 97], "tap": [70, 82], "does": "party slot 3", "verified": "tap", "evidence": "p24 k2 (cursor to Pikipek, party cursor 2)"},
+        "slot4": {"rect": [0, 100, 150, 129], "tap": [70, 114], "does": "party slot 4", "verified": "tap", "evidence": "p24 pk3, g2 (Quick Claw given to Pichu)"},
+        "slot5": {"rect": [0, 132, 150, 161], "tap": [70, 146], "does": "party slot 5", "verified": "tap", "evidence": "p24 s6 run (party cursor 0 -> 4)"},
+        "slot6": {"rect": [0, 164, 150, 193], "tap": [70, 178], "does": "party slot 6", "verified": "tap", "evidence": "p24 s6 (Buneary under the cursor, party cursor 5)"}
+      },
+      "notes": ["The party column is in party order. The cursor starts on slot 1 each time; the slot under it is drawn larger."]
+    },
+    "party_bag_menu": {
+      "scene": "main:006488C8",
+      "reach": "Party: slot -> Restore, or Held Item -> Use/Give; tap an item row (\"What would you like to do with the X and Y?\")",
+      "buttons": {
+        "from_bottom1": {"rect": [161, 209, 316, 236], "tap": [236, 222], "does": "last entry: Cancel", "verified": "tap", "evidence": "same place as bag_item_menu.from_bottom1 (re5-bag-cancel)"},
+        "from_bottom2": {"rect": [161, 181, 316, 206], "tap": [236, 194], "does": "2nd from the bottom: Give to Pokemon (0x07) when the item can be held, else Use this item (0x06, TMs)", "verified": "tap", "evidence": "w72-held3 -> w72-held4 (Quick Claw given to Torracat), w72-tm2 -> w72-tm3 (TM01 Use: WazaOshie), w72-sw1 (Escape Rope to Zorua holding one: Yes/No)"},
+        "from_bottom3": {"rect": [161, 153, 316, 178], "tap": [236, 166], "does": "3rd from the bottom: Use this item (0x06) in Use / Give / Cancel menus (medicine, Escape Rope)", "verified": "tap", "evidence": "p23-use, p23-r31 (Potion: restore_item_menu.use, same row)"},
+        "from_bottom4": {"rect": [161, 125, 316, 150], "tap": [236, 138], "does": "4th from the bottom: no 4-entry menu seen in the Party screen's Bag", "verified": "measured", "why": "never seen here"},
+        "from_bottom5": {"rect": [161, 97, 316, 122], "tap": [236, 110], "does": "5th from the bottom: an Ether's move list would need it (4 moves + Cancel), not seen", "verified": "measured", "why": "no Ether in this save"}
+      },
+      "notes": ["The same item menu as bag_item_menu, with the Party screen's own entries: Use 0x06, Give 0x07, Cancel 0x11 (Escape Rope 06 07 11, TM 06 11, Quick Claw 07 11; 'bagui read')", "It grows upwards from Cancel at the same 28 px pitch"]
+    },
+    "restore_item_menu": {
+      "scene": "main:006488C8",
+      "reach": "Party: slot -> Restore -> tap an item row (\"What would you like to do with the Potion and Pichu?\")",
+      "buttons": {
+        "use": {"rect": [177, 155, 313, 178], "tap": [245, 166], "does": "uses the item on that Pokemon; a message (\"Pichu's HP was restored by 9 points.\" / \"It won't have any effect.\") stays until A or B, then the item list", "verified": "tap", "evidence": "p23-use (no effect), p23-r31 (Potion 18 -> 27 HP)"},
+        "give": {"rect": [178, 183, 313, 206], "tap": [245, 194], "does": "Give to Pokemon: given at once, back on the item list (no message waits)", "verified": "tap", "evidence": "w72-held3 -> w72-held4 (Held Item bag, same menu)"},
+        "cancel": {"rect": [178, 211, 313, 236], "tap": [245, 222], "does": "closes the item menu", "verified": "measured", "why": "B was used instead"}
+      },
+      "notes": ["3 entries (the field Bag's item menu has 4); 28 px pitch; B closes it"]
+    },
+    "battle_command": {
+      "scene": "Battle",
+      "reach": "wild battle start",
+      "buttons": {
+        "fight": {"rect": [235, 20, 319, 219], "tap": [285, 120], "does": "move list", "verified": "tap", "evidence": "re5-b-fight, re5-b3-fight"},
+        "pokemon": {"rect": [0, 32, 67, 107], "tap": [35, 75], "does": "battle party list", "verified": "tap", "evidence": "re5-b-pkmn"},
+        "bag": {"rect": [0, 130, 73, 211], "tap": [35, 165], "does": "battle bag", "verified": "tap", "evidence": "re5-b-bag, re5-b3-bag"},
+        "run": {"rect": [60, 193, 259, 239], "tap": [160, 225], "does": "runs; with a wild Pokemon it escaped to the field without needing A (log Battle -> (none) -> FieldRo)", "verified": "tap", "evidence": "re5-b-prerun -> re5-b-run; second battle re5-b2-run"},
+        "quick_ball": {"rect": [0, 0, 28, 28], "tap": [12, 12], "does": "(Y) throws a Poke Ball", "verified": "measured", "why": "would use an item"},
+        "power_buttons": {"rect": null, "tap": null, "does": "Mega / Z buttons belong to battle_moves; see its measured entries", "verified": "measured", "why": "shown in postgame research, absent in early save"}
+      },
+      "notes": ["fight/pokemon/bag/run rects are bounding boxes of each shape's colour in re5-b-cmd (the shapes are not rectangles; run's box includes its blue outline); use the tap points", "(88,80) and the arena centre (160,48) did nothing in battle"]
+    },
+    "battle_moves": {
+      "scene": "Battle",
+      "reach": "battle_command: fight",
+      "buttons": {
+        "mega": {"rect": [0, 15, 126, 209], "tap": [55, 118], "does": "toggles Mega Evolution before choosing a move", "verified": "measured", "why": "manual tap confirmed 2026-11-10; repaired native flow awaits revalidation", "evidence": "trainer-double/mega-moves-bottom.png, 320x240; inclusive outer panel bounds, clipped at x0; interior tap"},
+        "z_power": {"rect": [0, 15, 126, 209], "tap": [55, 118], "does": "opens gold Z-move bars in their original rows (mz-decZ / mz-pikaZ evidence)", "verified": "measured", "why": "manual tap and Z rows confirmed 2026-11-10; repaired native flow awaits revalidation", "evidence": "trainer-double/zpower-moves-bottom.png, 320x240; same panel silhouette and interior tap as Mega"},
+        "move1": {"rect": [150, 14, 319, 66], "tap": [235, 41], "does": "uses move 1 at once (no target screen in a single battle)", "verified": "tap", "evidence": "re5-b-fight2 -> re5-b-move1 (turn ran)"},
+        "move2": {"rect": [150, 72, 319, 116], "tap": [235, 95], "does": "uses move 2", "verified": "tap", "evidence": "re5-b3-move2: Fire Fang KO'd the wild Spearow, battle ended"},
+        "move3": {"rect": [150, 122, 319, 166], "tap": [235, 145], "does": "uses move 3", "verified": "tap", "evidence": "Double Kick PP 30 -> 29 (re5-b3-fight2 -> re5-b3-fight3)"},
+        "move4": {"rect": [150, 172, 319, 216], "tap": [235, 195], "does": "uses move 4", "verified": "tap", "evidence": "Lick PP 29 -> 28 (re5-b3-premove4 -> re5-b3-fight2); also hit at (154,195)"},
+        "info1": {"rect": [145, 22, 164, 41], "tap": [154, 31], "does": "move info for move 1; tap anywhere closes it", "verified": "tap", "evidence": "re5-b3-info-24 (Scratch; tapped at 154,24)"},
+        "info2": {"rect": [145, 72, 164, 91], "tap": [154, 81], "does": "move info, move 2", "verified": "tap", "evidence": "re5-b3-info-81 (Fire Fang)"},
+        "info3": {"rect": [145, 122, 164, 141], "tap": [154, 131], "does": "move info, move 3", "verified": "tap", "evidence": "re5-b-info3 (Double Kick; tapped at 154,138)"},
+        "info4": {"rect": [145, 172, 164, 191], "tap": [154, 181], "does": "move info, move 4", "verified": "tap", "evidence": "re5-b3-info4 (Lick)"},
+        "back": {"rect": [0, 213, 31, 235], "tap": [15, 224], "does": "back to battle_command", "verified": "tap", "evidence": "re5-b-fightback"}
+      },
+      "notes": ["50 px pitch. The info circle is small: (154,195) is below info4 and USES move 4", "target selection: does not appear in single battles (tested move 1-4); double battles not reachable in this save"]
+    },
+    "battle_party": {
+      "scene": "Battle",
+      "reach": "battle_command: pokemon",
+      "buttons": {
+        "slots": {"rect": null, "tap": null, "does": "same slot layout as party (slot1..slot6 rects/taps)", "verified": "tap", "evidence": "re5-b-pkmn; slot5 (35,165) opened Ledyba's page (re5-b-bag-try)"},
+        "back": {"rect": [0, 212, 32, 235], "tap": [15, 224], "does": "back to battle_command", "verified": "tap", "evidence": "re5-b-bk2 -> re5-b-bk3"}
+      },
+      "notes": ["bottom bar says 'Choose a Pokemon.' instead of the Y/X buttons"]
+    },
+    "battle_party_page": {
+      "scene": "Battle",
+      "reach": "battle_party: tap a slot",
+      "buttons": {
+        "switch": {"rect": [57, 181, 310, 207], "tap": [182, 194], "does": "Switch (label on the button)", "verified": "tap", "evidence": "w71 (W7-1): switched Zorua in from the list; Torracat and Pikipek in after a faint (Use Next Pokemon)"},
+        "restore": {"rect": [57, 213, 178, 238], "tap": [118, 226], "does": "Restore (label on the button; not tried)", "verified": "measured", "why": "avoided"},
+        "summary": {"rect": [186, 213, 310, 238], "tap": [248, 226], "does": "summary page", "verified": "tap", "evidence": "re5-b-summary"},
+        "party_icon_1": {"rect": [0, 4, 40, 34], "tap": [20, 18], "does": "show slot 1", "verified": "measured", "why": "same strip as party_icon_2"},
+        "party_icon_2": {"rect": [0, 38, 40, 68], "tap": [20, 52], "does": "show slot 2", "verified": "tap", "evidence": "re5-b-sum-icon2 (Zorua)"},
+        "party_icon_3": {"rect": [0, 72, 40, 102], "tap": [20, 87], "does": "show slot 3", "verified": "measured", "why": "~34 px pitch from the screenshot"},
+        "party_icon_4": {"rect": [0, 106, 40, 136], "tap": [20, 120], "does": "show slot 4", "verified": "measured", "why": "pitch"},
+        "party_icon_5": {"rect": [0, 140, 40, 170], "tap": [20, 155], "does": "show slot 5", "verified": "measured", "why": "pitch"},
+        "party_icon_6": {"rect": [0, 174, 40, 204], "tap": [20, 189], "does": "show slot 6", "verified": "measured", "why": "pitch"},
+        "back": {"rect": [0, 212, 32, 235], "tap": [15, 224], "does": "back (summary -> page -> list)", "verified": "tap", "evidence": "re5-b-bk1, re5-b-bk2"}
+      }
+    },
+    "battle_bag": {
+      "scene": "Battle",
+      "reach": "battle_command: bag",
+      "buttons": {
+        "item_rows": {"rect": null, "tap": null, "does": "same row layout as bag item_row1..7; a tap opens the item page", "verified": "tap", "evidence": "re5-b3-row1 (Potion)"},
+        "pocket_rotom_powers": {"rect": [106, 216, 147, 239], "tap": [127, 228], "does": "Rotom Powers (Roto Boost)", "verified": "tap", "evidence": "re5-b-tab0"},
+        "pocket_hp_pp": {"rect": [148, 216, 189, 239], "tap": [169, 228], "does": "HP/PP Restore", "verified": "tap", "evidence": "re5-b-tab1, re5-b3-tab1"},
+        "pocket_status": {"rect": [190, 216, 231, 239], "tap": [211, 228], "does": "status restore (Paralyze Heal...)", "verified": "tap", "evidence": "re5-b-tab2"},
+        "pocket_balls": {"rect": [232, 216, 273, 239], "tap": [253, 228], "does": "Poke Balls", "verified": "tap", "evidence": "re5-b-tab3"},
+        "pocket_battle_items": {"rect": [274, 216, 315, 239], "tap": [295, 228], "does": "battle items (X Defense...)", "verified": "tap", "evidence": "re5-b-tab4"},
+        "back": {"rect": [0, 214, 31, 234], "tap": [15, 224], "does": "back to battle_command", "verified": "tap", "evidence": "re5-b-bagback, re5-b3-bagback"}
+      }
+    },
+    "battle_bag_item_page": {
+      "scene": "Battle",
+      "reach": "battle_bag: tap an item row",
+      "buttons": {
+        "use": {"rect": [65, 208, 300, 236], "tap": [182, 222], "does": "Use; rect approximate (inner fill measured 72-291 x 225-230, column scan 208-235). On a Poke Ball's page it throws the ball", "verified": "tap", "evidence": "w51-ball -> Use threw the Poke Ball (W5-1 catches, scenarios/native-nickname.txt); w71 (W7-1): Use on a Potion's page asks 'Which Pokemon do you want to use this item on?' (bag_party slots; a tap off the cursor only moves it)"},
+        "prev_item": {"rect": [14, 76, 22, 86], "tap": [18, 81], "does": "previous item in the pocket", "verified": "tap", "evidence": "re5-b3-itemprev"},
+        "next_item": {"rect": [297, 76, 305, 86], "tap": [301, 81], "does": "next item in the pocket", "verified": "tap", "evidence": "re5-b3-itemnext2 (Super Potions); (306,95) missed"},
+        "back": {"rect": [0, 214, 31, 234], "tap": [15, 224], "does": "back to the item list", "verified": "tap", "evidence": "re5-b3-itemback"}
+      }
+    },
+    "battle_ask": {
+      "scene": "Battle",
+      "reach": "the battle's two-choice question, e.g. 'Use next Pokemon?' after the player's Pokemon faints in a wild battle (Battle+0x10B3B0, message 0x4E)",
+      "buttons": {
+        "first": {"rect": [8, 74, 306, 102], "tap": [160, 88], "does": "the first entry: Use Next Pokemon (opens the Pokemon list, without a back button)", "verified": "tap", "evidence": "w71 (W7-1): twice, after Zorua and Torracat fainted"},
+        "second": {"rect": [8, 139, 306, 167], "tap": [160, 153], "does": "the second entry: Run", "verified": "tap", "evidence": "the same question object (Battle+0x10B3B0) and place as learn_ask.keep, whose tap took the second entry (w71s, W7-1); Run itself shown in w71-other1, its tap not seen"}
+      },
+      "notes": ["The same object and places as learn_ask; the message (battle view +0x230 -> +0x104) tells them apart (docs/OFFSETS.md)"]
+    },
+    "battle_target": {
+      "scene": "Battle",
+      "reach": "a move with one target when more than one Pokemon could take it (double battles, SOS battles); verified in SOS and Battle Royal (2026-11-07)",
+      "buttons": {
+        "top_left": {"rect": [8, 39, 158, 117], "tap": [83, 78], "does": "target top left", "verified": "tap", "evidence": "trainer-double.md, 2026-11-07: SOS helper/original damaged; self ignored; empty ally accepted and wasted PP (must be blocked); back returned to moves. Royal TR damaged c2; TL confirmed Surf."},
+        "top_right": {"rect": [161, 39, 311, 117], "tap": [236, 78], "does": "target top right", "verified": "tap", "evidence": "trainer-double.md, 2026-11-07: SOS helper/original damaged; self ignored; empty ally accepted and wasted PP (must be blocked); back returned to moves. Royal TR damaged c2; TL confirmed Surf."},
+        "bottom_left": {"rect": [8, 123, 158, 201], "tap": [83, 162], "does": "target bottom left", "verified": "tap", "evidence": "trainer-double.md, 2026-11-07: SOS helper/original damaged; self ignored; empty ally accepted and wasted PP (must be blocked); back returned to moves. Royal TR damaged c2; TL confirmed Surf."},
+        "bottom_right": {"rect": [161, 123, 311, 201], "tap": [236, 162], "does": "target bottom right", "verified": "tap", "evidence": "trainer-double.md, 2026-11-07: SOS helper/original damaged; self ignored; empty ally accepted and wasted PP (must be blocked); back returned to moves. Royal TR damaged c2; TL confirmed Surf."},
+        "back": {"rect": [0, 205, 49, 239], "tap": [22, 224], "does": "back to the move list", "verified": "tap", "evidence": "trainer-double.md, 2026-11-07: SOS helper/original damaged; self ignored; empty ally accepted and wasted PP (must be blocked); back returned to moves. Royal TR damaged c2; TL confirmed Surf."}
+      },
+      "notes": ["Layout coordinates are from the screen centre, y up: screen = (160 + x, 120 - y). SOS foes on top, self BL; Royal TL c3, TR c2, BL c0, BR c1. True doubles mapping remains unverified", "Each button also has a name plate Br_Base_0N (128x24) and a Globe (Poke Ball) part"]
+    },
+    "learn_ask": {
+      "scene": "Battle",
+      "reach": "a level-up in battle when the Pokemon already knows four moves ('Should an old move be forgotten and replaced with X?')",
+      "buttons": {
+        "forget": {"rect": [8, 74, 306, 102], "tap": [160, 88], "does": "opens learn_moves (the WazaOshie forget screen)", "verified": "tap", "evidence": "scenarios/native-move-learn.txt (learn-forget2, Buneary) and v-list"},
+        "keep": {"rect": [8, 139, 306, 167], "tap": [160, 153], "does": "Keep old moves!: gives up the new move", "verified": "tap", "evidence": "w71s (W7-1): one tap with the question up (message 0x2F) -> 'Buneary did not learn Baby-Doll Eyes.'"}
+      },
+      "notes": ["Battle+0x10B3B0 list object, cursor u32 +0xA8 (0 forget, 1 keep), count +0xB0 (docs/MOVE-LEARN.md)"]
+    },
+    "learn_moves": {
+      "scene": "Battle",
+      "reach": "learn_ask: forget",
+      "buttons": {
+        "move1": {"rect": [165, 3, 318, 40], "tap": [245, 22], "does": "opens learn_confirm for move 1", "verified": "tap", "evidence": "v-row1 (Defense Curl page), closed with Return"},
+        "move2": {"rect": [165, 47, 318, 83], "tap": [245, 70], "does": "opens learn_confirm for move 2", "verified": "tap", "evidence": "ml-tap-splash (Buneary's Splash page)"},
+        "move3": {"rect": [165, 90, 318, 126], "tap": [245, 108], "does": "opens learn_confirm for move 3", "verified": "tap", "evidence": "v-row3 (Pound page: Physical, 40, 100)"},
+        "move4": {"rect": [165, 133, 318, 169], "tap": [245, 151], "does": "opens learn_confirm for move 4", "verified": "tap", "evidence": "v-row4 (Foresight page)"},
+        "new": {"rect": [165, 186, 318, 226], "tap": [245, 208], "does": "opens learn_confirm for the new move ('Give up on learning the move')", "verified": "tap", "evidence": "ml-tap-new (Baby-Doll Eyes page)"},
+        "back": {"rect": [0, 210, 32, 239], "tap": [16, 222], "does": "back (B)", "verified": "none", "evidence": "seen on screen, not tapped"}
+      },
+      "notes": ["WazaOshie CRO screen (vtable WazaOshie+0x76D0) under a main-image frame (0x648E38); a tap opens the move's page, it doesn't forget yet", "rows are ~43 px apart; the new move sits apart at the bottom", "the same screen (scene WazaOshie) teaches a TM used from the Party screen's Bag: w72-tm3 (move4 tap -> Lick page w72-tm4, yes -> Torracat learned Work Up)"]
+    },
+    "learn_confirm": {
+      "scene": "Battle",
+      "reach": "learn_moves: a row",
+      "buttons": {
+        "yes": {"rect": [12, 150, 306, 180], "tap": [160, 165], "does": "'Forget this move' (old move) or 'Give up on learning the move' (new move): the battle goes on with the result messages", "verified": "tap", "evidence": "ml-confirm-splash -> 'Buneary forgot how to use Splash' and the party then had Baby-Doll Eyes; on the new move: v-skip-done 'Buneary did not learn Baby-Doll Eyes.'"},
+        "return": {"rect": [12, 184, 306, 212], "tap": [160, 197], "does": "Return to the move-selection screen", "verified": "tap", "evidence": "v-row1/3/4 -> v-back: back on the list, cursor on that row"}
+      },
+      "notes": ["WazaOshie object +0xB4 byte 1 = 1 while this page is up, +0xB8 the row it is about (0-3, 4 = the new move)"]
+    },
+    "festival_plaza": {
+      "scene": "FieldRo",
+      "reach": "X menu: Festival Plaza; JoinFestaSubScreen CRO",
+      "buttons": {
+        "pokemon": {
+          "rect": [
+            170,
+            196,
+            204,
+            230
+          ],
+          "tap": [
+            187,
+            213
+          ],
+          "does": "opens native Party",
+          "verified": "tap",
+          "evidence": "docs/RESEARCH-REMAINING-SCREENS.md Festival Plaza; rs-fp1 / rs-fp-quit / rs-fp-prof2; Party capture not copied"
+        },
+        "bag": {
+          "rect": [
+            212,
+            196,
+            246,
+            230
+          ],
+          "tap": [
+            229,
+            213
+          ],
+          "does": "opens native Bag",
+          "verified": "tap",
+          "evidence": "docs/RESEARCH-REMAINING-SCREENS.md Festival Plaza; rs-fp1 / rs-fp-quit / rs-fp-prof2; Party capture not copied"
+        },
+        "profile": {
+          "rect": [
+            128,
+            196,
+            162,
+            230
+          ],
+          "tap": [
+            145,
+            213
+          ],
+          "does": "opens JoinFestaProfile",
+          "verified": "tap",
+          "evidence": "docs/RESEARCH-REMAINING-SCREENS.md Festival Plaza; rs-fp1 / rs-fp-quit / rs-fp-prof2; Party capture not copied"
+        },
+        "back": {
+          "rect": [
+            0,
+            210,
+            33,
+            239
+          ],
+          "tap": [
+            16,
+            223
+          ],
+          "does": "opens quit prompt",
+          "verified": "tap",
+          "evidence": "docs/RESEARCH-REMAINING-SCREENS.md Festival Plaza; rs-fp1 / rs-fp-quit / rs-fp-prof2; Party capture not copied"
+        },
+        "quit": {
+          "rect": [
+            20,
+            106,
+            300,
+            134
+          ],
+          "tap": [
+            160,
+            118
+          ],
+          "does": "quits Festival Plaza (equivalent to Y)",
+          "verified": "tap",
+          "evidence": "docs/RESEARCH-REMAINING-SCREENS.md Festival Plaza; rs-fp1 / rs-fp-quit / rs-fp-prof2; Party capture not copied"
+        }
+      },
+      "notes": [
+        "USA v1.2 English; icon rects approximate; live calibration pending"
+      ]
+    },
+    "strinput": {
+      "scene": "any (StrInput CRO; seen over Zukan)",
+      "reach": "after a catch: 'Would you like to give X a nickname?' -> Yes",
+      "buttons": {
+        "excl": {"rect": [21, 60, 38, 88], "tap": [30, 74], "does": "types ! (shift off) / ! (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "1": {"rect": [41, 60, 58, 88], "tap": [50, 74], "does": "types 1 (shift off) / ♂ (game code U+E08E) (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "2": {"rect": [61, 60, 78, 88], "tap": [70, 74], "does": "types 2 (shift off) / ♀ (game code U+E08F) (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "3": {"rect": [81, 60, 98, 88], "tap": [90, 74], "does": "types 3 (shift off) / + (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "4": {"rect": [101, 60, 118, 88], "tap": [110, 74], "does": "types 4 (shift off) / - (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "5": {"rect": [121, 60, 138, 88], "tap": [130, 74], "does": "types 5 (shift off) / * (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "6": {"rect": [141, 60, 158, 88], "tap": [150, 74], "does": "types 6 (shift off) / / (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "7": {"rect": [161, 60, 178, 88], "tap": [170, 74], "does": "types 7 (shift off) / = (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "8": {"rect": [181, 60, 198, 88], "tap": [190, 74], "does": "types 8 (shift off) / % (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "9": {"rect": [201, 60, 218, 88], "tap": [210, 74], "does": "types 9 (shift off) / ( (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "0": {"rect": [221, 60, 238, 88], "tap": [230, 74], "does": "types 0 (shift off) / ) (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "q": {"rect": [31, 95, 48, 123], "tap": [40, 109], "does": "types q (shift off) / Q (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "w": {"rect": [51, 95, 68, 123], "tap": [60, 109], "does": "types w (shift off) / W (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "e": {"rect": [71, 95, 88, 123], "tap": [80, 109], "does": "types e (shift off) / E (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "r": {"rect": [91, 95, 108, 123], "tap": [100, 109], "does": "types r (shift off) / R (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "t": {"rect": [111, 95, 128, 123], "tap": [120, 109], "does": "types t (shift off) / T (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "y": {"rect": [131, 95, 148, 123], "tap": [140, 109], "does": "types y (shift off) / Y (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "u": {"rect": [151, 95, 168, 123], "tap": [160, 109], "does": "types u (shift off) / U (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "i": {"rect": [171, 95, 188, 123], "tap": [180, 109], "does": "types i (shift off) / I (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "o": {"rect": [191, 95, 208, 123], "tap": [200, 109], "does": "types o (shift off) / O (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "p": {"rect": [211, 95, 228, 123], "tap": [220, 109], "does": "types p (shift off) / P (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "a": {"rect": [41, 130, 58, 158], "tap": [50, 144], "does": "types a (shift off) / A (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "s": {"rect": [61, 130, 78, 158], "tap": [70, 144], "does": "types s (shift off) / S (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "d": {"rect": [81, 130, 98, 158], "tap": [90, 144], "does": "types d (shift off) / D (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "f": {"rect": [101, 130, 118, 158], "tap": [110, 144], "does": "types f (shift off) / F (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "g": {"rect": [121, 130, 138, 158], "tap": [130, 144], "does": "types g (shift off) / G (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "h": {"rect": [141, 130, 158, 158], "tap": [150, 144], "does": "types h (shift off) / H (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "j": {"rect": [161, 130, 178, 158], "tap": [170, 144], "does": "types j (shift off) / J (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "k": {"rect": [181, 130, 198, 158], "tap": [190, 144], "does": "types k (shift off) / K (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "l": {"rect": [201, 130, 218, 158], "tap": [210, 144], "does": "types l (shift off) / L (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "apostrophe": {"rect": [221, 130, 238, 158], "tap": [230, 144], "does": "types ’ (shift off) / ’ (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "colon": {"rect": [241, 130, 258, 158], "tap": [250, 144], "does": "types : (shift off) / : (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "e_acute": {"rect": [261, 130, 278, 158], "tap": [270, 144], "does": "types é (shift off) / É (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "z": {"rect": [51, 165, 68, 193], "tap": [60, 179], "does": "types z (shift off) / Z (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "x": {"rect": [71, 165, 88, 193], "tap": [80, 179], "does": "types x (shift off) / X (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "c": {"rect": [91, 165, 108, 193], "tap": [100, 179], "does": "types c (shift off) / C (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "v": {"rect": [111, 165, 128, 193], "tap": [120, 179], "does": "types v (shift off) / V (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "b": {"rect": [131, 165, 148, 193], "tap": [140, 179], "does": "types b (shift off) / B (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "n": {"rect": [151, 165, 168, 193], "tap": [160, 179], "does": "types n (shift off) / N (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "m": {"rect": [171, 165, 188, 193], "tap": [180, 179], "does": "types m (shift off) / M (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "comma": {"rect": [191, 165, 208, 193], "tap": [200, 179], "does": "types , (shift off) / , (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "period": {"rect": [211, 165, 228, 193], "tap": [220, 179], "does": "types . (shift off) / . (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "question": {"rect": [231, 165, 248, 193], "tap": [240, 179], "does": "types ? (shift off) / ? (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "quote_open": {"rect": [251, 165, 268, 193], "tap": [260, 179], "does": "types “ (shift off) / “ (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "quote_close": {"rect": [271, 165, 288, 193], "tap": [280, 179], "does": "types ” (shift off) / ” (shift on)", "verified": "tap", "evidence": "w51 key sweep: tapped with shift off and on, typed character read back from the text object (docs/KEYBOARD.md)"},
+        "delete": {"rect": [240, 60, 289, 88], "tap": [265, 74], "does": "deletes the last character", "verified": "tap", "evidence": "w51-del (length 5 -> 4)"},
+        "ok": {"rect": [230, 95, 289, 123], "tap": [260, 109], "does": "confirms the name; the keyboard closes", "verified": "tap", "evidence": "w51-confirm: 'Bobo has been sent to a Box!'"},
+        "space": {"rect": [20, 200, 218, 228], "tap": [119, 214], "does": "types a space", "verified": "tap", "evidence": "w51 key sweep"},
+        "shift": {"rect": [221, 200, 289, 228], "tap": [255, 214], "does": "toggles shift (one-shot: off again after one character); orange while on", "verified": "tap", "evidence": "w51-shift"},
+        "to_grid": {"rect": [10, 132, 24, 148], "tap": [16, 140], "does": "switches to the alphabetical grid page (strinput_grid)", "verified": "tap", "evidence": "w51-page2"}
+      },
+      "notes": ["the page the keyboard opens on; key rects are 18 x 29 at a 20 px pitch, rows staggered by 10 px", "names are the unshifted key; row 0 is ! 1-0 with shift off and ! ♂ ♀ + - * / = % ( ) with shift on", "the game's own D-pad cursor (yellow box) follows the last tapped key", "past the length limit (12 for a nickname) a key does nothing"]
+    },
+    "strinput_grid": {
+      "scene": "any (StrInput CRO)",
+      "reach": "strinput: to_grid",
+      "buttons": {
+        "to_qwerty": {"rect": [296, 132, 312, 148], "tap": [304, 140], "does": "switches back to the QWERTY page", "verified": "tap", "evidence": "w51-back"}
+      },
+      "notes": ["alphabetical grid with CAPS / lower / Sym. tabs, Delete and OK along the bottom; only the way back is recorded (the native keyboard drives the QWERTY page)"]
+    }
+  },
+  "not_reached": {
+    "z_move_button": "no Z-move button in the move list and no Z-Crystal pocket in the bag in this save",
+    "mega_button": "no Mega Evolution in this save",
+    "target_selection": "does not appear in single battles; no double battle reachable from this save",
+    "save_confirm": "Save is never tapped (rules)"
+  }
+}

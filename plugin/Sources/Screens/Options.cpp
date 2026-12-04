@@ -1,0 +1,567 @@
+#include "Screens/Options.hpp"
+
+#include <cstdio>
+
+#include "UI/Layout.hpp"
+#include "UI/Theme.hpp"
+
+namespace OneScreen
+{
+    // Rows and values as the game shows them (USA v1.2, English), and the
+    // ConfigSave bits each one is kept in (docs/OFFSETS.md: checked by
+    // changing all five and confirming: 0x0002A026 -> 0x00020028).
+    static const OptionRow s_rows[OptionRows] =
+    {
+        { "Text Speed",     { "Slow", "Normal", "Fast" }, 3, 0, 3 },
+        { "Battle Effects", { "On", "Off", nullptr },     2, 2, 1 },
+        { "Battle Style",   { "Switch", "Set", nullptr }, 2, 3, 1 },
+        { "Button Mode",    { "Default", "L=A", nullptr }, 2, 13, 3 },
+        { "Party/Box",      { "Manual", "Automatic", nullptr }, 2, 15, 1 },
+    };
+
+    void (*g_optionsSetBattleSize)(BattleSize size) = nullptr;
+
+    // The Battle Size row (below the game's rows; see Options.hpp).
+    static const char *const BattleSizeLabel = "Battle Size";
+    static const char *const BattleSizeValues[3] = { "Medium", "Small", "Minimal" };
+    static constexpr int BattleSizeCount = 3;
+    static int BattleSizeValue(void) { return (int)GetSettings().battleSize; }   // Medium 0, Small 1, Minimal 2
+
+    const OptionRow &OptionRowAt(int row)
+    {
+        return s_rows[row < 0 || row >= OptionRows ? 0 : row];
+    }
+
+    void OptionsFromSaveWord(u32 word, int values[OptionRows])
+    {
+        for (int i = 0; i < OptionRows; i++)
+        {
+            const int v = (int)((word >> s_rows[i].shift) & s_rows[i].mask);
+            values[i] = v < s_rows[i].count ? v : -1;
+        }
+    }
+
+    std::string DescribeOptions(const int values[OptionRows])
+    {
+        std::string out;
+        for (int i = 0; i < OptionRows; i++)
+        {
+            if (i > 0)
+                out += ", ";
+            out += s_rows[i].label;
+            out += " ";
+            out += values[i] >= 0 && values[i] < s_rows[i].count ? s_rows[i].values[values[i]] : "?";
+        }
+        return out;
+    }
+
+    int OptionValueFromArrows(int row, bool left, bool right)
+    {
+        const int count = OptionRowAt(row).count;
+        if (left && right)
+            return count == 3 ? 1 : -1;
+        if (right)
+            return 0;
+        if (left)
+            return count - 1;
+        return -1;
+    }
+
+    // Row centres on the bottom screen: y 19 + 32 * row. The red cursor
+    // arrow sits at x 2-9 (it bobs), the arrows at x 166-176 and 300-312
+    // (docs/NATIVE-SCREENS.md has the colours).
+    static const s16 RowY0 = 19, RowPitch = 32;
+    static const s16 CursorX[4] = { 3, 5, 7, 9 };
+    static const s16 LeftX[2] = { 170, 172 };
+    static const s16 RightX[2] = { 306, 308 };
+    static const int PerRow = 8;
+    // The question: a dark box at the top (37,30,23 at y 20), the Yes and No
+    // pills (light at x 285, y 107 / 135, right of their labels) and the red cursor left of the
+    // chosen one (x 206-213, y 108 / 136).
+    static const SamplePoint DialogBox[2] = { { 40, 20 }, { 280, 20 } };
+    static const SamplePoint DialogPill[2] = { { 285, 107 }, { 285, 135 } };
+    static const s16 DialogCursorY[2] = { 108, 136 };
+    static const s16 DialogCursorX[5] = { 205, 207, 209, 211, 213 };
+
+    const std::vector<SamplePoint> &OptionsSamplePoints(void)
+    {
+        static std::vector<SamplePoint> points;
+        if (points.empty())
+            for (int row = 0; row < OptionRows; row++)
+            {
+                const s16 y = RowY0 + RowPitch * row;
+                for (s16 x : CursorX)
+                    points.push_back(SamplePoint{ x, y });
+                for (s16 x : LeftX)
+                    points.push_back(SamplePoint{ x, y });
+                for (s16 x : RightX)
+                    points.push_back(SamplePoint{ x, y });
+            }
+        if (points.size() == OptionRows * PerRow)
+        {
+            points.push_back(DialogBox[0]);
+            points.push_back(DialogBox[1]);
+            points.push_back(DialogPill[0]);
+            points.push_back(DialogPill[1]);
+            for (s16 y : DialogCursorY)
+                for (s16 x : DialogCursorX)
+                    points.push_back(SamplePoint{ x, y });
+        }
+        return points;
+    }
+
+    // The value strip's light cyan: (205,253,255), (191,249,255) on the
+    // last row. Arrows are grey (118,118,118) or, on the cursor's row, blue.
+    static bool IsStrip(const Sample &s)
+    {
+        return s.r > 170 && s.g > 235 && s.b > 235;
+    }
+
+    static bool IsPill(const Sample &s)
+    {
+        return s.r > 180 && s.g > 220 && s.b > 220;
+    }
+
+    OptionsShown DecodeOptions(const Sample *samples)
+    {
+        OptionsShown shown;
+        const Sample *d = samples + OptionRows * PerRow;
+        if (IsDark(d[0]) && IsDark(d[1]) && IsPill(d[2]) && IsPill(d[3]))
+        {
+            int found = 0;
+            for (int c = 0; c < 2; c++)
+                for (int i = 0; i < 5; i++)
+                    if (IsRed(d[4 + c * 5 + i]))
+                    {
+                        shown.choice = c;
+                        found |= 1 << c;
+                        break;
+                    }
+            shown.dialog = true;
+            shown.valid = found == 1 || found == 2;
+            if (!shown.valid)
+                shown.choice = -1;
+            return shown;
+        }
+        int cursorRows = 0;
+        bool all = true;
+        for (int row = 0; row < OptionRows; row++)
+        {
+            const Sample *s = samples + row * PerRow;
+            if (IsRed(s[0]) || IsRed(s[1]) || IsRed(s[2]) || IsRed(s[3]))
+            {
+                shown.row = row;
+                cursorRows++;
+            }
+            const bool left = !IsStrip(s[4]) && !IsStrip(s[5]);
+            const bool right = !IsStrip(s[6]) && !IsStrip(s[7]);
+            shown.values[row] = OptionValueFromArrows(row, left, right);
+            all = all && shown.values[row] >= 0;
+        }
+        shown.valid = all && cursorRows == 1;
+        if (!shown.valid)
+            shown.row = -1;
+        return shown;
+    }
+
+    static bool SameShown(const OptionsShown &a, const OptionsShown &b)
+    {
+        if (a.valid != b.valid || a.row != b.row || a.dialog != b.dialog || a.choice != b.choice)
+            return false;
+        for (int i = 0; i < OptionRows; i++)
+            if (a.values[i] != b.values[i])
+                return false;
+        return true;
+    }
+
+    // --- The screen ---
+
+    u32 OptionsScreen::CaptureKeys(void) const
+    {
+        // L and R too: with Button Mode L=A the game reads L as A.
+        return ScreenKey::A | ScreenKey::DPad | ScreenKey::CPad | ScreenKey::L | ScreenKey::R | ScreenKey::Start;
+    }
+
+    void OptionsScreen::Begin(std::vector<std::string> &log)
+    {
+        m_shown = OptionsShown();
+        m_candidate = OptionsShown();
+        m_candidateCount = 0;
+        m_confirming = m_confirmEnded = false;
+        m_loggedSave = false;
+        m_extra = false;
+        if (m_saveValid)
+        {
+            int values[OptionRows];
+            OptionsFromSaveWord(m_saveWord, values);
+            char word[16];
+            std::snprintf(word, sizeof(word), "%08X", (unsigned)m_saveWord);
+            log.push_back(std::string("options: save word ") + word + ": " + DescribeOptions(values));
+        }
+        else
+            log.push_back("options: save word not readable");
+    }
+
+    void OptionsScreen::Sampled(const Sample *samples, std::vector<std::string> &log)
+    {
+        const OptionsShown now = DecodeOptions(samples);
+        if (SameShown(now, m_candidate))
+            m_candidateCount++;
+        else
+        {
+            m_candidate = now;
+            m_candidateCount = 1;
+        }
+        if (m_confirming && m_confirmEnded && now.valid && m_candidateCount >= StableSamples)
+        {
+            // Still on the list: the A didn't take. Let the player try again.
+            m_confirming = m_confirmEnded = false;
+            log.push_back("options: confirm didn't leave the screen");
+        }
+        // Only a valid reading replaces the last one: while the game slides
+        // its screen out (Confirm, back) the samples stop decoding.
+        if (m_candidateCount < StableSamples || !now.valid || SameShown(now, m_shown))
+            return;
+
+        const bool first = !m_shown.valid;
+        if (now.dialog)
+        {
+            // The question covers part of the list: keep the values and
+            // row from before it.
+            if (first)
+                return;
+            const bool wasDialog = m_shown.dialog;
+            OptionsShown kept = m_shown;
+            kept.dialog = true;
+            kept.choice = now.choice;
+            m_shown = kept;
+            log.push_back(std::string(wasDialog ? "options: question cursor " : "options: question (make these changes?), cursor ")
+                          + (now.choice == 0 ? "Yes" : "No"));
+            return;
+        }
+        const int oldRow = m_shown.row;
+        int oldValues[OptionRows];
+        for (int i = 0; i < OptionRows; i++)
+            oldValues[i] = m_shown.values[i];
+        if (m_shown.dialog)
+            log.push_back("options: question gone, back on the list");
+        m_shown = now;
+
+        if (first)
+        {
+            log.push_back(std::string("options: shown, game row ") + std::to_string(now.row) + " ("
+                          + s_rows[now.row].label + "), " + DescribeOptions(now.values));
+            if (m_saveValid && !m_loggedSave)
+            {
+                int saved[OptionRows];
+                OptionsFromSaveWord(m_saveWord, saved);
+                bool same = true;
+                for (int i = 0; i < OptionRows; i++)
+                    same = same && saved[i] == now.values[i];
+                log.push_back(same ? "options: screen matches the save word"
+                                   : "options: screen differs from the save word: " + DescribeOptions(saved));
+                m_loggedSave = true;
+            }
+            return;
+        }
+        if (now.row != oldRow)
+            log.push_back(std::string("options: row ") + s_rows[now.row].label);
+        for (int i = 0; i < OptionRows; i++)
+            if (now.values[i] != oldValues[i])
+                log.push_back(std::string("options: ") + s_rows[i].label + " " + s_rows[i].values[now.values[i]]);
+    }
+
+    static const ActionDef &ConfirmAction(void)
+    {
+        // A on the game's list is Confirm: it keeps the settings and goes
+        // back to the X menu (page 2) in the field.
+        static const ActionDef def = { "options-confirm", "Config: A (Confirm), wait for the field", InScene("Config"),
+                                       { StepPress(ScreenKey::A), StepWaitFor(InScene(SceneField), 150) } };
+        return def;
+    }
+
+    static const ActionDef &AnswerAction(void)
+    {
+        // Yes keeps the changes, No drops them; both go back to the X menu.
+        static const ActionDef def = { "options-answer", "Config: A (answer the question), wait for the field",
+                                       InScene("Config"),
+                                       { StepPress(ScreenKey::A), StepWaitFor(InScene(SceneField), 150) } };
+        return def;
+    }
+
+    const ActionDef *OptionsScreen::Key(u32 key, std::vector<std::string> &log)
+    {
+        if (!m_shown.valid || m_confirming)
+            return nullptr;
+        if (m_shown.dialog)
+        {
+            if (key == ScreenKey::Up || key == ScreenKey::Down)
+                return &ScreenPressAction(key == ScreenKey::Up ? "options-up" : "options-down", Scene(), key, 4);
+            if (key != ScreenKey::A)
+                return nullptr;
+            m_confirming = true;
+            log.push_back(std::string("options: answer ") + (m_shown.choice == 0 ? "Yes: " : "No, keeping the saved settings; screen had: ")
+                          + DescribeOptions(m_shown.values));
+            return &AnswerAction();
+        }
+        const int row = m_shown.row;
+        const int value = m_shown.values[row];
+        const OptionRow &r = s_rows[row];
+        // The Battle Size row: the plugin's own, nothing goes to the game.
+        if (m_extra)
+        {
+            if (key == ScreenKey::Up)
+            {
+                m_extra = false;
+                log.push_back("options: back on the game's rows (Party/Box)");
+                return nullptr;
+            }
+            if (key == ScreenKey::Left || key == ScreenKey::Right)
+            {
+                const int next = BattleSizeValue() + (key == ScreenKey::Left ? -1 : 1);
+                if (next < 0 || next >= BattleSizeCount)
+                    return nullptr;
+                if (g_optionsSetBattleSize != nullptr)
+                    g_optionsSetBattleSize((BattleSize)next);
+                log.push_back(std::string("options: Battle Size ") + BattleSizeValues[next]);
+                return nullptr;
+            }
+            if (key != ScreenKey::A)
+                return nullptr;     // Down: the last row; B: not captured (the game's)
+        }
+        else if (key == ScreenKey::Down && row == OptionRows - 1 && !m_shown.dialog)
+        {
+            // Past the game's last row (the game would wrap to its first): Battle Size.
+            m_extra = true;
+            log.push_back("options: row Battle Size");
+            return nullptr;
+        }
+        if (key == ScreenKey::Up || key == ScreenKey::Down)
+            return &ScreenPressAction(key == ScreenKey::Up ? "options-up" : "options-down", Scene(), key, 4);
+        if (key == ScreenKey::Left || key == ScreenKey::Right)
+        {
+            // The game has no wrap; at an end nothing is pressed.
+            const int next = value + (key == ScreenKey::Left ? -1 : 1);
+            if (next < 0 || next >= r.count)
+                return nullptr;
+            return &ScreenPressAction(key == ScreenKey::Left ? "options-left" : "options-right", Scene(), key, 4);
+        }
+        if (key == ScreenKey::A)
+        {
+            m_confirming = true;
+            log.push_back("options: confirm: " + DescribeOptions(m_shown.values));
+            return &ConfirmAction();
+        }
+        return nullptr;
+    }
+
+    void OptionsScreen::ActionDone(std::vector<std::string> &log)
+    {
+        (void)log;
+        // The confirm action ends early only when the field shows (then the
+        // screen goes away); if it timed out, the next reading says so.
+        if (m_confirming)
+        {
+            m_confirmEnded = true;
+            m_candidateCount = 0;
+        }
+    }
+
+    // Taps (phones, Mac): a row's label picks the row; the left / right half of its value strip
+    // also turns the value that way. Another row: the cursor walks there with the game's Up /
+    // Down, one press per settled reading (PendingKey), then the value key.
+    u32 OptionsScreen::Tap(s32 x, s32 y, std::vector<std::string> &log)
+    {
+        if (!TakesTaps())
+            return 0;
+        const UI::Rect area = OptionsArea;
+        const s32 pitch = 27, rowH = 25, split = 168;
+        const s32 row = (y - (area.y + 6)) / pitch;
+        if (y < area.y + 6 || row < 0 || row > OptionRows || (y - (area.y + 6)) % pitch >= rowH)
+            return 0;
+        const UI::Rect r = { area.x + 6, area.y + 6 + row * pitch, area.w - 12, rowH };
+        if (x < r.x || x >= r.Right())
+            return 0;
+        u32 key = 0;
+        if (x >= r.x + split)
+            key = x < r.x + split + (r.w - split) / 2 ? ScreenKey::Left : ScreenKey::Right;
+        log.push_back(std::string("options: tap on row ") + std::to_string((int)row)
+                      + (key == ScreenKey::Left ? " (left)" : key == ScreenKey::Right ? " (right)" : ""));
+        const int cur = m_extra ? OptionRows : m_shown.row;
+        if (row == cur)
+        {
+            m_tapRow = -1;
+            return key;
+        }
+        m_tapRow = (int)row;
+        m_tapKey = key;
+        return 0;
+    }
+
+    u32 OptionsScreen::PendingKey(void)
+    {
+        if (m_tapRow < 0 || !TakesTaps())
+            return 0;
+        // Settled: the latest reading has held and is the one shown.
+        if (m_candidateCount < StableSamples + 2 || !SameShown(m_candidate, m_shown))
+            return 0;
+        const int cur = m_extra ? OptionRows : m_shown.row;
+        if (cur < m_tapRow) return ScreenKey::Down;
+        if (cur > m_tapRow) return ScreenKey::Up;
+        m_tapRow = -1;
+        const u32 key = m_tapKey;
+        m_tapKey = 0;
+        return key;
+    }
+
+    u32 OptionsScreen::DrawKey(void) const
+    {
+        u32 key = (u32)(m_shown.row + 1) | (m_confirming ? 0x80u : 0u) | (m_shown.valid ? 0x40u : 0u)
+                  | (m_shown.dialog ? 0x100u : 0u) | (m_shown.choice == 1 ? 0x200u : 0u);
+        for (int i = 0; i < OptionRows; i++)
+            key = key * 5 + (u32)(m_shown.values[i] + 1);
+        for (char c : m_desc1 + "|" + m_desc2)
+            key = key * 31 + (u8)c;
+        key = key * 7 + (m_extra ? 3u : 0u) + (u32)BattleSizeValue();
+        return key;
+    }
+
+    // The game's value arrow: blue on the cursor's row, grey elsewhere,
+    // with a dark edge; `left` points left.
+    static void DrawValueArrow(UI::Canvas &canvas, s32 x, s32 centerY, bool left, bool active)
+    {
+        const UI::Color edge = UI::Rgb(0x24, 0x21, 0x21);
+        const UI::Color fill = active ? UI::Rgb(0x00, 0x77, 0xEE) : UI::Rgb(0x9E, 0x9E, 0x9E);
+        const float y = (float)centerY + 0.5f, x0 = (float)x, x1 = (float)x + 11;
+        const float tip = left ? x0 : x1, base = left ? x1 : x0;
+        canvas.FillTriangle(base, y - 7.5f, tip + (left ? -1.f : 1.f), y, base, y + 7.5f, edge);
+        canvas.FillTriangle(base + (left ? -1.f : 1.f), y - 6, tip + (left ? 1.f : -1.f), y, base + (left ? -1.f : 1.f), y + 6, fill);
+    }
+
+    void OptionsScreen::Draw(UI::Canvas &canvas) const
+    {
+        using namespace UI::Theme;
+        const UI::Rect area = OptionsArea;
+        DrawWaterBackground(canvas, area);
+
+        // The game's rows: a menu option pill with the label at the left
+        // and a light value strip on the right half, the value between its
+        // arrows; the cursor marks the row.
+        // Six rows (the game's five and Battle Size) and the description above the prompts.
+        const s32 pitch = 27, rowH = 25, split = 168;
+        // HD: a darker value strip in the navy row, white text; the game's light strip otherwise.
+        const bool hd = Modern(canvas);
+        const UI::Color strip = hd ? UI::Rgb(0x0E, 0x1B, 0x2E, 0xB0) : UI::Rgb(0xD6, 0xFF, 0xFF);
+        const UI::Color divider = hd ? UI::Rgb(0x34, 0x4A, 0x6C) : UI::Rgb(0x64, 0x77, 0x77);
+        for (int row = 0; row <= OptionRows; row++)
+        {
+            const UI::Rect r = { area.x + 6, area.y + 6 + row * pitch, area.w - 12, rowH };
+            if (row == OptionRows)
+            {
+                // Stars Deluxe's own row: Battle Size.
+                const bool on = m_extra && !m_confirming && !m_shown.dialog;
+                canvas.Group((u16)(80 + row));
+                DrawRowBackground(canvas, r, RowKind::Option);
+                const UI::Rect s = { r.x + split, r.y + 3, r.w - split - 3, r.h - 10 };
+                canvas.FillRoundRect(s, RowRadius - 4, strip);
+                canvas.VLine(s.x, s.y, s.h, divider);
+                TextStyle text;
+                text.color = hd ? WindowText : OptionText;
+                DrawText(canvas, BattleSizeLabel, UI::Rect{ r.x + RowTextInset + 2, r.y + 2, split - RowTextInset - 6, r.h - 6 }, text);
+                const int v = BattleSizeValue();
+                text.align = UI::Align::Center;
+                DrawText(canvas, BattleSizeValues[v], UI::Inset(s, 22, 0, 22, 0), text);
+                const s32 cy = s.y + s.h / 2;
+                if (v > 0)
+                    DrawValueArrow(canvas, s.x + 6, cy, true, on);
+                if (v < BattleSizeCount - 1)
+                    DrawValueArrow(canvas, s.Right() - 17, cy, false, on);
+                if (on)
+                {
+                    DrawSelectionFrame(canvas, r, std::min(RowRadius, r.h / 2));
+                    DrawSelectionCursor(canvas, r.x + 14, r.y + (r.h - 2) / 2);
+                }
+                continue;
+            }
+            const bool selected = row == m_shown.row && !m_confirming && !m_shown.dialog && !m_extra;
+            canvas.Group((u16)(80 + row));   // the rows come in one after another
+            DrawRowBackground(canvas, r, RowKind::Option);
+            const UI::Rect s = { r.x + split, r.y + 3, r.w - split - 3, r.h - 10 };
+            canvas.FillRoundRect(s, RowRadius - 4, strip);
+            canvas.VLine(s.x, s.y, s.h, divider);
+
+            TextStyle text;
+            text.color = hd ? WindowText : OptionText;
+            DrawText(canvas, s_rows[row].label, UI::Rect{ r.x + RowTextInset + 2, r.y + 2, split - RowTextInset - 6, r.h - 6 }, text);
+            const int v = m_shown.values[row];
+            text.align = UI::Align::Center;
+            DrawText(canvas, v >= 0 ? s_rows[row].values[v] : "?", UI::Inset(s, 22, 0, 22, 0), text);
+            const s32 cy = s.y + s.h / 2;
+            if (v > 0)
+                DrawValueArrow(canvas, s.x + 6, cy, true, selected);
+            if (v >= 0 && v < s_rows[row].count - 1)
+                DrawValueArrow(canvas, s.Right() - 17, cy, false, selected);
+            if (selected)
+            {
+                DrawSelectionFrame(canvas, r, std::min(RowRadius, r.h / 2));
+                DrawSelectionCursor(canvas, r.x + 14, r.y + (r.h - 2) / 2);
+            }
+        }
+        canvas.Group(0);
+
+        // The row's description (the game's own box sits under the area): an HD window under the list.
+        // Battle Size: a description per choice.
+        static const char *const sizeDesc[BattleSizeCount][2] = {
+            { "The battle display: full plates with types,", "and the party bar on the command menu." },
+            { "The battle display at 80 %, each part toward", "its corner, for more of the battlefield." },
+            { "Slim bars with name, level and HP only: no", "types or party bar, for the clearest battlefield." } };
+        const int sizeNow = BattleSizeValue() < BattleSizeCount ? BattleSizeValue() : 0;
+        const std::string desc1 = m_extra ? sizeDesc[sizeNow][0] : m_desc1;
+        const std::string desc2 = m_extra ? sizeDesc[sizeNow][1] : m_desc2;
+        if (!m_shown.dialog && !(desc1.empty() && desc2.empty()))
+        {
+            const s32 top = area.y + 6 + (OptionRows + 1) * pitch + 2;
+            const UI::Rect box = { area.x + 6, top, area.w - 12, 2 * LineHeight(TextSize::Small) + 8 };
+            DrawWindow(canvas, box);
+            TextStyle d;
+            d.size = TextSize::Small;
+            d.color = hd ? UI::Rgb(0xC8, 0xD2, 0xE4) : WindowText;
+            d.fit = true;
+            const s32 lh = LineHeight(TextSize::Small);
+            DrawText(canvas, desc1, UI::Rect{ box.x + WindowPad + 2, box.y + 4, box.w - 2 * WindowPad - 4, lh }, d);
+            DrawText(canvas, desc2, UI::Rect{ box.x + WindowPad + 2, box.y + 4 + lh, box.w - 2 * WindowPad - 4, lh }, d);
+        }
+
+        if (!m_shown.dialog)
+        {
+            if (!m_confirming)
+                DrawScreenPrompts(canvas, area, { { Button::B, "Back" } }, { { Button::A, "Confirm" } });
+            return;
+        }
+
+        // The game's question: the list dims, the message window covers its
+        // top, Yes / No pills at the right with the cursor.
+        canvas.FillRect(area, UI::Rgb(0x00, 0x00, 0x00, 0x60));
+        const UI::Rect below = DrawMessageWindow(canvas, UI::Inset(area, 4, 4, 4, 0), "Would you like to make these changes?");
+        const char *answers[2] = { "Yes", "No" };
+        const s32 pillW = 124;
+        for (int c = 0; c < 2; c++)
+        {
+            const UI::Rect pill = { area.Right() - 10 - pillW, below.y + 26 + c * 32, pillW, rowH };
+            DrawRow(canvas, pill, RowKind::Option, answers[c], c == m_shown.choice && !m_confirming);
+        }
+        if (!m_confirming)
+            DrawScreenPrompts(canvas, area, { { Button::B, "No" } }, { { Button::A, "Choose" } });
+    }
+
+    std::string OptionsScreen::Status(void) const
+    {
+        if (!m_shown.valid)
+            return "options: not read yet";
+        if (m_shown.dialog)
+            return std::string("options: question, cursor ") + (m_shown.choice == 0 ? "Yes" : "No") + ", list had "
+                   + DescribeOptions(m_shown.values) + (m_confirming ? ", answering" : "");
+        return std::string("options: row ") + s_rows[m_shown.row].label + ", " + DescribeOptions(m_shown.values)
+               + (m_confirming ? ", confirming" : "");
+    }
+}

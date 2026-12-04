@@ -1,0 +1,10 @@
+* text=auto
+
+# Run by bash/make (WSL, MSYS2, CI): keep LF line endings.
+*.sh     text eol=lf
+Makefile text eol=lf
+*.ld     text eol=lf
+*.yml    text eol=lf
+
+# Azahar cheat files: code lines must be exactly 17 characters; keep the bytes as tested (LF).
+player/cheats/*.txt -text
