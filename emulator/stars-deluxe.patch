@@ -47439,7 +47439,7 @@ index 0000000..5196f66
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
-index c16b95e..98fe997 100644
+index c16b95e..81e4ddd 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
 @@ -4,6 +4,8 @@
@@ -47451,7 +47451,15 @@ index c16b95e..98fe997 100644
  import android.Manifest
  import android.content.Intent
  import android.content.pm.PackageManager
-@@ -75,11 +77,23 @@ class MainActivity :
+@@ -36,6 +38,7 @@ import androidx.work.Data
+ import androidx.work.ExistingWorkPolicy
+ import androidx.work.OneTimeWorkRequest
+ import androidx.work.OutOfQuotaPolicy
++import androidx.work.WorkInfo
+ import androidx.work.WorkManager
+ import com.google.android.material.color.MaterialColors
+ import com.google.android.material.navigation.NavigationBarView
+@@ -75,11 +78,23 @@ class MainActivity :
  
      private val homeViewModel: HomeViewModel by viewModels()
      private val gamesViewModel: GamesViewModel by viewModels()
@@ -47475,7 +47483,7 @@ index c16b95e..98fe997 100644
          const val KEY_SETUP_CURRENT_PAGE = "SetupCurrentPage"
      }
  
-@@ -193,6 +207,105 @@ class MainActivity :
+@@ -193,6 +208,105 @@ class MainActivity :
                      homeViewModel.isPickingUserDir.collect { checkUserPermissions() }
                  }
              }
@@ -47581,6 +47589,52 @@ index c16b95e..98fe997 100644
          }
  
          setInsets()
+@@ -455,6 +569,45 @@ class MainActivity :
+                 .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                 .build()
+         )
++        // Stars Deluxe: once the install is done and the v1.2 update is complete, say so and start
++        // Ultra Sun (a clean-install test sat on this screen with no word until the app reopened).
++        var watched = false
++        workManager.getWorkInfosForUniqueWorkLiveData("installCiaWork").observe(this) { infos ->
++            if (watched || infos.isNullOrEmpty() || infos.any { !it.state.isFinished }) {
++                return@observe
++            }
++            watched = true
++            if (infos.all { it.state == WorkInfo.State.SUCCEEDED }) {
++                starsStartAfterUpdate()
++            }
++        }
++    }
++
++    private fun starsUpdateComplete(): Boolean = try {
++        val tree = CitraApplication.documentsTree
++        tree.exists(STARS_UPDATE_DIR) && tree.getFilesName(STARS_UPDATE_DIR).filterNotNull().let { names ->
++            names.any { it.endsWith(".tmd", true) } && names.any {
++                it.endsWith(".app", true) && tree.getFileSize("$STARS_UPDATE_DIR/$it") > 10L * 1024 * 1024
++            }
++        }
++    } catch (e: Exception) {
++        false
++    }
++
++    private fun starsStartAfterUpdate() {
++        if (!starsUpdateComplete()) {
++            return
++        }
++        val game = gamesViewModel.games.value.firstOrNull { it.titleId == STARS_TITLE_ID && !it.isInstalled }
++        if (game == null) {
++            Toast.makeText(this, "Ultra Sun v1.2 update installed. Start Pokémon Ultra Sun from the list.", Toast.LENGTH_LONG).show()
++            return
++        }
++        Toast.makeText(this, "Ultra Sun v1.2 update installed: starting Stars Deluxe...", Toast.LENGTH_LONG).show()
++        starsLaunched = true
++        PreferenceManager.getDefaultSharedPreferences(applicationContext).edit()
++            .putBoolean(STARS_AUTOSTART_PENDING, true).apply()
++        startActivity(game.launchIntent.apply { putExtra("launchedFromShortcut", true) })
+     }
+ 
+     val setupOpenCitraDirectory = registerForActivityResult(
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/DirectoryInitialization.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/DirectoryInitialization.kt
 index 429cba2..a3dcdde 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/utils/DirectoryInitialization.kt
@@ -47615,18 +47669,37 @@ index 88104c0..0850b79 100644
      }
  }
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/EmulationMenuSettings.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/EmulationMenuSettings.kt
-index 872ae52..441a16a 100644
+index 872ae52..7c88c1d 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/utils/EmulationMenuSettings.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/EmulationMenuSettings.kt
-@@ -53,7 +53,7 @@ object EmulationMenuSettings {
+@@ -52,8 +52,15 @@ object EmulationMenuSettings {
+                 .putBoolean("EmulationMenuSettings_SwapScreens", value)
                  .apply()
          }
++    // Stars Deluxe: hidden by default only when a physical gamepad is there (the Thor, a phone
++    // with a controller). A touch-only phone got no buttons at all and couldn't confirm the
++    // language at a new game (public beta.1 testers). A player's own choice always stays.
      var showOverlay: Boolean
 -        get() = preferences.getBoolean("EmulationMenuSettings_ShowOverlay", true)
-+        get() = preferences.getBoolean("EmulationMenuSettings_ShowOverlay", false)
++        get() = if (preferences.contains("EmulationMenuSettings_ShowOverlay")) {
++            preferences.getBoolean("EmulationMenuSettings_ShowOverlay", false)
++        } else {
++            !hasPhysicalGamepad()
++        }
          set(value) {
              preferences.edit()
                  .putBoolean("EmulationMenuSettings_ShowOverlay", value)
+@@ -69,4 +76,10 @@ object EmulationMenuSettings {
+                 .putInt("EmulationMenuSettings_DrawerLockMode", value)
+                 .apply()
+         }
++
++    private fun hasPhysicalGamepad(): Boolean = android.view.InputDevice.getDeviceIds().any { id ->
++        val d = android.view.InputDevice.getDevice(id) ?: return@any false
++        !d.isVirtual && (d.sources and android.view.InputDevice.SOURCE_GAMEPAD == android.view.InputDevice.SOURCE_GAMEPAD ||
++            d.sources and android.view.InputDevice.SOURCE_JOYSTICK == android.view.InputDevice.SOURCE_JOYSTICK)
++    }
+ }
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/GraphicsUtil.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/GraphicsUtil.kt
 index a920fcb..6bef098 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/utils/GraphicsUtil.kt
@@ -59166,7 +59239,7 @@ index 0000000..fb865c8
 +    </style>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/strings.xml b/src/android/app/src/main/res/values/strings.xml
-index 12bb68c..5c4e018 100644
+index 12bb68c..1642da4 100644
 --- a/src/android/app/src/main/res/values/strings.xml
 +++ b/src/android/app/src/main/res/values/strings.xml
 @@ -2,13 +2,13 @@
@@ -59221,7 +59294,7 @@ index 12bb68c..5c4e018 100644
      <!-- Setup strings -->
      <string name="welcome">Welcome!</string>
 -    <string name="welcome_description">Learn how to set up &lt;b>Azahar&lt;/b> and jump into emulation.</string>
-+    <string name="welcome_description">Three quick steps and &lt;b>Stars Deluxe&lt;/b> starts Pokémon Ultra Sun by itself from then on.&lt;br>&lt;br>An unofficial fan project, not affiliated with Nintendo or The Pokémon Company. You need your own copy of the game.</string>
++    <string name="welcome_description">A few quick steps (file access, your folders, the v1.2 update) and &lt;b>Stars Deluxe&lt;/b> starts Pokémon Ultra Sun by itself from then on.&lt;br>&lt;br>An unofficial fan project, not affiliated with Nintendo or The Pokémon Company. You need your own copy of the game.</string>
      <string name="get_started">Get started</string>
      <string name="step_complete">Complete!</string>
      <string name="games">Applications</string>
@@ -59229,7 +59302,7 @@ index 12bb68c..5c4e018 100644
 +    <string name="games_description">Select the folder that holds your own &lt;b>Pokémon Ultra Sun&lt;/b> dump.</string>
      <string name="done">Done</string>
 -    <string name="done_description">You\'re all set.\nEnjoy using the emulator!</string>
-+    <string name="done_description">You\'re all set.\nNext time the game starts right away.</string>
++    <string name="done_description">Last step: install your Ultra Sun v1.2 update (Options … › Install CIA file).\nThen the game starts by itself, every time.</string>
      <string name="text_continue">Continue</string>
      <string name="notifications">Notifications</string>
      <string name="notifications_description">Grant the notification permission with the button below.</string>

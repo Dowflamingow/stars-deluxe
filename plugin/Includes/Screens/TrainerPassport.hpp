@@ -73,6 +73,9 @@ namespace OneScreen
         void Sampled(const Sample *samples, std::vector<std::string> &log) override;
         bool Ready(void) const override { return m_shown.valid; }
         const ActionDef *Key(u32 key, std::vector<std::string> &log) override;
+        // Taps on the page arrows turn the page (the prompts are tappable through SubScreens).
+        bool TakesTaps(void) const override { return m_page >= 0; }
+        u32 Tap(s32 x, s32 y, std::vector<std::string> &log) override;
         void ActionDone(std::vector<std::string> &log) override;
 
         u32 DrawKey(void) const override;

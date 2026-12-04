@@ -852,6 +852,14 @@ namespace OneScreen
             log.push_back(Utils::Format("bag: tap kind %d index %d", (int)hit.kind, hit.index));
             if (hit.kind == BagHit::TabLeft) pressed |= Key::L;
             else if (hit.kind == BagHit::TabRight) pressed |= Key::R;
+            else if (hit.kind == BagHit::PromptA) pressed |= Key::A;
+            else if (hit.kind == BagHit::PromptB) pressed |= Key::B;
+            else if (hit.kind == BagHit::Pocket && s_game.mode == BagMode::List)
+            {
+                const int from = s_wantTab >= 0 ? s_wantTab : s_game.tab;
+                if (hit.index != from)
+                    SwitchTab(hit.index - from, log);
+            }
             else if (hit.kind == BagHit::Row)
             {
                 const int idx = s_top + hit.index;

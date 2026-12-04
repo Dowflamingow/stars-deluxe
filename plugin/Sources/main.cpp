@@ -1323,6 +1323,7 @@ namespace CTRPluginFramework
                                                      && !OneScreen::SubScreenTakesTaps()
                                                      && !OneScreen::MoveLearnTakesTaps()
                                                      && !OneScreen::TitleMenuTakesTaps()
+                                                     && !OneScreen::PokedexTakesTaps()
                                                      && !OneScreen::KeyboardShown());
             }
         }

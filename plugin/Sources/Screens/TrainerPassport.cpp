@@ -316,4 +316,16 @@ namespace OneScreen
                + std::to_string(PassportPages) + (m_shown.valid ? (m_shown.earned ? ", earned" : ", not earned") : ", not read")
                + (m_turning ? ", turning" : "");
     }
+
+    u32 PassportScreen::Tap(s32 x, s32 y, std::vector<std::string> &log)
+    {
+        const UI::Rect area = Area();
+        // The arrows sit at the page's middle height; a generous band around them.
+        if (y < area.y + 60 || y > area.Bottom() - 50)
+            return 0;
+        if (x < area.x + 36 && m_page > 0) { log.push_back("passport: tap on the left arrow"); return ScreenKey::L; }
+        if (x > area.Right() - 36 && m_page >= 0 && m_page < PassportPages - 1) { log.push_back("passport: tap on the right arrow"); return ScreenKey::R; }
+        return 0;
+    }
+
 }

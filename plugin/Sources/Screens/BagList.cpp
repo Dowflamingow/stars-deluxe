@@ -1011,10 +1011,36 @@ namespace OneScreen
     static const int FootY = 218;
     static const int IconSlot = 24;
 
+    static int PocketIconsX(void);
+
     BagHit BagHitTest(int x, int y, BagMode mode, int menuCount, int plates)
     {
         BagHit hit;
         auto in = [&](int rx, int ry, int rw, int rh) { return x >= rx && x < rx + rw && y >= ry && y < ry + rh; };
+        // The footer (testers: the pocket icons and prompts didn't take taps): the A / B prompts
+        // at the left, then L, the pocket icons and R.
+        if (y >= FootY - 4 && y < BagArea.Bottom() + 4 && mode != BagMode::None)
+        {
+            const bool list = mode == BagMode::List;
+            const int aW = T::PromptWidth(T::Button::A, list ? "Choose" : "OK");
+            const int bW = T::PromptWidth(T::Button::B, list ? "Close" : "Back");
+            if (x >= Margin && x < Margin + aW) { hit.kind = BagHit::PromptA; return hit; }
+            if (x >= Margin + aW + 6 && x < Margin + aW + 6 + bW) { hit.kind = BagHit::PromptB; return hit; }
+            if (list)
+            {
+                const int ix = PocketIconsX();
+                const int lW = T::PromptWidth(T::Button::L, "");
+                if (x >= ix - lW - 6 && x < ix) { hit.kind = BagHit::TabLeft; return hit; }
+                for (int i = 0; i < BagTabCount; i++)
+                    if (x >= ix + i * (IconSlot + 2) - 1 && x < ix + i * (IconSlot + 2) + IconSlot + 1)
+                    {
+                        hit.kind = BagHit::Pocket;
+                        hit.index = i;
+                        return hit;
+                    }
+                if (x >= ix + BagTabCount * (IconSlot + 2) && x < BagArea.Right()) { hit.kind = BagHit::TabRight; return hit; }
+            }
+        }
         if (mode == BagMode::List)
         {
             // The tab, a little taller than drawn (it is thin).
@@ -1505,13 +1531,17 @@ namespace OneScreen
         }
     }
 
+    // Right-aligned so the R badge ends at the margin (from x = 200 it ran past the screen edge).
+    static int PocketIconsX(void)
+    {
+        return std::min<int>(200, BagArea.Right() - Margin - T::PromptWidth(T::Button::R, "") - 2 - BagTabCount * (IconSlot + 2));
+    }
+
     static void DrawPockets(UI::Canvas &canvas, const BagView &view)
     {
         const int shown = view.wantTab >= 0 ? view.wantTab : view.tab;
         const int y = FootY + (BagArea.Bottom() - FootY - IconSlot) / 2;
-        // Right-aligned so the R badge ends at the margin (from x = 200 it ran past the screen edge).
-        const int IconsX = std::min<int>(200, BagArea.Right() - Margin - T::PromptWidth(T::Button::R, "") - 2
-                                                  - BagTabCount * (IconSlot + 2));
+        const int IconsX = PocketIconsX();
         T::DrawButtonPrompt(canvas, IconsX - T::PromptWidth(T::Button::L, "") - 4, y + 2, T::Button::L, "");
         for (int i = 0; i < BagTabCount; i++)
         {

@@ -96,7 +96,9 @@ namespace OneScreen
     // What a tap at (x, y) in the HD Bag's 400 x 240 space is on (phones, Mac): the pocket tab's
     // left or right half, a list row (index on screen), a menu entry (of `menuCount`), or a
     // party plate (Pick mode).
-    struct BagHit { enum Kind { None, TabLeft, TabRight, Row, Menu, Plate } kind = None; int index = -1; };
+    // Pocket: a pocket icon along the bottom (index = the pocket); PromptA / PromptB: the footer's
+    // A and B prompts.
+    struct BagHit { enum Kind { None, TabLeft, TabRight, Row, Menu, Plate, Pocket, PromptA, PromptB } kind = None; int index = -1; };
     BagHit BagHitTest(int x, int y, BagMode mode, int menuCount, int plates);
     // Up / down with wrap (as the game's list); 0 for an empty list.
     int BagMoveCursor(int cursor, int delta, int count);

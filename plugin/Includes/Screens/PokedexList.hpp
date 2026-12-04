@@ -150,6 +150,10 @@ namespace OneScreen
     // top screen that show something (the list's and entry page's 3D model,
     // the island map and the name plate) stay uncovered.
     UI::Rect PokedexArea(DexScreen screen);
+    // Taps (phones, Mac): what a tap at (x, y) in the 400 x 240 layer space lands on. Row: the top
+    // screen's row (0-5) or the list's index in the full list; PromptA / PromptB: the footer prompts.
+    struct DexTap { enum Kind { None, Row, PromptA, PromptB } kind = None; int index = -1; };
+    DexTap PokedexHitTest(const DexView &view, int x, int y);
     static const int PokedexRadius = 10;
     // Largest area, for the layer buffer.
     static const int PokedexMaxW = 304, PokedexMaxH = 224;

@@ -470,9 +470,32 @@ namespace Theme
         return 4 + BadgeWidth(button) + (label.empty() ? 0 : 4 + MeasureText(label, TextSize::Body)) + 6;
     }
 
+    static std::vector<PromptHit> *s_promptSink = nullptr;
+    void CapturePrompts(std::vector<PromptHit> *sink) { s_promptSink = sink; }
+    bool HitPrompt(const std::vector<PromptHit> &hits, s32 x, s32 y, Button &out)
+    {
+        // Inside a prompt first (they sit 2 px apart: the slack let a tap on B pick Y), then the
+        // nearest one within a few pixels.
+        for (const PromptHit &h : hits)
+            if (x >= h.r.x && x < h.r.Right() && y >= h.r.y - 5 && y < h.r.Bottom() + 5)
+            {
+                out = h.button;
+                return true;
+            }
+        for (const PromptHit &h : hits)
+            if (x >= h.r.x - 4 && x < h.r.Right() + 4 && y >= h.r.y - 5 && y < h.r.Bottom() + 5)
+            {
+                out = h.button;
+                return true;
+            }
+        return false;
+    }
+
     s32 DrawButtonPrompt(Canvas &canvas, s32 x, s32 y, Button button, const std::string &label)
     {
         const s32 w = PromptWidth(button, label);
+        if (s_promptSink != nullptr && s_promptSink->size() < 16)
+            s_promptSink->push_back(PromptHit{ Rect{ x, y, w, PromptHeight }, button });
         canvas.FillRoundRect(Rect{ x, y, w, PromptHeight }, PromptHeight / 2, PromptFill);
         const s32 bx = x + 4, by = y + (PromptHeight - 16) / 2;
         const Image *icon = ButtonIcon(button);

@@ -6,6 +6,29 @@ All notable changes to Stars Deluxe, one section per release
 
 ## [Unreleased]
 
+## [0.1.0-beta.2]
+
+A stability update for the public beta. Installs over 0.1.0-beta.1; your saves stay.
+
+### Fixed
+- Android: phones without a physical controller now show the on-screen buttons by default. A
+  touch-only phone had none and couldn't confirm the language at a new game. With a gamepad (the
+  AYN Thor, a connected controller) they stay hidden, and a choice you made yourself stays.
+- Android: the first-run setup now names the last step (install your v1.2 update), and once the
+  update has installed the app says so and starts Ultra Sun at once (it sat on the home screen
+  until the app was reopened).
+- Phones and Mac: more HD screens take taps: every button prompt on the sub-screens ("B Back",
+  "A Open", "L / R Page"...), the Bag's pocket icons, L / R and its A / B prompts, the Pokédex's
+  lists (a tap walks the cursor to the row, a second tap opens it), the Trainer Passport's page
+  arrows, Battle Video's "Open the Vs. Recorder", and the Party and summary prompts ("B Close",
+  "B Back", "X Judge", "Y Game"), so a touch-only player always has a way back.
+- Ultra Sun copies that report a different version number but carry v1.2's code are accepted:
+  the plugin checks the game's code itself before saying "needs the v1.2 update".
+
+### Known issues
+- Everything listed for 0.1.0-beta.1 below still applies.
+
+
 ## [0.1.0-beta.1]
 
 The first public beta. Stars Deluxe plays your own copy of Pokémon Ultra Sun on one widescreen
@@ -293,5 +316,6 @@ the public builds, so 0.1.0-beta.1 and later install over it without uninstallin
 Please report bugs in the Discord's bug channel: one bug per post, with the version, what you
 did, where in the game, what you saw, and the zip from **Export logs** in the in-game menu.
 
-[Unreleased]: https://github.com/bigslayerrr/stars-deluxe/compare/v0.1.0-beta.1...HEAD
+[Unreleased]: https://github.com/bigslayerrr/stars-deluxe/compare/v0.1.0-beta.2...HEAD
+[0.1.0-beta.2]: https://github.com/bigslayerrr/stars-deluxe/releases/tag/v0.1.0-beta.2
 [0.1.0-beta.1]: https://github.com/bigslayerrr/stars-deluxe/releases/tag/v0.1.0-beta.1

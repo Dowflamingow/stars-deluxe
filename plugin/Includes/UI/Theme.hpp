@@ -193,6 +193,13 @@ namespace Theme
     // A prompt chip: the button's icon, then the label. Returns its width;
     // PromptWidth measures without drawing.
     s32 DrawButtonPrompt(Canvas &canvas, s32 x, s32 y, Button button, const std::string &label);
+    // Taps on button prompts (phones, Mac): while a sink is set, every prompt drawn adds its box and
+    // button, so a screen can press that button when its prompt is tapped. One drawing thread at a
+    // time sets it (around a screen's Draw); nullptr stops.
+    struct PromptHit { Rect r; Button button; };
+    void CapturePrompts(std::vector<PromptHit> *sink);
+    // The prompt under (x, y), with a few pixels of slack; false if none.
+    bool HitPrompt(const std::vector<PromptHit> &hits, s32 x, s32 y, Button &out);
     s32 PromptWidth(Button button, const std::string &label);
 
     // --- Gauges ---

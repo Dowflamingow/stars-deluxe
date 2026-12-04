@@ -34,6 +34,7 @@ namespace OneScreen
     std::string PokedexStatus(void);
     // The native Pokedex shows an entry page (one Pokemon).
     bool PokedexEntryShown(void);
+    bool PokedexTakesTaps(void);   // the HD Pokédex lists hit-test taps (phones, Mac)
     // Entry page: the player hid the info cards (R) to see the model whole.
     bool PokedexInfoHidden(void);
 }

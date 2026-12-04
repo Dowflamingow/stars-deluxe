@@ -252,4 +252,22 @@ namespace OneScreen
     {
         return std::string("video: ") + VideoStateName(m_state) + (m_opening ? ", opening" : "");
     }
+
+    bool VideoScreen::TakesTaps(void) const
+    {
+        return m_state == VideoState::Intro && !m_opening;
+    }
+
+    u32 VideoScreen::Tap(s32 x, s32 y, std::vector<std::string> &log)
+    {
+        const UI::Rect area = Area();
+        const s32 backRight = area.x + 12 + UI::Theme::PromptWidth(UI::Theme::Button::B, "Back");
+        // The gold "Open the Vs. Recorder" bar: right of Back, on the bottom row (or the small card).
+        const bool row = area.w < VideoArea.w ? (y >= area.y && y < area.Bottom()) : y >= area.Bottom() - 40;
+        if (!row || x < backRight || x >= area.Right())
+            return 0;
+        log.push_back("video: tap on Open the Vs. Recorder");
+        return ScreenKey::A;
+    }
+
 }

@@ -17,6 +17,7 @@
 #include "Scene.hpp"
 #include "Screens/Bag.hpp"
 #include "Screens/PartyMenu.hpp"
+#include "UI/Theme.hpp"
 #include "UI/Device.hpp"
 #include "UI/Assets.hpp"
 #include "UI/Layer.hpp"
@@ -143,6 +144,7 @@ namespace OneScreen
 
     // --- OSD callback ---
 
+    static std::vector<UI::Theme::PromptHit> s_partyPrompts;   // under s_viewLock
     static UI::Layer s_layer;
     static u32 s_drawnVersion = ~0u;
 
@@ -209,10 +211,14 @@ namespace OneScreen
         if (redraw && s_viewLock.TryLock() == 0)
         {
             UI::Canvas canvas = s_layer.Begin();
+            std::vector<UI::Theme::PromptHit> hits;
+            UI::Theme::CapturePrompts(&hits);
             if (s_drawIsSummary)
                 DrawSummary(canvas, s_drawSummary);
             else
                 DrawParty(canvas, s_drawParty);
+            UI::Theme::CapturePrompts(nullptr);
+            s_partyPrompts = hits;
             s_drawnVersion = s_viewVersion;
             s_viewLock.Unlock();
         }
@@ -541,6 +547,10 @@ namespace OneScreen
     // Taps on the HD Party (phones, Mac; host flag 8): a card opens that Pokemon's options and
     // an option is chosen, as A on them; touch is hidden from the game meanwhile (its own party
     // screen is under ours) and the host's tap block lifted.
+    // The footer's button prompts as last drawn ("A Choose", "Y Move", "B Close", the summary's
+    // "X Judge"...): a tap on one presses its button (touch-only players had no B to leave).
+    static u32 s_promptKey = 0;
+    static std::string s_promptLog;
     static bool s_takesTaps = false;
     bool PartyScreenTakesTaps(void) { return s_takesTaps; }
     static int TappedTarget(bool &isCard)
@@ -555,6 +565,23 @@ namespace OneScreen
         float fx, fy;
         TouchToLayer(tx, ty, fx, fy);
         const int x = (int)fx, y = (int)fy;
+        {
+            UI::Theme::Button button;
+            s_viewLock.Lock();
+            const bool onPrompt = UI::Theme::HitPrompt(s_partyPrompts, x, y, button);
+            s_promptLog = Utils::Format("party-ui: tap at %d,%d;", x, y);
+            for (const UI::Theme::PromptHit &h : s_partyPrompts)
+                s_promptLog += Utils::Format(" [%d %d %d %d b%d]", (int)h.r.x, (int)h.r.y, (int)h.r.w, (int)h.r.h, (int)h.button);
+            s_viewLock.Unlock();
+            if (onPrompt)
+            {
+                using UI::Theme::Button;
+                s_promptKey = button == Button::A ? PartyKey::A : button == Button::B ? PartyKey::B
+                            : button == Button::X ? PartyKey::X : button == Button::Y ? PartyKey::Y
+                            : button == Button::L ? PartyKey::L : button == Button::R ? PartyKey::R : 0u;
+                return -1;
+            }
+        }
         if (s_menu.Page() == PartyPage::List || s_menu.Page() == PartyPage::Swap)
         {
             isCard = true;
@@ -572,9 +599,13 @@ namespace OneScreen
 
     static void HandleInput(u32 sceneManager, std::vector<std::string> &log)
     {
-        const u32 keys = PressedKeys();
         bool isCard = false;
         const int tapped = TappedTarget(isCard);
+        const u32 promptKey = s_promptKey;
+        const u32 keys = PressedKeys() | promptKey;
+        s_promptKey = 0;
+        const PartyPage pageBefore = s_menu.Page();
+        if (!s_promptLog.empty()) { log.push_back(s_promptLog); s_promptLog.clear(); }
         if (keys == 0 && tapped < 0)
             return;
         PartyMenuInput in;
@@ -589,6 +620,10 @@ namespace OneScreen
             log.push_back(Utils::Format("party-ui: tap on %s %d", isCard ? "card" : "option", tapped + 1));
         const PartyCommand cmd = tapped >= 0 ? (isCard ? s_menu.TapCard(tapped, in) : s_menu.TapOption(tapped, in))
                                              : s_menu.Press(keys, in);
+        // A tapped prompt our menu doesn't act on (B on the list: the game itself closes the Party):
+        // as the real button, to the game.
+        if (promptKey != 0 && cmd.kind == PartyCommand::None && s_menu.Page() == pageBefore)
+            ButtonsPress(promptKey, 3);
         if (s_menu.Cursor() != s_lastCursorLogged)
         {
             s_lastCursorLogged = s_menu.Cursor();
@@ -1398,13 +1433,27 @@ namespace OneScreen
         {
             s_ringWanted = true;
             SetCapture((u32)Key::Y | (u32)Key::X);
-            if (!ActionRunning() && (CaptureRealPressed() & Key::X))
+            // Taps on the summary's prompts (X Judge, Y Game, B Back): touch-only players had no
+            // way back. X and Y as below; B to the game, which closes the summary.
+            s_takesTaps = !s_summaryHidden && UI::Record::HostTapsOnPicture();
+            CursorHideTouch(16, s_takesTaps);
+            u32 tappedKey = 0;
+            {
+                bool isCard = false;
+                TappedTarget(isCard);
+                tappedKey = s_promptKey;
+                s_promptKey = 0;
+                if (!s_promptLog.empty()) { log.push_back(s_promptLog); s_promptLog.clear(); }
+                if (tappedKey & (PartyKey::B | PartyKey::A))
+                    ButtonsPress(tappedKey & (PartyKey::B | PartyKey::A), 3);
+            }
+            if (!ActionRunning() && ((CaptureRealPressed() & Key::X) || (tappedKey & PartyKey::X)))
             {
                 s_summaryJudge = !s_summaryJudge;
                 s_summaryHidden = false;
                 log.push_back(std::string("party-ui: summary page ") + (s_summaryJudge ? "judge" : "details"));
             }
-            if (!ActionRunning() && (CaptureRealPressed() & Key::Y))
+            if (!ActionRunning() && ((CaptureRealPressed() & Key::Y) || (tappedKey & PartyKey::Y)))
             {
                 s_summaryHidden = !s_summaryHidden;
                 log.push_back(std::string("party-ui: summary ") + (s_summaryHidden ? "hidden (game page)" : "shown"));

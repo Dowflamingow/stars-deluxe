@@ -38,6 +38,17 @@ namespace OneScreen
                 return &game;
         }
 
+        // Ultra Sun reporting another version number: some dumps carry v1.2's code under a
+        // different number (the update merged into the ROM; Spanish testers on beta.1 saw "needs
+        // the v1.2 update" with v1.2 installed). Try v1.2's offsets: VerifyHooks then checks every
+        // hook site's code, and refuses ("this copy doesn't match") if it isn't v1.2.
+        if (titleId == s_games[0].titleId)
+        {
+            static GameInfo s_other = s_games[0];
+            s_other.version = version;
+            return &s_other;
+        }
+
         return nullptr;
     }
 

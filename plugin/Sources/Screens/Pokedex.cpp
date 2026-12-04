@@ -11,6 +11,7 @@
 
 #include "AutoPanel.hpp"
 #include "Buttons.hpp"
+#include "Cursor.hpp"
 #include "Panel.hpp"
 #include "Party.hpp"
 #include "Scene.hpp"
@@ -91,6 +92,7 @@ namespace OneScreen
     static DexData s_data;
     static std::vector<std::string> s_names;    // species name cache (seen ones), by species
 
+    static bool s_takesTaps = false;    // the HD list hit-tests taps now
     static DexView s_view;              // what is shown now
     static bool s_infoHidden = false;   // entry page: info cards hidden with R
     static std::string s_viewKey;       // its log line; a change is logged and redrawn
@@ -511,6 +513,50 @@ namespace OneScreen
         const bool catchQuestions = UI::Record::HostActive() && BattleScreenAfterCatch();
         HoldPanel(s_enabled && inDex && !s_yield && s_frames < s_holdUntil && !catchQuestions, log);
 
+        // Taps (phones, Mac; testers found the lists dead): a tap on a row walks the game's cursor
+        // there, a tap on the chosen row opens it (A); B Back / A Open press their buttons.
+        {
+            static bool s_was = false;
+            static int s_target = -1;
+            static u32 s_nextPress = 0;
+            const bool take = show && UI::Record::HostTapsOnPicture() && GetPanelMode() == PanelMode::Off
+                              && (view.screen == DexScreen::Top || view.screen == DexScreen::List);
+            s_takesTaps = take;
+            CursorHideTouch(512, take);
+            u32 tx = 0, ty = 0;
+            const bool touching = CaptureRealTouch(tx, ty);
+            const bool began = touching && !s_was;
+            s_was = touching;
+            if (!take)
+                s_target = -1;
+            const int cur = view.screen == DexScreen::Top ? view.topCursor : view.window.cursor;
+            if (take && began)
+            {
+                float fx, fy;
+                TouchToLayer(tx, ty, fx, fy);
+                const DexTap t = PokedexHitTest(view, (int)fx, (int)fy);
+                if (t.kind == DexTap::PromptA) ButtonsPress(Key::A, 3);
+                else if (t.kind == DexTap::PromptB) ButtonsPress(Key::B, 3);
+                else if (t.kind == DexTap::Row)
+                {
+                    if (t.index == cur) ButtonsPress(Key::A, 3);
+                    else s_target = t.index;
+                }
+                if (t.kind != DexTap::None)
+                    log.push_back(Utils::Format("pokedex: tap kind %d row %d (cursor %d)", (int)t.kind, t.index, cur));
+            }
+            if (take && s_target >= 0 && s_frames >= s_nextPress)
+            {
+                if (cur == s_target)
+                    s_target = -1;
+                else
+                {
+                    ButtonsPress(cur < s_target ? Key::DPadDown : Key::DPadUp, 3);
+                    s_nextPress = s_frames + 8;
+                }
+            }
+        }
+
 
         if (show)
         {
@@ -591,6 +637,7 @@ namespace OneScreen
         return s_enabled;
     }
 
+    bool PokedexTakesTaps(void) { return s_takesTaps; }
     bool PokedexEntryShown(void) { return s_visible && s_view.screen == DexScreen::Entry; }
     bool PokedexInfoHidden(void) { return s_infoHidden; }
 

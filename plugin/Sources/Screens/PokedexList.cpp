@@ -399,6 +399,55 @@ namespace OneScreen
     static const int TopRowsY = 12, TopPitch = 30, TopRowH = 26, TopRowX = 22, TopRowRight = 12;
     static const int EvalGap = 6, EvalIndent = 56;
 
+    DexTap PokedexHitTest(const DexView &view, int x, int y)
+    {
+        DexTap t;
+        const UI::Rect area = PokedexArea(view.screen);
+        if (view.screen == DexScreen::Top)
+        {
+            for (int row = 0; row < DexTopRows; row++)
+            {
+                const bool eval = row == DexTopEvaluation;
+                if ((eval && !view.evaluation) || (!eval && !view.open[row]))
+                    continue;
+                const int ry = area.y + TopRowsY + row * TopPitch + (eval ? EvalGap : 0);
+                if (y >= ry - 2 && y < ry + TopRowH + 2 && x >= area.x + TopRowX - 8 && x < area.Right() - TopRowRight)
+                {
+                    t.kind = DexTap::Row;
+                    t.index = row;
+                    return t;
+                }
+            }
+            const int py = area.Bottom() - 6 - Theme::PromptHeight;
+            const int bW = Theme::PromptWidth(Theme::Button::B, "Back"), aW = Theme::PromptWidth(Theme::Button::A, "Open");
+            if (y >= py - 4 && y < py + Theme::PromptHeight + 4)
+            {
+                if (x >= area.x + 10 && x < area.x + 10 + bW) t.kind = DexTap::PromptB;
+                else if (x >= area.x + 14 + bW && x < area.x + 14 + bW + aW) t.kind = DexTap::PromptA;
+            }
+            return t;
+        }
+        if (view.screen == DexScreen::List)
+        {
+            const int top = area.y + 29, pitch = 21;
+            for (int i = 0; i < (int)view.window.rows.size(); i++)
+                if (y >= top + i * pitch && y < top + i * pitch + pitch - 1 && x >= area.x + 6 && x < area.Right() - 14)
+                {
+                    t.kind = DexTap::Row;
+                    t.index = view.window.first + i;
+                    return t;
+                }
+            const int py = area.Bottom() - 4 - Theme::PromptHeight;
+            const int bW = Theme::PromptWidth(Theme::Button::B, "Back"), aW = Theme::PromptWidth(Theme::Button::A, "Open");
+            if (y >= py - 4 && y < py + Theme::PromptHeight + 4)
+            {
+                if (x >= area.x + 8 && x < area.x + 8 + bW) t.kind = DexTap::PromptB;
+                else if (x >= area.x + 12 + bW && x < area.x + 12 + bW + aW) t.kind = DexTap::PromptA;
+            }
+        }
+        return t;
+    }
+
     static void DrawTop(UI::Canvas &canvas, const DexView &view, const UI::Rect &area)
     {
         const Theme::TextSize body = Theme::TextSize::Body;

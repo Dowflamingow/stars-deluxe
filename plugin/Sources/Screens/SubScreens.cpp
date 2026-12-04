@@ -55,6 +55,12 @@ namespace OneScreen
     // --- Plugin thread ---
     static bool s_enabled = true;
     static int  s_active = -1;          // screen whose scene is up
+    // The button prompts the shown screen drew last ("B Back", "A Open", "L R Page"...): a tap on
+    // one presses its button (phones, Mac; testers found these dead). Written by the drawing
+    // thread under s_lock; s_promptFor is the screen they belong to.
+    static std::vector<UI::Theme::PromptHit> s_promptHits;
+    static volatile int s_promptFor = -1;
+    static volatile bool s_hasPrompts = false;
     static bool s_shown = false;
     static bool s_forcedOff = false;    // we hold the panel off (AutoPanel manual override)
     static bool s_yield = false;        // the player turned the panel on: stay hidden until the scene ends
@@ -298,7 +304,13 @@ namespace OneScreen
             if (redraw || key != s_drawnKey || gameFont != s_drawnGameFont)
             {
                 UI::Canvas canvas = s_layer.Begin();
+                std::vector<UI::Theme::PromptHit> hits;
+                UI::Theme::CapturePrompts(&hits);
                 ns->Draw(canvas);
+                UI::Theme::CapturePrompts(nullptr);
+                s_promptHits = hits;
+                s_promptFor = index;
+                s_hasPrompts = !hits.empty();
                 s_drawnKey = key;
                 s_drawnGameFont = gameFont;
             }
@@ -592,7 +604,8 @@ namespace OneScreen
         s_shown = shown;
         s_drawing = shown ? s_active : -1;
         // Taps: hidden from the game while the screen hit-tests them (owner 64).
-        s_takesTaps = shown && ns->TakesTaps() && UI::Record::HostTapsOnPicture();
+        const bool prompts = shown && s_hasPrompts && s_promptFor == s_active && GetPanelMode() == PanelMode::Off;
+        s_takesTaps = shown && (ns->TakesTaps() || prompts) && UI::Record::HostTapsOnPicture();
         CursorHideTouch(64, s_takesTaps);
         u32 tapKey = 0;
         {
@@ -604,8 +617,24 @@ namespace OneScreen
                 float fx, fy;
                 TouchToLayer(tx, ty, fx, fy);
                 s_lock.Lock();
-                tapKey = ns->Tap((s32)fx, (s32)fy, log);
+                tapKey = ns->TakesTaps() ? ns->Tap((s32)fx, (s32)fy, log) : 0;
+                UI::Theme::Button button;
+                const bool onPrompt = tapKey == 0 && prompts && UI::Theme::HitPrompt(s_promptHits, (s32)fx, (s32)fy, button);
                 s_lock.Unlock();
+                if (onPrompt)
+                {
+                    // As if the button itself were pressed: the screen (or the game) does the rest.
+                    using UI::Theme::Button;
+                    const u32 k = button == Button::A ? (u32)Key::A : button == Button::B ? (u32)Key::B
+                                : button == Button::X ? (u32)Key::X : button == Button::Y ? (u32)Key::Y
+                                : button == Button::L ? (u32)Key::L : button == Button::R ? (u32)Key::R
+                                : button == Button::Start ? (u32)Key::Start : button == Button::Select ? (u32)Key::Select : 0u;
+                    if (k != 0)
+                    {
+                        ButtonsPress(k, 3);
+                        log.push_back(std::string(ns->Name()) + ": tap on a button prompt");
+                    }
+                }
             }
             s_was = touching;
         }
