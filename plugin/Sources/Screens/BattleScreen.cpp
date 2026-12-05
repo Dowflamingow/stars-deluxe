@@ -1,4 +1,5 @@
 #include "Screens/PartyMenu.hpp"
+#include "UI/Text.hpp"
 #include "UI/Theme.hpp"
 #include "Widescreen.hpp"
 #include "Panel.hpp"
@@ -287,7 +288,7 @@ namespace OneScreen
             return false;
         // The game's command prompt ("What will Blastoise do?"): the HD commands ask that
         // already; as a message it stayed on screen through the turn (doubles).
-        if (text.compare(0, 10, "What will ") == 0)
+        if (text.compare(0, 10, "What will ") == 0 || text.compare(0, 15, "Que doit faire ") == 0)
             return false;
         for (size_t i = 0; i < text.size(); i++)
         {
@@ -452,7 +453,7 @@ namespace OneScreen
         T::TextStyle name;
         name.size = T::TextSize::Small;
         name.color = T::WindowText;
-        const std::string level = "Lv." + std::to_string(plate.level);
+        const std::string level = UI::Tr("Lv.") + std::to_string(plate.level);
         // The level as a gold chip, as on the player's card.
         const s32 lvW = T::MeasureText(level, T::TextSize::Small) + 10;
         const UI::Rect chip = { r.Right() - 8 - lvW, r.y + 3, lvW, 13 };
@@ -591,7 +592,7 @@ namespace OneScreen
         name.size = T::TextSize::Small;
         name.color = T::WindowText;
         // Level chip, gold, at the right of the name row.
-        const std::string level = "Lv." + std::to_string(plate.level);
+        const std::string level = UI::Tr("Lv.") + std::to_string(plate.level);
         const s32 lvW = T::MeasureText(level, T::TextSize::Small) + 10;
         const UI::Rect chip = { right - lvW, card.y + 4, lvW, 14 };
         canvas.FillRoundRect(chip, 7, T::SunGold);
@@ -699,7 +700,7 @@ namespace OneScreen
         name.color = T::WindowText;
         const s32 left = r.x + 8, right = r.Right() - 8;
         // Level at the right of the name row, in gold text (no chip: the strip stays slim).
-        const std::string level = "Lv." + std::to_string(plate.level);
+        const std::string level = UI::Tr("Lv.") + std::to_string(plate.level);
         const s32 lvW = T::MeasureText(level, T::TextSize::Small) * 11 / 10 + 2;
         T::TextStyle lv = name;
         lv.color = T::SunGold;
@@ -819,7 +820,7 @@ namespace OneScreen
                         head.size = T::TextSize::Small;
                         head.color = T::WindowText;
                         T::DrawText(canvas, s_drawLevel.name, UI::Rect{ r.x + 12, r.y + 6, r.w - 70, 16 }, head);
-                        const std::string lv = "Lv." + std::to_string(s_drawLevel.level);
+                        const std::string lv = UI::Tr("Lv.") + std::to_string(s_drawLevel.level);
                         const s32 lvW = T::MeasureText(lv, T::TextSize::Small) + 10;
                         const UI::Rect chip = { r.Right() - 10 - lvW, r.y + 7, lvW, 14 };
                         canvas.FillRoundRect(chip, 7, T::SunGold);

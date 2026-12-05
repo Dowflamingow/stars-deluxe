@@ -112,11 +112,13 @@ namespace OneScreen
     // font at 1:1 once it is loaded, else the system font). Reads the font's
     // width table directly: this runs on the plugin thread, and the theme's
     // glyph cache belongs to the OSD callback.
-    static int MeasureBody(const std::string &text)
+    static int MeasureBody(const std::string &textIn)
     {
         const UI::GameAssets *assets = UI::GetGameAssets();
         if (assets == nullptr || !assets->font.Ready())
-            return UI::MeasureText(text, BodyStyle());
+            return UI::MeasureText(textIn, BodyStyle());
+        std::string scratch;
+        const std::string &text = UI::Tr(textIn, scratch);  // measured as it is drawn
         int w = 0;
         for (size_t i = 0; i < text.size();)
         {

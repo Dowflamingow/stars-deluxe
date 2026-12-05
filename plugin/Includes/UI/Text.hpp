@@ -41,6 +41,18 @@ namespace UI
     // Glyph cache counters (hits, misses) of the System and Large fonts.
     void TextCacheStats(u32 &hits, u32 &misses);
 
+    // Menu language: the game's text language byte (0-9, 2 = English, 3 = French),
+    // set once per frame by main.cpp. Text measured, wrapped or drawn here and in
+    // Theme is looked up by its English wording in that language's table
+    // (UI/TextFr.inc); text without an entry is used as is. English until set.
+    void SetTextLanguage(u8 lang);
+
+    // text in the current menu language, or text itself. Fills and returns scratch
+    // only when there is a translation, so untranslated text is never copied.
+    const std::string &Tr(const std::string &text, std::string &scratch);
+    // A copy, for a piece of text glued to others before drawing (the whole never matches).
+    std::string Tr(const char *text);
+
     s32 LineHeight(const TextStyle &style);
     s32 MeasureText(const std::string &text, const TextStyle &style);
 

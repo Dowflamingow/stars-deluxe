@@ -1,4 +1,5 @@
 #include "Screens/BattleTree.hpp"
+#include "UI/Text.hpp"
 
 #include <string>
 #include <vector>
@@ -357,7 +358,7 @@ namespace OneScreen
             T::TextStyle small;
             small.size = T::TextSize::Small;
             small.color = UI::Rgb(0xB8, 0xC4, 0xD6);
-            std::string line = t.level.empty() ? std::string() : "Lv. " + t.level;
+            std::string line = t.level.empty() ? std::string() : UI::Tr("Lv. ") + t.level;
             if (p.gender[i] < 2) line += p.gender[i] == 0 ? "  \xE2\x99\x82" : "  \xE2\x99\x80";
             if (!t.hp.empty()) line += "   HP " + t.hp;
             T::DrawText(canvas, line, UI::Rect{ r.x + 44, r.y + 24, r.w - 50, 16 }, small);
@@ -490,7 +491,7 @@ namespace OneScreen
             T::TextStyle lv;
             lv.size = T::TextSize::Small;
             lv.color = UI::Rgb(0xB8, 0xC4, 0xD6);
-            std::string line = m.level.empty() ? std::string() : "Lv. " + m.level;
+            std::string line = m.level.empty() ? std::string() : UI::Tr("Lv. ") + m.level;
             if (m.gender < 2) line += m.gender == 0 ? "  \xE2\x99\x82" : "  \xE2\x99\x80";
             T::DrawText(canvas, line, UI::Rect{ r.x + 42, r.y + 18, r.w - 46, 16 }, lv);
         }

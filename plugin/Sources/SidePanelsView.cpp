@@ -220,7 +220,7 @@ namespace OneScreen
             row(view.foe,0,18);
             if (wide)
             {
-                DrawText(canvas, view.foe.present ? "Lv"+std::to_string(view.foe.level) : "No data",{x,32,w,9},text);
+                DrawText(canvas, view.foe.present ? UI::Tr("Lv")+std::to_string(view.foe.level) : "No data",{x,32,w,9},text);
             }
         }
         else for (int i=0;i<6;++i) row(view.rows[i],i,17+i*12);

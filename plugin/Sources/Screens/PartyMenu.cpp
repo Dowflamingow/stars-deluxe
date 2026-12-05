@@ -1,4 +1,5 @@
 #include "Screens/PartyMenu.hpp"
+#include "UI/Text.hpp"
 #include "UI/IconService.hpp"
 
 #include <cstdio>
@@ -757,7 +758,7 @@ namespace OneScreen
 
         // Line 2: Lv. (and status), the HP bar.
         const int y2 = inner.y + line;
-        const std::string lv = Format("Lv.%d", mon.level);
+        const std::string lv = UI::Tr("Lv.") + std::to_string(mon.level);
         int x2 = inner.x + Theme::DrawText(canvas, lv, UI::Rect{ inner.x, y2, inner.w / 2, smallLine }, small) + 6;
         const char *status = StatusLabel(StatusOf(mon));
         if (status[0] != '\0')
@@ -913,7 +914,7 @@ namespace OneScreen
                             Style(Theme::TextSize::Small, Theme::WindowText));
             return;
         }
-        const std::string lv = Format("Lv.%d", mon.level);
+        const std::string lv = UI::Tr("Lv.") + std::to_string(mon.level);
         const int lvW = Theme::MeasureText(lv, Theme::TextSize::Small);
         Theme::DrawText(canvas, lv, UI::Rect{ right - lvW, r.y + 1, lvW, 15 }, Style(Theme::TextSize::Small, Rgb(0xB8, 0xC4, 0xD6)));
         const int nameW = Theme::DrawText(canvas, mon.name, UI::Rect{ x, r.y + 1, right - lvW - 18 - x, 15 },
@@ -959,7 +960,7 @@ namespace OneScreen
             return;
         }
         // Name row: name, gender, gold level chip at the right.
-        const std::string lv = Format("Lv.%d", mon.level);
+        const std::string lv = UI::Tr("Lv.") + std::to_string(mon.level);
         const int lvW = Theme::MeasureText(lv, Theme::TextSize::Small) + 10;
         const UI::Rect chip = { right - lvW, c.y + 8, lvW, 14 };
         canvas.FillRoundRect(chip, 7, Theme::SunGold);
@@ -1343,7 +1344,7 @@ namespace OneScreen
         if (mon.valid && !mon.egg)
         {
             hx += 8;
-            hx += Theme::DrawText(canvas, Format("Lv.%d", mon.level), UI::Rect{ hx, hin.y, 60, hin.h }, whiteSmall);
+            hx += Theme::DrawText(canvas, UI::Tr("Lv.") + std::to_string(mon.level), UI::Rect{ hx, hin.y, 60, hin.h }, whiteSmall);
             if (mon.species != mon.name)
                 Theme::DrawText(canvas, mon.species, UI::Rect{ hx + 10, hin.y, hin.Right() - whereW - 10 - hx - 10, hin.h },
                                 Style(Theme::TextSize::Small, ValueText(canvas)));

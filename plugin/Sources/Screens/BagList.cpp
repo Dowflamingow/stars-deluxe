@@ -1157,7 +1157,15 @@ namespace OneScreen
         }
         else
         {
-            heading = view.tab >= 0 ? std::string("Nothing in ") + BagTabAt(view.tab).label : "";
+            if (view.tab >= 0)
+            {
+                // Translated piece by piece: the joined text is not in the table.
+                std::string s1, s2;
+                const std::string pre = "Nothing in ", tab = BagTabAt(view.tab).label;
+                heading = UI::Tr(pre, s1) + UI::Tr(tab, s2);
+            }
+            else
+                heading.clear();
             detail.clear();
         }
         if (detail.empty() && haveItem && !showCount)
@@ -1394,7 +1402,7 @@ namespace OneScreen
                     level.align = UI::Align::Right;
                     level.color = T::SunGold;
                     bar = { r.Right() - 48, r.y + 1, 42, r.h - 2 };
-                    T::DrawText(canvas, "Lv." + std::to_string(mon.level), bar, level);
+                    T::DrawText(canvas, UI::Tr("Lv.") + std::to_string(mon.level), bar, level);
                 }
                 else
                 {
@@ -1624,7 +1632,7 @@ namespace OneScreen
         T::DrawText(canvas, c.name, UI::Rect{ LevelCardArea.x + 24, LevelCardArea.y + 62, 120, 16 }, lv);
         T::TextStyle big;
         big.color = T::SunGold;
-        T::DrawText(canvas, "Lv. " + std::to_string(c.levelAfter), UI::Rect{ LevelCardArea.x + 24, LevelCardArea.y + 80, 100, 20 }, big);
+        T::DrawText(canvas, UI::Tr("Lv. ") + std::to_string(c.levelAfter), UI::Rect{ LevelCardArea.x + 24, LevelCardArea.y + 80, 100, 20 }, big);
         T::DrawText(canvas, "from Lv. " + std::to_string(c.levelBefore), UI::Rect{ LevelCardArea.x + 24, LevelCardArea.y + 102, 110, 16 }, lv);
 
         // The stats: name, new value, gain.
