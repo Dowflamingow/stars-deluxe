@@ -1,0 +1,51 @@
+diff --git a/src/citra_qt/CMakeLists.txt b/src/citra_qt/CMakeLists.txt
+index 26bb807..a400e0c 100644
+--- a/src/citra_qt/CMakeLists.txt
++++ b/src/citra_qt/CMakeLists.txt
+@@ -305,6 +305,10 @@ endif()
+ create_target_directory_groups(citra_qt)
+ 
+ target_link_libraries(citra_qt PRIVATE audio_core citra_common citra_core input_common network video_core)
++# Stars Deluxe: the release version shown on the title and in the log (tools/package-windows.ps1).
++if (STARS_VERSION)
++    target_compile_definitions(citra_qt PRIVATE STARS_VERSION="${STARS_VERSION}")
++endif()
+ target_link_libraries(citra_qt PRIVATE Boost::boost nihstro-headers Qt6::Widgets Qt6::Multimedia Qt6::Concurrent)
+ target_link_libraries(citra_qt PRIVATE ${PLATFORM_LIBRARIES} Threads::Threads)
+ 
+diff --git a/src/citra_qt/stars_overlay.cpp b/src/citra_qt/stars_overlay.cpp
+index e176e45..bc69b00 100644
+--- a/src/citra_qt/stars_overlay.cpp
++++ b/src/citra_qt/stars_overlay.cpp
+@@ -517,6 +517,8 @@ StarsOverlay::StarsOverlay(QWidget* main_window, GRenderWindow* render_window_,
+ #ifdef __APPLE__
+     // Which build a tester runs, near the top of every log (Azahar's own line names the commit).
+     LOG_INFO(Frontend, "Stars Deluxe {}", StarsMac::AppVersion());
++#elif defined(STARS_VERSION)
++    LOG_INFO(Frontend, "Stars Deluxe {}", STARS_VERSION);
+ #endif
+     InstallBundledPlugin();
+     if (render_window) {
+@@ -528,6 +530,8 @@ StarsOverlay::StarsOverlay(QWidget* main_window, GRenderWindow* render_window_,
+     title = std::make_unique<StarsTitle>();
+ #ifdef __APPLE__
+     title->version = QString::fromStdString(StarsMac::AppVersion());
++#elif defined(STARS_VERSION)
++    title->version = QStringLiteral(STARS_VERSION);
+ #endif
+     music = std::make_unique<StarsTitleMusic>(this);
+     clock.start();
+diff --git a/src/common/common_paths.h b/src/common/common_paths.h
+index 6495f2a..0875bc0 100644
+--- a/src/common/common_paths.h
++++ b/src/common/common_paths.h
+@@ -23,7 +23,8 @@
+ #define EMU_DATA_DIR USER_DIR
+ #else
+ #ifdef _WIN32
+-#define EMU_DATA_DIR "Azahar"
++// Stars Deluxe: its own folder (%APPDATA%\Stars Deluxe), never shared with a normal Azahar.
++#define EMU_DATA_DIR "Stars Deluxe"
+ #define LEGACY_CITRA_DATA_DIR "Citra"
+ #define LEGACY_LIME3DS_DATA_DIR "Lime3DS"
+ #elif defined(__APPLE__)

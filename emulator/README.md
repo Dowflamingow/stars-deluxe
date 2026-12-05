@@ -134,5 +134,35 @@ ninja -C build azahar      # build/bin/Release/azahar.app
 
 Test hook: `usum-overlay.req` on the SD card makes the window save what it draws as
 `usum-overlay.png` plus a state line (`tools/psd.py overlay NAME`), since the plugin's own
-screenshots show only the emulated screen. A Windows build would need only the build steps:
-the overlay code is plain Qt.
+screenshots show only the emulated screen.
+
+## Desktop (Windows) build
+
+The overlay code is plain Qt, so Windows needs the same patches plus
+`stars-deluxe-windows.patch` (data in `%APPDATA%\Stars Deluxe` instead of Azahar's folder, and
+the release version on the title and in the log via `-DSTARS_VERSION`). On Windows the overlay is
+an owned tool window of the main window, so it stays above the game picture, in full screen too,
+and hides with it when minimised. Built with Visual Studio 2022 (Desktop C++ workload; its CMake
+and Ninja), Qt downloaded by Azahar's own CMake. Check out with `core.autocrlf=false`, or the
+patches won't apply:
+
+```bat
+git -c core.autocrlf=false clone --depth 1 -b 2126.2 --recurse-submodules https://github.com/azahar-emu/azahar.git .local\azahar-src
+cd .local\azahar-src
+git apply ..\..\emulator\stars-deluxe.patch
+git apply ..\..\emulator\stars-deluxe-windows.patch
+git -C externals\dynarmic apply ..\..\..\..\emulator\dynarmic.patch
+cd ..
+"C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
+cmake -S azahar-src -B azahar-win-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_TESTS=OFF ^
+  -DENABLE_ROOM=OFF -DENABLE_QT_TRANSLATION=OFF -DENABLE_WEB_SERVICE=OFF -DENABLE_LIBRETRO=OFF ^
+  -DSTARS_VERSION=0.1.0-beta.2
+ninja -C azahar-win-build citra_meta
+```
+
+Then `powershell -File tools\package-windows.ps1 -Version 0.1.0-beta.2` makes
+`dist\StarsDeluxe-<version>-windows.zip`: `Stars Deluxe.exe` with Qt, the plugin, Nunito, the title
+logo and theme beside it (the overlay looks next to the executable first). It uses
+`plugin\usum-onescreen.3gx` if you built it, else `.local\release\usum-onescreen-<version>.3gx`
+(the release's prebuilt plugin). The JIT patch's keep-compiled-code path is arm64 only, so on x64
+the encounter flash may hitch as it does in stock Azahar.

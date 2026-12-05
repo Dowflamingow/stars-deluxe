@@ -5,8 +5,8 @@ an unofficial fan project and contains no game files: you need your own copy of 
 
 ## What you need
 
-- An Android handheld (Android 10 or newer) with buttons, or an Apple-silicon Mac with a
-  controller. Built and tested on the AYN Thor and on M-series Macs; other devices may work
+- An Android handheld (Android 10 or newer) with buttons, an Apple-silicon Mac, or a 64-bit
+  Windows 10/11 PC, with a controller. Built and tested on the AYN Thor and on M-series Macs; other devices may work
   but haven't been tested yet.
 - Your own copy of **Pokémon Ultra Sun (USA)**, dumped from your own cartridge or download, and
   its **v1.2 update**, both decrypted. These are not included and must never be shared:
@@ -67,6 +67,25 @@ About This Mac. If those are fine and the app closes on its own, the Console app
 (the newest "azahar" entry) and `azahar_log.txt` from `~/Library/Application Support/Stars
 Deluxe/log/` tell us why: attach both to your report.
 
+## Install on Windows
+
+Needs 64-bit Windows 10 or 11 and a GPU with OpenGL 4.3 or Vulkan.
+
+1. Unzip `StarsDeluxe-<version>-windows.zip` anywhere (for example `C:\Games`) and start
+   `Stars Deluxe.exe`. It isn't signed, so SmartScreen may say "Windows protected your PC":
+   click **More info > Run anyway**. Only needed once.
+2. Install the v1.2 update: **File > Install Game Update...** and pick the update's `.cia`
+   (or drag the `.cia` onto the window). Then add your game and start it. The plugin is put in
+   place automatically.
+3. Your data (saves, settings) lives in `%APPDATA%\Stars Deluxe`, separate from any Azahar you
+   have. To keep everything beside the exe instead (a portable install), make a folder named
+   `user` next to `Stars Deluxe.exe` before the first start.
+
+**Updating (Windows):** close Stars Deluxe, unzip the new version over the old folder (or into a
+new one), and start it. Your saves and settings stay; the new plugin is put in place on the
+first start. If it closes on its own, attach `azahar_log.txt` from
+`%APPDATA%\Stars Deluxe\log\` to your report.
+
 ## Your save
 
 The game saves inside the app's folder, under
@@ -101,6 +120,13 @@ file: nothing to convert. Never download or share other people's saves.
 1. Quit Stars Deluxe.
 2. In the game list, right-click Ultra Sun and choose **Open > Save Data Location** (or use
    File > Open Stars Deluxe Folder > SDMC and go to `Nintendo 3DS/.../title/00040000/001b5000/data/00000001/`).
+3. Copy your backup's `main` there, replacing the one there, and start the game.
+
+**Windows**
+
+1. Close Stars Deluxe.
+2. In the game list, right-click Ultra Sun and choose **Open > Save Data Location** (or open
+   `%APPDATA%\Stars Deluxe\sdmc\Nintendo 3DS\` and go to `.../title/00040000/001b5000/data/00000001/`).
 3. Copy your backup's `main` there, replacing the one there, and start the game.
 
 **Taking it back to your 3DS.** The save stays a normal Ultra Sun save: the Stars Deluxe
