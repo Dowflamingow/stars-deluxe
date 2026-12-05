@@ -1085,10 +1085,17 @@ namespace OneScreen
                 DrawCell(canvas, entries[i], XMenuCellRect(i), false, Enabled(view.enabled, i), view.opening >= 0);
                 if (s_dock) canvas.Group(0);
             }
-        // The selected one last: its cursor reaches past the pill's left end.
+        // The selected one last: its cursor reaches past the pill's left end. In its own group
+        // too: a button outside its group while selected came back as a "new" group when the
+        // cursor left it, and the host played the opening slide-and-fade on it (the buttons
+        // blinked at every move, testers, 5 Dec).
         if (XMenuVisible(view.cursor))
+        {
+            if (s_dock) canvas.Group((u16)(50 + view.cursor));
             DrawCell(canvas, entries[view.cursor], XMenuCellRect(view.cursor), true,
                      Enabled(view.enabled, view.cursor), view.opening >= 0);
+            if (s_dock) canvas.Group(0);
+        }
 
         const UI::Rect last = XMenuCellRect(XMenuFind("save"));
         if (s_dock)

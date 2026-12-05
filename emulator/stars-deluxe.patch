@@ -59714,7 +59714,7 @@ index 9bd922e..b08e289 100644
      ~GRenderWindow() override;
  
 diff --git a/src/citra_qt/citra_qt.cpp b/src/citra_qt/citra_qt.cpp
-index f75e16f..df18823 100644
+index f75e16f..448d6a8 100644
 --- a/src/citra_qt/citra_qt.cpp
 +++ b/src/citra_qt/citra_qt.cpp
 @@ -2,6 +2,7 @@
@@ -59733,7 +59733,22 @@ index f75e16f..df18823 100644
  #include "citra_qt/camera/qt_multimedia_camera.h"
  #include "citra_qt/camera/still_image_camera.h"
  #include "citra_qt/citra_qt.h"
-@@ -559,6 +561,40 @@ void GMainWindow::InitializeWidgets() {
+@@ -539,6 +541,14 @@ GMainWindow::GMainWindow(Core::System& system_)
+ #ifdef ENABLE_VULKAN
+     physical_devices = GetVulkanPhysicalDevices();
+ #endif
++#if defined(_WIN32) && defined(ENABLE_VULKAN) && defined(ENABLE_OPENGL)
++    // Stars Deluxe: Vulkan is the Windows default; a PC without a Vulkan device starts on OpenGL.
++    if (physical_devices.empty() &&
++        Settings::values.graphics_api.GetValue() == Settings::GraphicsAPI::Vulkan) {
++        LOG_WARNING(Frontend, "Stars Deluxe: no Vulkan device found, using OpenGL");
++        Settings::values.graphics_api = Settings::GraphicsAPI::OpenGL;
++    }
++#endif
+ 
+     if (!game_path.isEmpty()) {
+         BootGame(game_path);
+@@ -559,6 +569,40 @@ void GMainWindow::InitializeWidgets() {
      render_window = new GRenderWindow(this, emu_thread.get(), system, false);
      secondary_window = new GRenderWindow(this, emu_thread.get(), system, true);
      render_window->hide();
@@ -59774,7 +59789,7 @@ index f75e16f..df18823 100644
      secondary_window->hide();
      secondary_window->setParent(nullptr);
  
-@@ -1511,6 +1547,35 @@ void GMainWindow::BootGame(const QString& filename) {
+@@ -1511,6 +1555,35 @@ void GMainWindow::BootGame(const QString& filename) {
      Loader::ResultStatus res =
          loader ? loader->ReadProgramId(title_id) : Loader::ResultStatus::Error;
  
@@ -59810,7 +59825,7 @@ index f75e16f..df18823 100644
      if (Loader::ResultStatus::Success == res) {
          // Load per game settings
          const std::string name{is_artic ? "" : FileUtil::GetFilename(filename.toStdString())};
-@@ -1578,6 +1643,7 @@ void GMainWindow::BootGame(const QString& filename) {
+@@ -1578,6 +1651,7 @@ void GMainWindow::BootGame(const QString& filename) {
      emu_thread = std::make_unique<EmuThread>(system, *render_window);
      emit EmulationStarting(emu_thread.get());
      emu_thread->start();
@@ -59818,7 +59833,7 @@ index f75e16f..df18823 100644
  
      connect(render_window, &GRenderWindow::Closed, this, &GMainWindow::OnStopGame);
      connect(render_window, &GRenderWindow::MouseActivity, this, &GMainWindow::OnMouseActivity);
-@@ -1630,6 +1696,7 @@ void GMainWindow::ShutdownGame() {
+@@ -1630,6 +1704,7 @@ void GMainWindow::ShutdownGame() {
      if (!emulation_running) {
          return;
      }
@@ -59826,7 +59841,7 @@ index f75e16f..df18823 100644
  
      if (ui->action_Fullscreen->isChecked()) {
          HideFullscreen();
-@@ -2801,6 +2868,7 @@ void GMainWindow::UpdateSecondaryWindowVisibility() {
+@@ -2801,6 +2876,7 @@ void GMainWindow::UpdateSecondaryWindowVisibility() {
  }
  
  void GMainWindow::ChangeScreenLayout() {
@@ -59834,7 +59849,7 @@ index f75e16f..df18823 100644
      Settings::LayoutOption new_layout = Settings::LayoutOption::Default;
      if (ui->action_Screen_Layout_Default->isChecked()) {
          new_layout = Settings::LayoutOption::Default;
-@@ -2826,6 +2894,7 @@ void GMainWindow::ChangeScreenLayout() {
+@@ -2826,6 +2902,7 @@ void GMainWindow::ChangeScreenLayout() {
  }
  
  void GMainWindow::ChangeSmallScreenPosition() {
@@ -59842,7 +59857,7 @@ index f75e16f..df18823 100644
      Settings::SmallScreenPosition new_position = Settings::SmallScreenPosition::BottomRight;
  
      if (ui->action_Small_Screen_TopRight->isChecked()) {
-@@ -2897,6 +2966,7 @@ void GMainWindow::AdjustSpeedLimit(bool increase) {
+@@ -2897,6 +2974,7 @@ void GMainWindow::AdjustSpeedLimit(bool increase) {
  }
  
  void GMainWindow::ToggleScreenLayout() {
@@ -59850,7 +59865,7 @@ index f75e16f..df18823 100644
      const Settings::LayoutOption new_layout = []() {
          const Settings::LayoutOption current_layout = Settings::values.layout_option.GetValue();
          std::vector<Settings::LayoutOption> layouts_to_cycle =
-@@ -2924,11 +2994,17 @@ void GMainWindow::ToggleScreenLayout() {
+@@ -2924,11 +3002,17 @@ void GMainWindow::ToggleScreenLayout() {
  }
  
  void GMainWindow::OnSwapScreens() {
@@ -59868,7 +59883,7 @@ index f75e16f..df18823 100644
      Settings::values.upright_screen = ui->action_Screen_Layout_Upright_Screens->isChecked();
      system.ApplySettings();
  }
-@@ -4060,8 +4136,8 @@ static bool IsSingleFileDropEvent(const QMimeData* mime) {
+@@ -4060,8 +4144,8 @@ static bool IsSingleFileDropEvent(const QMimeData* mime) {
      return mime->hasUrls() && mime->urls().length() == 1;
  }
  
@@ -59879,7 +59894,7 @@ index f75e16f..df18823 100644
  
  static bool IsCorrectFileExtension(const QMimeData* mime) {
      const QString& filename = mime->urls().at(0).toLocalFile();
-@@ -4088,9 +4164,13 @@ bool GMainWindow::DropAction(QDropEvent* event) {
+@@ -4088,9 +4172,13 @@ bool GMainWindow::DropAction(QDropEvent* event) {
      const QMimeData* mime_data = event->mimeData();
      const QString& filename = mime_data->urls().at(0).toLocalFile();
  
@@ -59894,7 +59909,7 @@ index f75e16f..df18823 100644
      } else {
          // Game
          if (ConfirmChangeGame()) {
-@@ -4342,14 +4422,14 @@ void GMainWindow::OnSwitchDiskResources(VideoCore::LoadCallbackStage stage, std:
+@@ -4342,14 +4430,14 @@ void GMainWindow::OnSwitchDiskResources(VideoCore::LoadCallbackStage stage, std:
  void GMainWindow::UpdateWindowTitle() {
      const QString full_name = QString::fromUtf8(Common::g_build_fullname);
  
@@ -62969,7 +62984,7 @@ index db0b3de..bf52236 100644
  
  void RestoreGlobalState(bool is_powered_on) {
 diff --git a/src/common/settings.h b/src/common/settings.h
-index c83f322..053e745 100644
+index c83f322..543b73a 100644
 --- a/src/common/settings.h
 +++ b/src/common/settings.h
 @@ -484,7 +484,7 @@ struct Values {
@@ -62990,7 +63005,18 @@ index c83f322..053e745 100644
      Setting<bool> allow_plugin_loader{true, Keys::allow_plugin_loader};
      Setting<u16> steps_per_hour{0, Keys::steps_per_hour};
      Setting<bool> apply_region_free_patch{true, Keys::apply_region_free_patch};
-@@ -534,7 +534,7 @@ struct Values {
+@@ -513,7 +513,9 @@ struct Values {
+     // Renderer
+     // clang-format off
+     SwitchableSetting<GraphicsAPI, true> graphics_api{
+-#if defined(ANDROID) && defined(ENABLE_VULKAN) // Prefer Vulkan on Android, OpenGL on everything else
++// Stars Deluxe: Vulkan on Windows too (testers on RTX cards: OpenGL 45 fps / 75% speed, Vulkan full
++// speed, 5 Dec); without a Vulkan device the Windows app falls back to OpenGL at start (citra_qt.cpp).
++#if (defined(ANDROID) || defined(_WIN32)) && defined(ENABLE_VULKAN) // Prefer Vulkan on Android, OpenGL on everything else
+         GraphicsAPI::Vulkan,
+ #elif defined(ENABLE_OPENGL)
+         GraphicsAPI::OpenGL,
+@@ -534,7 +536,7 @@ struct Values {
      Setting<bool> dump_command_buffers{false, Keys::dump_command_buffers};
      SwitchableSetting<bool> spirv_shader_gen{true, Keys::spirv_shader_gen};
      SwitchableSetting<bool> disable_spirv_optimizer{true, Keys::disable_spirv_optimizer};
@@ -62999,7 +63025,7 @@ index c83f322..053e745 100644
      SwitchableSetting<bool> async_presentation{true, Keys::async_presentation};
      SwitchableSetting<bool> use_hw_shader{true, Keys::use_hw_shader};
      SwitchableSetting<bool> use_disk_shader_cache{true, Keys::use_disk_shader_cache};
-@@ -548,11 +548,11 @@ struct Values {
+@@ -548,11 +550,11 @@ struct Values {
      SwitchableSetting<bool> use_display_refresh_rate_detection{
          true, Keys::use_display_refresh_rate_detection};
      Setting<bool> use_shader_jit{true, Keys::use_shader_jit};
@@ -63013,7 +63039,7 @@ index c83f322..053e745 100644
      SwitchableSetting<TextureSampling> texture_sampling{TextureSampling::GameControlled,
                                                          Keys::texture_sampling};
      SwitchableSetting<u16, true> delay_game_render_thread_us{0, 0, 65000,
-@@ -586,7 +586,7 @@ struct Values {
+@@ -586,7 +588,7 @@ struct Values {
      Setting<u16> custom_bottom_width{640, Keys::custom_bottom_width};
      Setting<u16> custom_bottom_height{480, Keys::custom_bottom_height};
      Setting<u16> custom_second_layer_opacity{100, Keys::custom_second_layer_opacity};
@@ -63022,7 +63048,7 @@ index c83f322..053e745 100644
      SwitchableSetting<bool> screen_top_stretch{false, Keys::screen_top_stretch};
      Setting<u16> screen_top_leftright_padding{0, Keys::screen_top_leftright_padding};
      Setting<u16> screen_top_topbottom_padding{0, Keys::screen_top_topbottom_padding};
-@@ -689,6 +689,10 @@ void SetConfiguringGlobal(bool is_global);
+@@ -689,6 +691,10 @@ void SetConfiguringGlobal(bool is_global);
  
  float Volume();
  
@@ -63098,6 +63124,60 @@ index 164fc3e..ec8bed1 100644
      }
      return ResultSuccess;
  }
+diff --git a/src/core/hle/service/hid/hid.cpp b/src/core/hle/service/hid/hid.cpp
+index 9eb6e6c..0dd3be1 100644
+--- a/src/core/hle/service/hid/hid.cpp
++++ b/src/core/hle/service/hid/hid.cpp
+@@ -141,6 +141,20 @@ void Module::LoadInputDevices() {
+     }
+ }
+ 
++void Module::ApplyMinimumHold() {
++    const u32 raw = state.hex & 0xFFF; // A, B, Select, Start, D-pad, R, L, X, Y
++    const u32 pressed_now = raw & ~min_hold_prev_raw;
++    min_hold_prev_raw = raw;
++    for (u32 i = 0; i < min_hold_left.size(); i++) {
++        if (pressed_now & (1u << i))
++            min_hold_left[i] = MIN_HOLD_UPDATES;
++        if (min_hold_left[i] > 0) {
++            min_hold_left[i]--;
++            state.hex |= 1u << i;
++        }
++    }
++}
++
+ void Module::UpdatePadCallback(std::uintptr_t user_data, s64 cycles_late) {
+     SharedMem* mem = reinterpret_cast<SharedMem*>(shared_mem->GetPointer());
+ 
+@@ -216,6 +230,7 @@ void Module::UpdatePadCallback(std::uintptr_t user_data, s64 cycles_late) {
+         state.select.Assign(buttons[Select - BUTTON_HID_BEGIN]->GetStatus());
+         state.debug.Assign(buttons[Debug - BUTTON_HID_BEGIN]->GetStatus());
+         state.gpio14.Assign(buttons[Gpio14 - BUTTON_HID_BEGIN]->GetStatus());
++        ApplyMinimumHold();
+ 
+         // Get current circle pad position and update circle pad direction
+         float circle_pad_x_f, circle_pad_y_f;
+diff --git a/src/core/hle/service/hid/hid.h b/src/core/hle/service/hid/hid.h
+index 254d356..88c717f 100644
+--- a/src/core/hle/service/hid/hid.h
++++ b/src/core/hle/service/hid/hid.h
+@@ -365,6 +365,16 @@ private:
+     // Storing this here was necessary for emulation specific tasks like cheats or scripting.
+     PadState state;
+ 
++    // Stars Deluxe: a press of A, B, X, Y, the D-pad, L, R, Start or Select stays held for at
++    // least MIN_HOLD_UPDATES pad updates (about 68 ms of game time). The game reads the pad once
++    // per frame (30 a second in menus and dialogue), so a quick keyboard tap could start and end
++    // between two reads and be lost, more so when the emulator runs below full speed (Windows
++    // testers had to "spam A", 5 Dec). Not saved in save states: at worst a press ends early.
++    static constexpr u8 MIN_HOLD_UPDATES = 16;
++    std::array<u8, 12> min_hold_left{};
++    u32 min_hold_prev_raw = 0;
++    void ApplyMinimumHold();
++
+     // xperia64: These are used to averate the previous N raw circle pad inputs with the current raw
+     // input to simulate the sluggishness of a real 3DS circle pad
+     // The Theatrhythm games rely on the circle pad being fairly slow to move, and from empircal
 diff --git a/src/core/hle/service/plgldr/plgldr.cpp b/src/core/hle/service/plgldr/plgldr.cpp
 index b92767c..d94db4a 100644
 --- a/src/core/hle/service/plgldr/plgldr.cpp
@@ -63178,6 +63258,75 @@ index 6bde807..cbb91b9 100644
      ResultVal<Kernel::Handle> GetMemoryChangedHandle(Kernel::KernelSystem& kernel);
      void OnMemoryChanged(Kernel::Process& process, Kernel::KernelSystem& kernel);
  
+diff --git a/src/input_common/keyboard.cpp b/src/input_common/keyboard.cpp
+index 98d4f30..8dabcbd 100644
+--- a/src/input_common/keyboard.cpp
++++ b/src/input_common/keyboard.cpp
+@@ -13,24 +13,32 @@ namespace InputCommon {
+ 
+ class KeyButton final : public Input::ButtonDevice {
+ public:
+-    explicit KeyButton(std::atomic<bool>& status_) : status(status_) {}
++    explicit KeyButton(std::atomic<bool>& status_, std::atomic<bool>& latched_)
++        : status(status_), latched(latched_) {}
+ 
+     ~KeyButton() override = default;
+ 
++    // Stars Deluxe: a key pressed and released between two reads still counts as pressed once
++    // (a quick tap's press and release can both arrive within one input sample; the HID service
++    // then keeps it held long enough for the game to see it).
+     bool GetStatus() const override {
+-        return status.load();
++        const bool held = status.load();
++        const bool tapped = latched.exchange(false);
++        return held || tapped;
+     }
+ 
+     friend class KeyButtonList;
+ 
+ private:
+     std::atomic<bool>& status;
++    std::atomic<bool>& latched;
+ };
+ 
+ struct KeyButtonPair {
+     explicit KeyButtonPair(int key_code_) : key_code(key_code_) {}
+     int key_code;
+     std::atomic<bool> status{false};
++    std::atomic<bool> latched{false}; // pressed since the last read (Stars Deluxe)
+ };
+ 
+ class KeyButtonList {
+@@ -49,8 +57,11 @@ public:
+     void ChangeKeyStatus(int key_code, bool pressed) {
+         std::lock_guard guard{mutex};
+         for (KeyButtonPair& pair : list) {
+-            if (pair.key_code == key_code)
++            if (pair.key_code == key_code) {
+                 pair.status.store(pressed);
++                if (pressed)
++                    pair.latched.store(true);
++            }
+         }
+     }
+ 
+@@ -58,6 +69,7 @@ public:
+         std::lock_guard guard{mutex};
+         for (KeyButtonPair& pair : list) {
+             pair.status.store(pressed);
++            pair.latched.store(false);
+         }
+     }
+ 
+@@ -71,7 +83,7 @@ Keyboard::Keyboard() : key_button_list{std::make_shared<KeyButtonList>()} {}
+ std::unique_ptr<Input::ButtonDevice> Keyboard::Create(const Common::ParamPackage& params) {
+     int key_code = params.Get("code", 0);
+     auto& pair = key_button_list->AddKeyButton(key_code);
+-    return std::make_unique<KeyButton>(pair.status);
++    return std::make_unique<KeyButton>(pair.status, pair.latched);
+ }
+ 
+ void Keyboard::PressKey(int key_code) {
 diff --git a/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp b/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp
 index fbcf5ce..5045532 100644
 --- a/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp

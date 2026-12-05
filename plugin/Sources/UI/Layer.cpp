@@ -82,6 +82,7 @@ namespace UI
     bool Layer::Setup(const Surface &like, const Rect &area, s32 radius, u8 *buffer, size_t size)
     {
         Hide();
+        m_recordDropped = false;
         m_hiRes = m_preferHiRes = false;
         m_begun = false;
         m_ready = false;
@@ -139,7 +140,7 @@ namespace UI
 
     void Layer::Hide(void)
     {
-        if (m_record >= 0) { Record::Hide(this); m_record = -1; }
+        if (m_record >= 0) { Record::Hide(this); m_record = -1; m_recordDropped = true; }
         if (m_hiRes && m_slot < HiResSlots && s_owners[m_slot] == this)
         {
             if (s_hiRes.hide != nullptr) s_hiRes.hide(m_slot);
@@ -174,6 +175,8 @@ namespace UI
     {
         // Recording for the host: no pixel buffer is involved, so nothing about the hi-res
         // backend can invalidate the layer (and callers must not set it up again every frame).
+        if (m_recordDropped && Record::HostActive())
+            return false;
         if (m_record >= 0 && Record::HostActive())
             return m_ready && m_glyphs == GetSettings().glyphs && screen.stepX == m_likeStepX
                 && screen.stepY == m_likeStepY;
@@ -194,6 +197,7 @@ namespace UI
         m_record = Record::HostActive() && m_ready ? Record::Begin(this, m_area, m_radius) : -1;
         if (m_record >= 0)
         {
+            m_recordDropped = false;   // drawn again
             // Nothing of this layer may be shown by the plugin's own GPU path meanwhile.
             if (m_hiRes && m_slot < HiResSlots && s_hiRes.hide != nullptr) s_hiRes.hide(m_slot);
             Canvas recorder(m_surface, m_area.x, m_area.y, 1.f);

@@ -6,6 +6,35 @@ All notable changes to Stars Deluxe, one section per release
 
 ## [Unreleased]
 
+## [0.1.0-beta.5]
+
+Tester fixes: button presses that got lost, the X menu blinking when moving between buttons, the
+"Caught!" card drawn as a black box, a click on the title, and Vulkan by default on Windows.
+Installs over 0.1.0-beta.4 and earlier; your saves stay.
+
+### Changed
+- Windows: Vulkan is now the default graphics API (OpenGL before, Azahar's default). Testers on
+  RTX cards ran at about 45 fps / 75% speed on OpenGL and full speed on Vulkan. A PC without a
+  Vulkan device starts on OpenGL. A choice made in Configure > Graphics is kept.
+
+### Fixed
+- X menu: the buttons no longer blink when the cursor moves between them. The button the cursor
+  left was drawn outside its group while selected, so the app took it for a new group and played
+  the menu's opening slide-and-fade on it at every move.
+- The "Caught!" card after naming a caught Pokémon (party not full, "... has been added to your
+  party") showed as a black box on phones and PC. While the nickname keyboard was up the card
+  stepped aside, and when it came back it wasn't drawn again: the empty card covered the screen.
+  Any HD panel hidden and shown again is now drawn afresh.
+- PC and Mac: a click on the title screen starts the game (it presses A, like a tap on the 3DS's
+  bottom screen). The click only asked Rotom to talk there, so it did nothing.
+- Button presses no longer get lost (testers had to "spam A", mostly on Windows with a keyboard). A
+  quick tap could start and end between two of the emulator's input reads, or between two of the
+  game's (it reads the pad once a frame, 30 times a second in menus and dialogue), so the game
+  never saw it, more often while the emulator ran below full speed. A key pressed and released
+  between two reads now still counts once, and every press of A, B, X, Y, the D-pad, L, R, Start or
+  Select stays held for at least about 70 ms of game time. On the Mac, six instant taps of X
+  (press and release within a few milliseconds) opened the menu 6 times out of 6; before, once.
+
 ## [0.1.0-beta.4]
 
 Smoother on mid-range and older phones, quick reset for shiny hunting, Rotom beside the text box,

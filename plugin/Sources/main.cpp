@@ -1112,6 +1112,18 @@ namespace CTRPluginFramework
                 return;
             }
         }
+        else if (line == "rotom talk" && (OneScreen::SceneModule(s_game->offsets.sceneManager).empty()
+                                          || OneScreen::SceneModule(s_game->offsets.sceneManager) == "TitleMenu"))
+        {
+            // A click on the game (PC and Mac, bottom screen hidden) sends "rotom talk". On the title
+            // ("Press Start": no scene yet, then TitleMenu) there is no Rotom and the bottom screen
+            // isn't shown, so the click got nowhere: it presses A, as a tap on the 3DS's bottom
+            // screen starts the game (tester, Windows, 5 Dec). No scene also covers loading
+            // frames, where A does nothing.
+            OneScreen::ButtonsPress(Key::A, 4);
+            WriteLog("cmd: click on the title -> A", false);
+            return;
+        }
         else if (line.compare(0, 6, "rotom ") == 0)
         {
             std::vector<std::string> log;

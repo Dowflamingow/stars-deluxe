@@ -99,6 +99,10 @@ namespace UI
         // Stars Deluxe: the display-list slot this layer records into while the host
         // draws the UI (UI/Record.hpp); -1 while the layer rasterises itself.
         mutable int m_record = -1;
+        // Hidden while the host drew it: its recording is gone, so it must be drawn again
+        // (Matches() says no until Setup()). A layer shown again without a redraw was an
+        // empty black box (the "Caught!" card after the nickname keyboard, testers, 5 Dec).
+        bool m_recordDropped = false;
         u8 m_level = 0;
     public:
         // Pop-ups (menus, messages, cards over a screen) use 1: they stay above the screen
