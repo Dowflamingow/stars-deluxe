@@ -1,0 +1,75 @@
+# Windows build of Stars Deluxe (community build for testers; see emulator/README.md, "Desktop
+# (Windows) build"). Runs only by hand (Actions > Windows build > Run workflow) or for a release tag.
+# Free on this public repository's standard runners. The zip comes out as a workflow artifact.
+name: Windows build
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version shown on the title and in the log
+        required: true
+        default: 0.1.0-beta.2
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  plugin:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the plugin
+        working-directory: plugin
+        run: |
+          sh tools/ci/install-deps.sh .ci-pkgs
+          make
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin
+          path: plugin/usum-onescreen.3gx
+
+  windows:
+    needs: plugin
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      STARS_VERSION: ${{ github.event.inputs.version || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin
+          path: plugin
+      - name: Get Azahar 2126.2 and apply the patches
+        shell: bash
+        run: |
+          V="${STARS_VERSION#v}"; echo "STARS_VERSION=$V" >> "$GITHUB_ENV"
+          git -c core.autocrlf=false clone --depth 1 -b 2126.2 --recurse-submodules --shallow-submodules https://github.com/azahar-emu/azahar.git .local/azahar-src
+          cd .local/azahar-src
+          git apply ../../emulator/stars-deluxe.patch
+          git apply ../../emulator/stars-deluxe-windows.patch
+          git -C externals/dynarmic apply ../../../../emulator/dynarmic.patch
+      - name: Build (Visual Studio 2022, Ninja)
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set VS=%%i
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cd .local
+          cmake -S azahar-src -B azahar-win-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_TESTS=OFF -DENABLE_ROOM=OFF -DENABLE_QT_TRANSLATION=OFF -DENABLE_WEB_SERVICE=OFF -DENABLE_LIBRETRO=OFF -DSTARS_VERSION=%STARS_VERSION%-windows || exit /b 1
+          ninja -C azahar-win-build citra_meta || exit /b 1
+      - name: Package
+        shell: pwsh
+        run: ./tools/package-windows.ps1 -Version $env:STARS_VERSION -Plugin plugin/usum-onescreen.3gx
+      - name: Checksum
+        shell: pwsh
+        run: Get-FileHash dist/*.zip -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Tee-Object dist/SHA256SUMS-windows.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StarsDeluxe-windows
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS-windows.txt
