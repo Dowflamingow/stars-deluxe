@@ -143,7 +143,8 @@ the team has no Windows machine to build or test them on. Rebuild from each rele
 
 The overlay code is plain Qt, so Windows needs the same patches plus
 `stars-deluxe-windows.patch` (data in `%APPDATA%\Stars Deluxe` instead of Azahar's folder, and
-the release version on the title and in the log via `-DSTARS_VERSION`). On Windows the overlay is
+the release version on the title and in the log via `-DSTARS_VERSION`, and Single Window Mode
+always on, its menu entry removed: off, the game list stayed beside the game as a second window). On Windows the overlay is
 an owned tool window of the main window, so it stays above the game picture, in full screen too,
 and hides with it when minimised. Built with Visual Studio 2022 (Desktop C++ workload; its CMake
 and Ninja), Qt downloaded by Azahar's own CMake. Check out with `core.autocrlf=false`, or the

@@ -13,6 +13,23 @@ index 26bb807..a400e0c 100644
  target_link_libraries(citra_qt PRIVATE Boost::boost nihstro-headers Qt6::Widgets Qt6::Multimedia Qt6::Concurrent)
  target_link_libraries(citra_qt PRIVATE ${PLATFORM_LIBRARIES} Threads::Threads)
  
+diff --git a/src/citra_qt/citra_qt.cpp b/src/citra_qt/citra_qt.cpp
+index df18823..f04bdad 100644
+--- a/src/citra_qt/citra_qt.cpp
++++ b/src/citra_qt/citra_qt.cpp
+@@ -1046,6 +1046,12 @@ void GMainWindow::RestoreUIState() {
+ 
+     game_list->LoadInterfaceLayout();
+ 
++    // Stars Deluxe: always one window. With Single Window Mode off the game list stays up as a
++    // second window beside the game (tester, Windows: "it shows both"), and the HD overlay, a
++    // tool window of the main window, is no longer kept above the picture. A setting saved off
++    // by an earlier run is put back on, and the menu entry is removed.
++    UISettings::values.single_window_mode = true;
++    ui->menu_View->removeAction(ui->action_Single_Window_Mode);
+     ui->action_Single_Window_Mode->setChecked(UISettings::values.single_window_mode.GetValue());
+     ToggleWindowMode();
+ 
 diff --git a/src/citra_qt/stars_overlay.cpp b/src/citra_qt/stars_overlay.cpp
 index e176e45..bc69b00 100644
 --- a/src/citra_qt/stars_overlay.cpp

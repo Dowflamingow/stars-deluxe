@@ -14,6 +14,11 @@ All notable changes to Stars Deluxe, one section per release
   the HD font and the title logo and theme. Build and install steps in `emulator/README.md` and
   `docs/PLAYING.md`.
 
+### Fixed
+- Windows: Stars Deluxe always runs in one window. With Azahar's Single Window Mode off, the game
+  list stayed up as a second window beside the game (tester, Windows: "it shows both"); the
+  setting is put back on at start and its View menu entry is removed.
+
 ## [0.1.0-beta.2]
 
 A stability update for the public beta. Installs over 0.1.0-beta.1; your saves stay.
