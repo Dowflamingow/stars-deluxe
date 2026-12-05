@@ -4,6 +4,7 @@
 #include "Screens/BattleTree.hpp"
 #include "Outlines.hpp"
 #include "UI/Record.hpp"
+#include <algorithm>
 #include <3ds.h>
 #include <CTRPluginFramework.hpp>
 
@@ -195,6 +196,28 @@ namespace CTRPluginFramework
             }
             else
                 WriteLog(Utils::Format("settings: can't open %s, using defaults", SettingsPath), false);
+            // The 30 fps fix for lighter phones installed over an older build (owner, 5 Dec): their
+            // file was written before lighter phones started at 30, so it still says 60 (testers on
+            // a Helio G200 and a Dimensity 8300 ran at half speed). Once, on such a phone, the
+            // overworld goes to the game's own 30; turning fps60 back on afterwards is kept.
+            if (!text.empty() && File::Exists("/stars-light-device") == 1 && File::Exists("/stars-light-fps30") != 1)
+            {
+                std::vector<std::string> probe;
+                if (OneScreen::ParseSettings(text, probe).fps60)
+                {
+                    text = OneScreen::SetIniValue(text, "display", "fps60", "off");
+                    File out;
+                    if (File::Open(out, SettingsPath, File::WRITE | File::CREATE | File::TRUNCATE | File::SYNC) == File::SUCCESS)
+                    {
+                        out.Write(text.data(), text.size());
+                        out.Close();
+                    }
+                    WriteLog("settings: lighter device, fps60 switched off once (30 fps overworld)", false);
+                }
+                File mark;
+                if (File::Open(mark, "/stars-light-fps30", File::WRITE | File::CREATE | File::TRUNCATE) == File::SUCCESS)
+                    mark.Close();
+            }
         }
 
         std::vector<std::string> warnings;
@@ -534,6 +557,32 @@ namespace CTRPluginFramework
         return true;
     }
 
+    // Profiling (the "prof" command; owner, 5 Dec: performance on mid-range phones): emulated time
+    // between checkpoints in PanelEntryBody, per checkpoint label (the time since the previous one).
+    static const int ProfMax = 64;
+    static const char *s_profName[ProfMax];
+    static u64 s_profTicks[ProfMax];
+    static int s_profN = 0;
+    static u64 s_profLast = 0;
+    static u32 s_profPasses = 0;
+    static bool s_profOn = false;     // "prof on": checkpoints cost a system call each, so off in play
+    static void ProfStart(void)
+    {
+        OneScreen::g_framePass = OneScreen::g_framePass + 1;
+        if (!s_profOn) return;
+        s_profLast = svcGetSystemTick();
+        s_profPasses++;
+    }
+    static void ProfMark(const char *name)
+    {
+        if (!s_profOn) return;
+        const u64 now = svcGetSystemTick();
+        int i = 0;
+        while (i < s_profN && s_profName[i] != name) i++;
+        if (i == s_profN && s_profN < ProfMax) s_profName[s_profN++] = name;
+        if (i < s_profN) s_profTicks[i] += now - s_profLast;
+        s_profLast = now;
+    }
     // Loop timing (the "loop" command): passes of PanelEntry and how long each takes.
     static volatile u32 s_loopPasses = 0, s_slow20 = 0, s_slow50 = 0;
     static volatile u64 s_loopTicks = 0, s_loopMaxTicks = 0;
@@ -668,6 +717,31 @@ namespace CTRPluginFramework
             std::string l1, l2;
             const bool up = OneScreen::BoxMessageLines(l1, l2);
             WriteLog(Utils::Format("boxmsg: %s \"%s\" \"%s\"", up ? "up" : "none", l1.c_str(), l2.c_str()), false);
+        }
+        else if (line == "prof on" || line == "prof off")
+        {
+            s_profOn = line == "prof on";
+            s_profPasses = 0;
+            for (int i = 0; i < s_profN; i++) s_profTicks[i] = 0;
+            WriteLog(std::string("prof: ") + (s_profOn ? "on" : "off"), false);
+        }
+        else if (line == "prof")
+        {
+            // Per-checkpoint emulated time per pass since the last "prof", largest first.
+            int order[ProfMax];
+            for (int i = 0; i < s_profN; i++) order[i] = i;
+            std::sort(order, order + s_profN, [](int a, int b) { return s_profTicks[a] > s_profTicks[b]; });
+            const double passes = s_profPasses ? (double)s_profPasses : 1.0;
+            std::string out = Utils::Format("prof: %lu passes;", (unsigned long)s_profPasses);
+            for (int k = 0; k < s_profN; k++)
+            {
+                const int i = order[k];
+                if (s_profTicks[i] == 0) continue;
+                out += Utils::Format(" %s %.0fus", s_profName[i], (double)s_profTicks[i] / passes / 268.111856);
+                s_profTicks[i] = 0;
+            }
+            s_profPasses = 0;
+            WriteLog(out, false);
         }
         else if (line == "loop")
         {
@@ -1347,6 +1421,7 @@ namespace CTRPluginFramework
 
     static void PanelEntryBody(MenuEntry *entry)
     {
+        ProfStart();
         static u32 frames = 0;
         static std::string scene;
 
@@ -1401,31 +1476,40 @@ namespace CTRPluginFramework
             }
         }
         OneScreen::CursorUpdate();
+        ProfMark("CursorUpdate");
         {
             std::vector<std::string> ctlLog;
             OneScreen::ControllerFrame(s_game->offsets.sceneManager, ctlLog);
+            ProfMark("ControllerFrame");
             for (const std::string &l : ctlLog)
                 WriteLog(l, false);
         }
         OneScreen::ButtonsUpdate();
+        ProfMark("ButtonsUpdate");
 
         const std::string speedLog = OneScreen::FastTextFrame(s_game->offsets.sceneManager);
+        ProfMark("FastTextFrame");
         if (!speedLog.empty())
             WriteLog(speedLog, false);
 
         const std::string battleWideLog = OneScreen::BattleWidescreenFrame(s_game->offsets.sceneManager);
+        ProfMark("BattleWidescreenFrame");
         if (!battleWideLog.empty())
             WriteLog(battleWideLog, false);
 
         const std::string cullLog = OneScreen::WidescreenFrame();
+        ProfMark("WidescreenFrame");
         {
             const std::string paneLog = OneScreen::PaneListReport();
+            ProfMark("PaneListReport");
             if (!paneLog.empty())
                 WriteLog(paneLog, false);
             const std::string watchLog = OneScreen::TextWatchReport();
+            ProfMark("TextWatchReport");
             if (!watchLog.empty())
                 WriteLog(watchLog, false);
             const std::string textLog = OneScreen::TextPanesReport();
+            ProfMark("TextPanesReport");
             if (!textLog.empty())
                 WriteLog(textLog, false);
         }
@@ -1434,11 +1518,13 @@ namespace CTRPluginFramework
 
         std::vector<std::string> actionLog;
         OneScreen::ActionsUpdate(s_game->offsets.sceneManager, actionLog);
+        ProfMark("ActionsUpdate");
         for (const std::string &line : actionLog)
             WriteLog(line, false);
 
         std::vector<std::string> saveLog;
         OneScreen::QuickSaveUpdate(s_game->offsets.sceneManager, saveLog);
+        ProfMark("QuickSaveUpdate");
         for (const std::string &line : saveLog) WriteLog(line, false);
 
         if (++frames == 300)
@@ -1470,18 +1556,30 @@ namespace CTRPluginFramework
 
         std::vector<std::string> battleLog;
         OneScreen::BattleScreenUpdate(s_game->offsets.sceneManager, scene, battleLog);
+        ProfMark("BattleScreenUpdate");
         OneScreen::DialogueUpdate(scene);
+        ProfMark("DialogueUpdate");
         OneScreen::PlaceBannerUpdate(scene);
+        ProfMark("PlaceBannerUpdate");
         OneScreen::TitleScreenUpdate(scene);
+        ProfMark("TitleScreenUpdate");
         OneScreen::FieldChoiceUpdate(scene);
+        ProfMark("FieldChoiceUpdate");
         OneScreen::ShopUpdate(scene);
+        ProfMark("ShopUpdate");
         OneScreen::SellUpdate(scene);
+        ProfMark("SellUpdate");
         OneScreen::WarpRideScene(scene == "LunaSolDive");
         OneScreen::BoxDetailsUpdate(scene);
+        ProfMark("BoxDetailsUpdate");
         OneScreen::DexEntryUpdate(scene);
+        ProfMark("DexEntryUpdate");
         OneScreen::DexSearchUpdate(scene);
+        ProfMark("DexSearchUpdate");
         OneScreen::BattleTreeUpdate(scene, s_game->offsets.sceneManager);
+        ProfMark("BattleTreeUpdate");
         OneScreen::PcMarkingUpdate(scene);
+        ProfMark("PcMarkingUpdate");
         // Stars Deluxe: Pokémon Refresh is touch only; buttons for what it does most.
         //   B   leave (taps its back button, bottom left), or shut the bean tray if it is open
         //   Y   open / shut the Poké Bean tray (its case, top left)
@@ -1656,6 +1754,7 @@ namespace CTRPluginFramework
             }
             OneScreen::Fps60SetPlayerSteady(OneScreen::GetSettings().fps60PlayerSteady);
             const std::string fpsLog = OneScreen::Fps60Update(OneScreen::GetSettings().fps60, scene, fieldState);
+            ProfMark("Fps60Update");
             if (!fpsLog.empty())
                 WriteLog(fpsLog, false);
         }
@@ -1686,51 +1785,61 @@ namespace CTRPluginFramework
 
         std::vector<std::string> xmenuLog;
         OneScreen::XMenuUpdate(s_game->offsets.sceneManager, scene, fieldState, xmenuLog);
+        ProfMark("XMenuUpdate");
         for (const std::string &line : xmenuLog)
             WriteLog(line, false);
 
         std::vector<std::string> keyboardLog;
         OneScreen::KeyboardUpdate(s_game->offsets.sceneManager, keyboardLog);
+        ProfMark("KeyboardUpdate");
         for (const std::string &line : keyboardLog)
             WriteLog(line, false);
 
         std::vector<std::string> dexLog;
         OneScreen::PokedexUpdate(s_game->offsets.sceneManager, scene, dexLog);
+        ProfMark("PokedexUpdate");
         for (const std::string &line : dexLog)
             WriteLog(line, false);
 
         std::vector<std::string> screensLog;
         OneScreen::SubScreensUpdate(s_game->offsets.sceneManager, scene, screensLog);
+        ProfMark("SubScreensUpdate");
         for (const std::string &line : screensLog)
             WriteLog(line, false);
 
         std::vector<std::string> bagLog;
         OneScreen::BagUpdate(s_game->offsets.sceneManager, scene, bagLog);
+        ProfMark("BagUpdate");
         for (const std::string &line : bagLog)
             WriteLog(line, false);
 
         std::vector<std::string> mapLog;
         OneScreen::MapUpdate(s_game->offsets.sceneManager, scene, fieldState, mapLog);
+        ProfMark("MapUpdate");
         for (const std::string &line : mapLog)
             WriteLog(line, false);
 
         std::vector<std::string> rotomLog;
         OneScreen::RotomPromptUpdate(s_game->offsets.sceneManager, scene, fieldState, rotomLog);
+        ProfMark("RotomPromptUpdate");
         for (const std::string &line : rotomLog)
             WriteLog(line, false);
 
         std::vector<std::string> partyLog;
         OneScreen::PartyScreenUpdate(s_game->offsets.sceneManager, scene, partyLog);
+        ProfMark("PartyScreenUpdate");
         for (const std::string &line : partyLog)
             WriteLog(line, false);
 
         std::vector<std::string> boxesLog;
         OneScreen::BoxesUpdate(s_game->offsets.sceneManager, scene, boxesLog);
+        ProfMark("BoxesUpdate");
         for (const std::string &line : boxesLog)
             WriteLog(line, false);
 
         std::vector<std::string> pcLog;
         OneScreen::PcAnywhereUpdate(s_game->offsets.sceneManager, scene, pcLog);
+        ProfMark("PcAnywhereUpdate");
         for (const std::string &line : pcLog)
             WriteLog(line, false);
 
@@ -1741,15 +1850,18 @@ namespace CTRPluginFramework
 
         std::vector<std::string> themeLog;
         OneScreen::ThemeScreenUpdate(s_game->offsets.sceneManager, themeLog);
+        ProfMark("ThemeScreenUpdate");
         for (const std::string &line : themeLog)
             WriteLog(line, false);
 
         OneScreen::SidePanelsUpdate(s_game->offsets.sceneManager);
+        ProfMark("SidePanelsUpdate");
         // Screenshot requests come from the test harness only (tools/thor.sh bshot sends a
         // command first): no file-system look otherwise.
         if (s_logPasses < s_harnessUntil)
             OneScreen::ShotPoll();
         PollCommands();
+        ProfMark("tail");
     }
 
     // Menu entries below are actions: A in the plugin menu (opened with

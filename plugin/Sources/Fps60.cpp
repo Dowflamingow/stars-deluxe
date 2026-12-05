@@ -774,7 +774,13 @@ namespace OneScreen
                 if (where.player != 0)
                     Process::Read32(where.player + 0x20, model);
                 g_playerCtl = (model & 0xF0000000) == 0x30000000 ? model : 0;
-                // The people's blocks: move models 1..34 (0 is the player).
+                // The people's blocks: move models 1..34 (0 is the player). Refreshed every 8th
+                // frame, not every frame: ~70 checked reads cost 0.7 ms of the game's time per
+                // frame (the "prof" command, Mac, 5 Dec), and the blocks only change when people
+                // spawn or the map changes (the stale list then lasts at most 8 frames).
+                static u32 s_npcScan = 0;
+                if (s_npcScan++ % 8 == 0)
+                {
                 u32 gmp = 0, field = 0, manager = 0, n = 0;
                 Process::Read32(0x006A59C4, gmp);
                 if (gmp) Process::Read32(gmp + 0x24, field);
@@ -790,6 +796,7 @@ namespace OneScreen
                             g_npcBlocks[n++] = block;
                     }
                 g_npcBlockCount = n;
+                }
             }
             // The engine resets the mode on a scene change; ask again if it dropped back.
             const int mode = s_testMode >= 0 ? s_testMode : 0;

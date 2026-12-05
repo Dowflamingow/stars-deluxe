@@ -8,9 +8,10 @@ All notable changes to Stars Deluxe, one section per release
 
 ## [0.1.0-beta.4]
 
-A tester build: quick reset for shiny hunting, Rotom beside the text box, texture packs that work,
-and a Windows full-screen fix from the community. Installs over 0.1.0-beta.3 and earlier; your saves
-stay.
+Smoother on mid-range and older phones, quick reset for shiny hunting, Rotom beside the text box,
+texture packs that work, and a Windows full-screen fix from the community. Installs over
+0.1.0-beta.2 and earlier; your saves stay. It also carries every change from 0.1.0-beta.3 (a
+tester build), listed in CHANGELOG.md.
 
 ### Added
 - Quick reset for shiny hunting: a soft reset (L + R + Start) goes straight back to your save:
@@ -22,7 +23,31 @@ stay.
   and blinks while the text prints. Options > Rotom picks the smooth vector art or a pixel
   sprite (`rotom_style`); the Options list now scrolls to fit the new row.
 
+### Changed
+- Summary: both pages' button to the game's own Summary now reads "Game page" (one said "Game").
+- Faster: the plugin's own work each frame is about five times lighter (about 0.3 ms instead of
+  1.6 ms of the game's 16.7 ms frame), which helps most on mid-range phones running the CPU at 100%.
+  The current scene, the player's place and the game's code modules are now worked out once per
+  frame and remembered, instead of being looked up again with slow checked reads many times a frame.
+- Android: the weakest GPUs (Adreno under 610, Mali-G31 to G57, Mali-T, PowerVR) start at 1x
+  resolution; other lighter GPUs (older flagships, mid-range) stay at 2x. The HD layer's drawing no
+  longer creates new text and arrays every frame (less garbage collection, fewer small hitches).
+
 ### Fixed
+- Android: short freezes when something new appears (a camera turn, a new dialogue line, an
+  effect) on phones running OpenGL ES (most Mali phones): the shader cache was deleted at every
+  launch, so every shader was built again each session. The cache file is opened for appending,
+  and Android's C library starts such a file at its end, so the check found nothing and threw the
+  cache away. Now the second session onwards starts with every shader already built.
+- Android: with a second-screen layout turned on, the game now only uses real screens (a built-in
+  second screen like the AYN Thor's, HDMI or wireless casting), never hidden displays other apps
+  create (Xiaomi Game Turbo, screen recorders, floating windows).
+- Android: lighter phones installed over an older build now get the lighter settings too, once: the
+  overworld at the game's own 30 fps, the CPU clock at most 100% and the resolution at most 2x (a
+  short note says so; anything changed afterwards is kept). Before, only fresh installs got them,
+  so testers updating from beta.2 ran at 60 fps / 200% and at half speed.
+- Android: phones with a Mali-G615 GPU (e.g. Poco X6 Pro) start on OpenGL ES instead of closing at
+  start on Vulkan (Vulkan stays one setting away), like Mali-G68 phones already did.
 - Windows: in full screen the HD interface could disappear (the game's own screens showed) until
   the window lost focus, on some GPUs and monitor setups. The full-screen window now keeps a
   one-pixel border so Windows keeps drawing the overlay over it. (HXW / Waysel07; tested by

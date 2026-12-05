@@ -44261,12 +44261,29 @@ index 108fd3c..d1f7376 100644
          if (!NativeLibrary.isRunning()) {
              return false
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/display/SecondaryDisplay.kt b/src/android/app/src/main/java/org/citra/citra_emu/display/SecondaryDisplay.kt
-index 747a3f1..e84dcb4 100644
+index 747a3f1..11a4f2f 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/display/SecondaryDisplay.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/display/SecondaryDisplay.kt
-@@ -56,6 +56,10 @@ class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
+@@ -55,7 +55,27 @@ class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
+         NativeLibrary.secondarySurfaceDestroyed()
      }
  
++    // Stars Deluxe: only real screens (a built-in second panel like the AYN Thor's, HDMI, wireless
++    // casting), never a virtual display another app made (Xiaomi Game Turbo, screen recorders,
++    // floating windows): the game presented there too, and the picture stretched and flickered
++    // (testers on a Poco X6 Pro and another phone, 5 Dec). The display type is hidden API; where
++    // it can't be read, real panels are told apart by protected-buffer support, which app-made
++    // virtual displays don't have.
++    private fun isRealScreen(d: Display): Boolean {
++        val type = try {
++            Display::class.java.getMethod("getType").invoke(d) as Int
++        } catch (e: Throwable) {
++            -1
++        }
++        if (type >= 0) return type == 1 || type == 2 || type == 3   // INTERNAL, EXTERNAL, WIFI
++        return (d.flags and Display.FLAG_SUPPORTS_PROTECTED_BUFFERS) != 0
++    }
++
      private fun getSecondaryDisplays(): List<Display> {
 +        // Stars Deluxe: the AYN Thor Lite has one screen, but its firmware (shared with the
 +        // dual-screen Thor) reports a second display; a presentation there kept every button and
@@ -44275,7 +44292,17 @@ index 747a3f1..e84dcb4 100644
          val dm = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
          val currentDisplayId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
              context.display.displayId
-@@ -111,6 +115,10 @@ class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
+@@ -75,7 +95,8 @@ class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
+                 it.displayId != currentDisplayId &&
+                 it.name != "HiddenDisplay" &&
+                 it.state != Display.STATE_OFF &&
+-                it.isValid
++                it.isValid &&
++                isRealScreen(it)
+         }
+     }
+ 
+@@ -111,6 +132,10 @@ class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
              availableDisplays.first { it.displayId == currentDisplayId }
          }
  
@@ -44303,7 +44330,7 @@ index b45c270..52e739e 100644
      SWAP_SCREEN(SettingKeys.swap_screen(), Settings.SECTION_LAYOUT, false),
      INSTANT_DEBUG_LOG(SettingKeys.instant_debug_log(), Settings.SECTION_DEBUG, false),
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/features/settings/model/IntSetting.kt b/src/android/app/src/main/java/org/citra/citra_emu/features/settings/model/IntSetting.kt
-index f4108f3..ea2d866 100644
+index f4108f3..a0ff063 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/features/settings/model/IntSetting.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/features/settings/model/IntSetting.kt
 @@ -9,8 +9,9 @@ import org.citra.citra_emu.features.settings.SettingKeys
@@ -44368,7 +44395,7 @@ index f4108f3..ea2d866 100644
      UPDATE_CHECK_CHANNEL(SettingKeys.update_check_channel(), Settings.SECTION_MISC, 0);
  
      override var int: Int = defaultValue
-@@ -72,6 +73,22 @@ enum class IntSetting(
+@@ -72,6 +73,23 @@ enum class IntSetting(
      override val valueAsString: String
          get() = int.toString()
  
@@ -44380,6 +44407,7 @@ index f4108f3..ea2d866 100644
 +            val gpu = org.citra.citra_emu.utils.GraphicsUtil
 +            return when {
 +                this == TEXTURE_FILTER && (gpu.isXclipse || gpu.isLightGpu) -> 0
++                this == RESOLUTION_FACTOR && gpu.isVeryLightGpu -> 1
 +                this == RESOLUTION_FACTOR && gpu.isLightGpu -> 2
 +                // The 200% clock feeds the 60 fps overworld, which lighter phones turn off (StarsPlugin).
 +                this == CPU_CLOCK_SPEED && gpu.isLightGpu -> 100
@@ -45269,10 +45297,10 @@ index 0000000..2ea9211
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsOverlayView.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsOverlayView.kt
 new file mode 100644
-index 0000000..ed083c9
+index 0000000..a720fc1
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsOverlayView.kt
-@@ -0,0 +1,1260 @@
+@@ -0,0 +1,1273 @@
 +// Copyright Citra Emulator Project / Azahar Emulator Project
 +// Licensed under GPLv2 or any later version
 +// Refer to the license.txt file included.
@@ -46168,7 +46196,7 @@ index 0000000..ed083c9
 +        val c = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
 +        // A tagged element on the move draws at its in-between rectangle (offsets 4..10).
 +        val now = SystemClock.uptimeMillis()
-+        val moved = FloatArray(4)
++        val moved = drawMoved
 +        var override = -1                     // command offset whose rect is `moved`
 +        fun f(at: Int): Float {
 +            val base = at - override
@@ -46384,15 +46412,28 @@ index 0000000..ed083c9
 +        canvas.restoreToCount(base)
 +    }
 +
++    // Stars Deluxe (performance, 5 Dec): onDraw runs every frame, and decoding every text op into a
++    // new String (plus a Regex for counting numbers and an array per list) kept the garbage
++    // collector busy (HeapTaskDaemon ~8% on the Thor; GC pauses hitch weaker phones). Decoded text is
++    // kept per display-list buffer (a new buffer comes with each redraw; old ones are dropped with it).
++    private val drawMoved = FloatArray(4)
++    private val digitsRun = Regex("[0-9]+")
++    private val textCache = java.util.WeakHashMap<ByteArray, HashMap<Int, String>>()
++
++    private fun cachedText(data: ByteArray, at: Int, length: Int): String {
++        val perBuffer = textCache.getOrPut(data) { HashMap() }
++        return perBuffer.getOrPut(at) { String(data, at + 20, length, Charsets.UTF_8) }
++    }
++
 +    private fun drawText(canvas: Canvas, data: ByteArray, c: ByteBuffer, at: Int, moved: FloatArray? = null,
 +                         countTo: Int? = null) {
 +        val fontByte = data[at + 2].toInt() and 0xFF
 +        val font = fontByte and 0x0F
 +        val length = data[at + 3].toInt() and 0xFF
 +        if (at + 20 + length > data.size) return
-+        val raw = String(data, at + 20, length, Charsets.UTF_8)
++        val raw = cachedText(data, at, length)
 +        // A counting number: its first run of digits shows the in-between value.
-+        val string = if (countTo == null) raw else Regex("[0-9]+").replaceFirst(raw, countTo.toString())
++        val string = if (countTo == null) raw else digitsRun.replaceFirst(raw, countTo.toString())
 +        // Type-on: the position comes from the whole string, only part of it is drawn.
 +        var visible = string
 +        if (fontByte and FONT_REVEAL != 0) {
@@ -47511,7 +47552,7 @@ index 0000000..5196f66
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
-index c16b95e..81e4ddd 100644
+index c16b95e..6aa24cf 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
 @@ -4,6 +4,8 @@
@@ -47531,7 +47572,7 @@ index c16b95e..81e4ddd 100644
  import androidx.work.WorkManager
  import com.google.android.material.color.MaterialColors
  import com.google.android.material.navigation.NavigationBarView
-@@ -75,11 +78,23 @@ class MainActivity :
+@@ -75,11 +78,24 @@ class MainActivity :
  
      private val homeViewModel: HomeViewModel by viewModels()
      private val gamesViewModel: GamesViewModel by viewModels()
@@ -47552,10 +47593,11 @@ index c16b95e..81e4ddd 100644
 +        private var starsAutoStartTried = false
 +        // Set before an auto-start, cleared once the game has run 20 s or closes normally.
 +        const val STARS_AUTOSTART_PENDING = "StarsDeluxe_AutoStartPending"
++        private const val STARS_LIGHT_DEFAULTS = "StarsDeluxe_LightDefaultsApplied"
          const val KEY_SETUP_CURRENT_PAGE = "SetupCurrentPage"
      }
  
-@@ -193,6 +208,105 @@ class MainActivity :
+@@ -193,6 +209,106 @@ class MainActivity :
                      homeViewModel.isPickingUserDir.collect { checkUserPermissions() }
                  }
              }
@@ -47606,6 +47648,7 @@ index c16b95e..81e4ddd 100644
 +                            // starting: a tester's Waydroid with software Vulkan looped boot -> crash
 +                            // -> boot and could never reach Settings): stay on this screen once.
 +                            val prefs = PreferenceManager.getDefaultSharedPreferences(applicationContext)
++                            if (setupDone) starsApplyLightDefaults()
 +                            val crashedLastTime = prefs.getBoolean(STARS_AUTOSTART_PENDING, false)
 +                            // Closed while starting on Vulkan: switch to OpenGL ES once, say so, and
 +                            // start again (a phone's Vulkan driver closed the game at start: Mali-G68
@@ -47661,7 +47704,7 @@ index c16b95e..81e4ddd 100644
          }
  
          setInsets()
-@@ -455,6 +569,45 @@ class MainActivity :
+@@ -455,6 +571,77 @@ class MainActivity :
                  .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                  .build()
          )
@@ -47688,6 +47731,38 @@ index c16b95e..81e4ddd 100644
 +        }
 +    } catch (e: Exception) {
 +        false
++    }
++
++    // Stars Deluxe (performance, owner 5 Dec): a lighter phone gets the lighter settings once, also
++    // when it was installed over an older build that saved 200% / 4x (fresh installs already start
++    // there; testers updating from beta.2 ran at half speed). CPU clock at most 100%, resolution at
++    // most 2x (1x on the weakest GPUs), both saved so the emulator and Settings agree. The plugin
++    // turns its 60 fps overworld off once on the same phones (main.cpp, /stars-light-fps30). Changes
++    // made afterwards are kept.
++    private fun starsApplyLightDefaults() {
++        val gpu = org.citra.citra_emu.utils.GraphicsUtil
++        if (!gpu.isLightGpu) return
++        val prefs = PreferenceManager.getDefaultSharedPreferences(applicationContext)
++        if (prefs.getBoolean(STARS_LIGHT_DEFAULTS, false)) return
++        val config = org.citra.citra_emu.features.settings.utils.SettingsFile.FILE_NAME_CONFIG
++        val cpu = org.citra.citra_emu.features.settings.model.IntSetting.CPU_CLOCK_SPEED
++        val res = org.citra.citra_emu.features.settings.model.IntSetting.RESOLUTION_FACTOR
++        val oldCpu = cpu.int
++        val oldRes = res.int
++        cpu.int = minOf(oldCpu, 100)
++        res.int = minOf(oldRes, if (gpu.isVeryLightGpu) 1 else 2)
++        settingsViewModel.settings.saveSetting(cpu, config)
++        settingsViewModel.settings.saveSetting(res, config)
++        prefs.edit().putBoolean(STARS_LIGHT_DEFAULTS, true).apply()
++        org.citra.citra_emu.utils.Log.info("[Stars Deluxe] lighter settings: CPU ${oldCpu}% -> ${cpu.int}%, resolution ${oldRes}x -> ${res.int}x")
++        if (cpu.int != oldCpu || res.int != oldRes) {
++            android.widget.Toast.makeText(
++                this,
++                "Lighter settings for this phone: CPU ${cpu.int}%, ${res.int}x resolution, 30 fps overworld " +
++                    "(Settings > Graphics and System to change them).",
++                android.widget.Toast.LENGTH_LONG
++            ).show()
++        }
 +    }
 +
 +    private fun starsStartAfterUpdate() {
@@ -47773,10 +47848,10 @@ index 872ae52..7c88c1d 100644
 +    }
  }
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/GraphicsUtil.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/GraphicsUtil.kt
-index a920fcb..6bef098 100644
+index a920fcb..ac9f6df 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/utils/GraphicsUtil.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/GraphicsUtil.kt
-@@ -13,6 +13,39 @@ object GraphicsUtil {
+@@ -13,6 +13,60 @@ object GraphicsUtil {
  
      private lateinit var openGLRendererStringInternal: String
  
@@ -47796,7 +47871,28 @@ index a920fcb..6bef098 100644
 +     */
 +    val isRiskyVulkan: Boolean by lazy { riskyVulkan(openGLRendererString) }
 +
-+    fun riskyVulkan(renderer: String): Boolean = renderer.lowercase().contains("mali-g68")
++    /**
++     * Stars Deluxe (performance tiers, 5 Dec): the weakest GPUs (Adreno under 610, Mali-G31..G57,
++     * Mali-T, PowerVR, software) also start at 1x instead of 2x. The other lighter GPUs
++     * (isLightGpu: older flagships and mid-range) stay at 2x; both run the overworld at 30 fps with
++     * the CPU at 100%. The Thor's class and up keep 60 fps, 200% and 4x.
++     */
++    val isVeryLightGpu: Boolean by lazy { veryLightGpu(openGLRendererString) }
++
++    fun veryLightGpu(renderer: String): Boolean {
++        val r = renderer.lowercase()
++        if (r.contains("swiftshader") || r.contains("llvmpipe") || r.contains("softpipe")) return true
++        if (r.contains("powervr") || r.contains("mali-t")) return true
++        Regex("adreno[^0-9]*([0-9]{3})").find(r)?.let { return it.groupValues[1].toInt() < 610 }
++        Regex("mali-g([0-9]{2,3})").find(r)?.let {
++            val n = it.groupValues[1].toInt()
++            return n < 100 && n <= 57
++        }
++        return false
++    }
++
++    // Mali-G615 (Poco X6 Pro tester, 5 Dec): the same start crash on Vulkan.
++    fun riskyVulkan(renderer: String): Boolean = renderer.lowercase().let { it.contains("mali-g68") || it.contains("mali-g615") }
 +
 +    fun lightGpu(renderer: String): Boolean {
 +        val r = renderer.lowercase()
@@ -63082,6 +63178,39 @@ index 6bde807..cbb91b9 100644
      ResultVal<Kernel::Handle> GetMemoryChangedHandle(Kernel::KernelSystem& kernel);
      void OnMemoryChanged(Kernel::Process& process, Kernel::KernelSystem& kernel);
  
+diff --git a/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp b/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp
+index fbcf5ce..5045532 100644
+--- a/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp
++++ b/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp
+@@ -124,6 +124,10 @@ std::optional<std::vector<ShaderDiskCacheRaw>> ShaderDiskCache::LoadTransferable
+         return std::nullopt;
+     }
+ 
++    // Stars Deluxe: the file is opened for appending ("ab+"), and Android's C library starts such
++    // a stream at the end, so the version read below found nothing and the cache was deleted on
++    // every launch (every shader rebuilt each session: hitches in the first minutes, tester).
++    transferable_file.Seek(0, SEEK_SET);
+     u32 version{};
+     if (transferable_file.ReadBytes(&version, sizeof(version)) != sizeof(version)) {
+         LOG_ERROR(Render_OpenGL,
+@@ -175,6 +179,7 @@ std::optional<std::vector<ShaderDiskCacheRaw>> ShaderDiskCache::LoadTransferable
+     }
+ 
+     LOG_INFO(Render_OpenGL, "Found a transferable disk cache with {} entries", raws.size());
++    transferable_file.Seek(0, SEEK_END); // reads are followed by appends: reposition between them
+     return {std::move(raws)};
+ }
+ 
+@@ -204,7 +209,9 @@ std::optional<std::pair<std::unordered_map<u64, ShaderDiskCacheDecompiled>, Shad
+ ShaderDiskCache::LoadPrecompiledFile(FileUtil::IOFile& file, bool compressed) {
+     // Read compressed file from disk and decompress to virtual precompiled cache file
+     std::vector<u8> precompiled_file(file.GetSize());
++    file.Seek(0, SEEK_SET); // Stars Deluxe: opened for appending (starts at the end on Android)
+     file.ReadBytes(precompiled_file.data(), precompiled_file.size());
++    file.Seek(0, SEEK_END);
+     if (compressed) {
+         const std::vector<u8> decompressed =
+             Common::Compression::DecompressDataZSTD(precompiled_file);
 diff --git a/src/video_core/renderer_vulkan/vk_texture_runtime.cpp b/src/video_core/renderer_vulkan/vk_texture_runtime.cpp
 index de747c2..648be45 100644
 --- a/src/video_core/renderer_vulkan/vk_texture_runtime.cpp

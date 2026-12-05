@@ -11,7 +11,51 @@ namespace OneScreen
     static const u32 CroMagicFixed = 0x44584946;   // "FIXD"
     static const u32 CroArea       = 0x006D6000;   // modules load above the main image's bss
 
+    // Found modules, remembered by the address asked about: a walk below costs up to 512 checked
+    // reads, and the scene, Ride Pager and position code ask every frame (the "prof" command,
+    // 5 Dec). A remembered module is re-checked with two reads (its FIXD header and its size at +0x90, so
+    // the address still lies inside it) before it is used; a module unloaded since fails that.
+    static u32 CroModuleOfUncached(u32 address);
+    static const int CroCacheSize = 32;
+    static u32 s_croAddr[CroCacheSize], s_croPage[CroCacheSize];
+    static u32 s_croNext = 0;
+    static Mutex s_croLock;
+
+    static bool CroStillHolds(u32 page, u32 address)
+    {
+        u32 magic = 0, size = 0;
+        return Process::Read32(page + 0x80, magic) && magic == CroMagicFixed
+            && Process::Read32(page + 0x90, size) && size != 0 && address - page < size;
+    }
+
     u32 CroModuleOf(u32 address)
+    {
+        if (address < CroArea)
+            return 0;
+        {
+            Lock lock(s_croLock);
+            for (int i = 0; i < CroCacheSize; i++)
+                if (s_croAddr[i] == address && s_croPage[i] != 0)
+                {
+                    if (CroStillHolds(s_croPage[i], address))
+                        return s_croPage[i];
+                    s_croAddr[i] = 0;
+                    s_croPage[i] = 0;
+                    break;
+                }
+        }
+        const u32 page = CroModuleOfUncached(address);
+        if (page != 0)
+        {
+            Lock lock(s_croLock);
+            const u32 slot = s_croNext++ % CroCacheSize;
+            s_croAddr[slot] = address;
+            s_croPage[slot] = page;
+        }
+        return page;
+    }
+
+    static u32 CroModuleOfUncached(u32 address)
     {
         if (address < CroArea)
             return 0;
@@ -45,7 +89,29 @@ namespace OneScreen
         return name;
     }
 
+    volatile u32 g_framePass = 0;
+    static Mutex s_sceneCacheLock;
+    static u32 s_sceneCachePass = ~0u, s_sceneCacheArg = 0;
+    static std::string s_sceneCache;
+    static std::string SceneModuleUncached(u32 sceneManager);
+
     std::string SceneModule(u32 sceneManager)
+    {
+        const u32 pass = g_framePass;
+        {
+            Lock lock(s_sceneCacheLock);
+            if (pass == s_sceneCachePass && sceneManager == s_sceneCacheArg)
+                return s_sceneCache;
+        }
+        std::string name = SceneModuleUncached(sceneManager);
+        Lock lock(s_sceneCacheLock);
+        s_sceneCachePass = pass;
+        s_sceneCacheArg = sceneManager;
+        s_sceneCache = name;
+        return name;
+    }
+
+    static std::string SceneModuleUncached(u32 sceneManager)
     {
         u32 manager = 0, scene = 0, vtable = 0;
         if (!Process::Read32(sceneManager, manager) || manager == 0

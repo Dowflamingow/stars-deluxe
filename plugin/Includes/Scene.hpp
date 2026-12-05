@@ -11,6 +11,10 @@ namespace OneScreen
     // is in the main image come back as "main:<vtable>". Empty if there is no
     // current scene object (e.g. during a transition).
     std::string SceneModule(u32 sceneManager);
+    // The plugin's pass counter (main.cpp bumps it at the start of each pass): SceneModule and
+    // ReadWhere compute once per pass and reuse the result (each costs dozens of checked reads:
+    // the "prof" command, 5 Dec, performance on mid-range phones).
+    extern volatile u32 g_framePass;
 
     // State word of the overworld scene (FieldRo): 0 walking, 4 X menu open
     // (also Quick Link, the save dialog and Festival Plaza's menu), 0x11

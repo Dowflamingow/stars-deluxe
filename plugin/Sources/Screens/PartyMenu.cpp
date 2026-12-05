@@ -1452,7 +1452,7 @@ namespace OneScreen
         // Keep the details prompts below the left column: short labels, so
         // they don't run into the fourth move's category / PP.
         canvas.Group(0);
-        DrawPrompts(canvas, { { Theme::Button::X, "Judge" }, { Theme::Button::Y, "Game" }, { Theme::Button::B, "Back" } });
+        DrawPrompts(canvas, { { Theme::Button::X, "Judge" }, { Theme::Button::Y, "Game page" }, { Theme::Button::B, "Back" } });
     }
 
     static std::string MonKey(const PartyMonView &m)

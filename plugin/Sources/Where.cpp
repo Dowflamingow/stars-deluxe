@@ -73,7 +73,28 @@ namespace OneScreen
         return v;
     }
 
+    static WhereState ReadWhereUncached(void);
+    static Mutex s_whereLock;
+    static u32 s_wherePass = ~0u;
+    static WhereState s_where;
+
+    // Once per plugin pass (see g_framePass): the 60 fps code, the controls and the map all ask.
     WhereState ReadWhere(void)
+    {
+        const u32 pass = g_framePass;
+        {
+            Lock lock(s_whereLock);
+            if (pass == s_wherePass)
+                return s_where;
+        }
+        const WhereState state = ReadWhereUncached();
+        Lock lock(s_whereLock);
+        s_wherePass = pass;
+        s_where = state;
+        return state;
+    }
+
+    static WhereState ReadWhereUncached(void)
     {
         WhereState state;
         // Outside the field (battle, apps) the work's zone reads 0, a real zone.
