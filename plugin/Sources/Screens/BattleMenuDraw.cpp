@@ -7,6 +7,7 @@
 // game's red cursor only.
 
 #include "UI/Record.hpp"
+#include "UI/Text.hpp"
 #include "Screens/BattleMenu.hpp"
 #include "UI/IconService.hpp"
 #include "UI/GameAssets.hpp"
@@ -117,7 +118,7 @@ namespace Screens
         Theme::DrawWindow(canvas, area);
         const Rect head = { area.x, area.y + 2, area.w, 28 };
         const std::string who = snap.activeName.empty() ? std::string("you") : snap.activeName;
-        Theme::DrawText(canvas, "What will " + who + " do?", Inset(head, Theme::WindowPad, 2, Theme::WindowPad, 2), White());
+        Theme::DrawText(canvas, UI::Tr("What will ") + who + UI::Tr(" do?"), Inset(head, Theme::WindowPad, 2, Theme::WindowPad, 2), White());
 
         for (u8 i = 0; i < (u8)BattleCommand::Count; i++)
         {
@@ -550,7 +551,7 @@ namespace Screens
         }
         Theme::DrawWindow(canvas, area);
         const std::string who = snap.activeName.empty() ? "you" : snap.activeName;
-        const std::string caption = menu.Note().empty() ? "What will " + who + " do?" : menu.Note();
+        const std::string caption = menu.Note().empty() ? UI::Tr("What will ") + who + UI::Tr(" do?") : menu.Note();
         CompactText(canvas, caption, Rect{ area.x + 6, area.y + 3, area.w - 12, 17 }, Theme::WindowText);
         const s32 widths[] = { 48, 40, 80, 44 };
         s32 x = area.x + 3;
@@ -993,7 +994,7 @@ namespace Screens
                 text.color = Theme::RowText(canvas);
                 Theme::DrawText(canvas, m.name, Rect{ r.x + Theme::RowTextInset, r.y + 1, 140, 19 }, text);
                 text.size = Theme::TextSize::Small;
-                Theme::DrawText(canvas, Format("Lv. %u", m.level), Rect{ r.x + 170, r.y + 2, 50, 17 }, text);
+                Theme::DrawText(canvas, UI::Tr("Lv. ") + std::to_string(m.level), Rect{ r.x + 170, r.y + 2, 50, 17 }, text);
                 Theme::DrawHpBar(canvas, Rect{ r.x + 222, r.y + 7, 70, 8 }, m.hp, m.maxHp);
                 text.align = Align::Right;
                 Theme::DrawText(canvas, Format("%u/%u", m.hp, m.maxHp), Rect{ r.x + 290, r.y + 2, r.w - 296, 17 }, text);
@@ -1105,7 +1106,7 @@ namespace Screens
                 const u8 effect = damaging && slot.foe ? TypeEffect(snap.moves[m].type, slot.types) : 1;
                 // In place of the level, as the game's own buttons (which show no level).
                 if (effect == 1)
-                    CompactText(canvas, Format("Lv.%u", (unsigned)slot.level), Rect{ cells[i].x + 4, cells[i].y + 16, cells[i].w - 8, 12 },
+                    CompactText(canvas, UI::Tr("Lv.") + std::to_string(slot.level), Rect{ cells[i].x + 4, cells[i].y + 16, cells[i].w - 8, 12 },
                                 on ? Rgb(0x0E, 0x1B, 0x2E) : Rgb(0xB8, 0xC4, 0xD6), Align::Center);
                 else
                 {

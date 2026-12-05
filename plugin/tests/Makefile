@@ -44,6 +44,11 @@ $(OUT)/record_test: record_test.cpp ../Sources/UI/Raster.cpp ../Sources/UI/Recor
 	@mkdir -p $(OUT)
 	$(CXX) $(CXXFLAGS) record_test.cpp ../Sources/UI/Raster.cpp ../Sources/UI/Record.cpp -o $@
 
+TESTS += $(OUT)/tr_test
+$(OUT)/tr_test: tr_test.cpp ../Sources/UI/Text.cpp ../Includes/UI/TextFr.inc $(wildcard ../Includes/UI/*.hpp)
+	@mkdir -p $(OUT)
+	$(CXX) $(CXXFLAGS) tr_test.cpp ../Sources/UI/Raster.cpp ../Sources/UI/Record.cpp ../Sources/UI/Text.cpp ../Sources/UI/Font.cpp -o $@
+
 $(OUT)/image_test: image_test.cpp ../Sources/UI/Raster.cpp ../Sources/UI/Record.cpp $(wildcard ../Includes/UI/*.hpp)
 	@mkdir -p $(OUT)
 	$(CXX) $(CXXFLAGS) image_test.cpp ../Sources/UI/Raster.cpp ../Sources/UI/Record.cpp -o $@
@@ -266,6 +271,7 @@ run: $(TESTS)
 	./$(OUT)/field_settle_test
 	./$(OUT)/quick_save_test
 	./$(OUT)/record_test
+	./$(OUT)/tr_test
 	./$(OUT)/pc_anywhere_test
 	./$(OUT)/party_data_test
 	./$(OUT)/action_queue_test

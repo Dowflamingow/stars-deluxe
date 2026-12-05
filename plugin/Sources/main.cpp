@@ -4,6 +4,7 @@
 #include "Screens/BattleTree.hpp"
 #include "Outlines.hpp"
 #include "UI/Record.hpp"
+#include "UI/Text.hpp"
 #include <3ds.h>
 #include <CTRPluginFramework.hpp>
 
@@ -1504,6 +1505,13 @@ namespace CTRPluginFramework
         if (const u16 dup = OneScreen::UI::Record::TakeDuplicateTag())
             WriteLog(Utils::Format("overlay: motion tag %u used twice in one list (scene %s)", (unsigned)dup, scene.c_str()), false);
 
+        {
+            // Stars Deluxe: the menus follow the game's text language (0x671A10, as in Screens/Map.cpp),
+            // which only becomes French once the player picks it on the first-boot language screen.
+            u8 lang = 2;
+            if (Process::Read8(0x671A10, lang))
+                OneScreen::UI::SetTextLanguage(lang);
+        }
         const int fieldState = scene == "FieldRo" ? OneScreen::FieldState(s_game->offsets.sceneManager) : -1;
         {
             // The game's screen-edge blur (overworld): upscaled by the emulator it shows as a ghosted
