@@ -6,7 +6,7 @@ an unofficial fan project and contains no game files: you need your own copy of 
 ## What you need
 
 - An Android handheld (Android 10 or newer) with buttons, an Apple-silicon Mac, or a 64-bit
-  Windows 10/11 PC, with a controller. Built and tested on the AYN Thor and on M-series Macs; other devices may work
+  Windows 10/11 PC (community build, testers only: see below), with a controller. Built and tested on the AYN Thor and on M-series Macs; other devices may work
   but haven't been tested yet.
 - Your own copy of **Pokémon Ultra Sun (USA)**, dumped from your own cartridge or download, and
   its **v1.2 update**, both decrypted. These are not included and must never be shared:
@@ -67,7 +67,12 @@ About This Mac. If those are fine and the app closes on its own, the Console app
 (the newest "azahar" entry) and `azahar_log.txt` from `~/Library/Application Support/Stars
 Deluxe/log/` tell us why: attach both to your report.
 
-## Install on Windows
+## Install on Windows (community build, testers only)
+
+> **Community build.** The Windows version is a community port by Waysel (Waysel07), shared
+> with testers only for now: it isn't on the release page, and the Stars Deluxe team hasn't
+> tested it in game yet. If something looks wrong, report it in #bug-reports with "Windows" in
+> the title and attach `azahar_log.txt` (see below).
 
 Needs 64-bit Windows 10 or 11 and a GPU with OpenGL 4.3 or Vulkan.
 

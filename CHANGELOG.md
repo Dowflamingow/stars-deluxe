@@ -7,7 +7,8 @@ All notable changes to Stars Deluxe, one section per release
 ## [Unreleased]
 
 ### Added
-- Windows (64-bit, Windows 10/11): a desktop build like the Mac one, from the same patches plus
+- Windows (64-bit, Windows 10/11), **community build for testers only** (a port by Waysel07; not on
+  the release page, not yet tested in game by the team): a desktop build like the Mac one, from the same patches plus
   `emulator/stars-deluxe-windows.patch` (own data folder `%APPDATA%\Stars Deluxe`, version on the
   title). `tools/package-windows.ps1` makes a portable zip with Qt, the VC++ runtime, the plugin,
   the HD font and the title logo and theme. Build and install steps in `emulator/README.md` and

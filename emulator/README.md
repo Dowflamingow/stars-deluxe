@@ -136,7 +136,10 @@ Test hook: `usum-overlay.req` on the SD card makes the window save what it draws
 `usum-overlay.png` plus a state line (`tools/psd.py overlay NAME`), since the plugin's own
 screenshots show only the emulated screen.
 
-## Desktop (Windows) build
+## Desktop (Windows) build (community)
+
+A community port by Waysel07, for testers only: Windows zips are not attached to releases, and
+the team has no Windows machine to build or test them on. Rebuild from each release's patches.
 
 The overlay code is plain Qt, so Windows needs the same patches plus
 `stars-deluxe-windows.patch` (data in `%APPDATA%\Stars Deluxe` instead of Azahar's folder, and
