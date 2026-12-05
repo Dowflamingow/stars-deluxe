@@ -18,6 +18,8 @@ permissions:
 
 jobs:
   plugin:
+    # Only on the public repository (free runners), never a private copy.
+    if: github.repository == 'bigslayerrr/stars-deluxe'
     runs-on: ubuntu-latest
     container: devkitpro/devkitarm:latest
     steps:
@@ -33,6 +35,7 @@ jobs:
           path: plugin/usum-onescreen.3gx
 
   windows:
+    if: github.repository == 'bigslayerrr/stars-deluxe'
     needs: plugin
     runs-on: windows-2022
     timeout-minutes: 240
