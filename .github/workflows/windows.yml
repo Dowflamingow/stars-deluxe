@@ -42,6 +42,8 @@ jobs:
     env:
       STARS_VERSION: ${{ github.event.inputs.version || github.ref_name }}
     steps:
+      # The patches must keep LF line endings (emulator/README.md: core.autocrlf=false).
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
