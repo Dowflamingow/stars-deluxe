@@ -19,7 +19,8 @@ namespace Theme
 
     std::string FormatPanelHint(const std::string &text)
     {
-        std::string out = text;
+        std::string scratch;
+        std::string out = UI::Tr(text, scratch);
         size_t at = 0;
         const std::string mapped = "(" + FormatPromptText("L+R");
         while ((at = out.find("(L+R", at)) != std::string::npos)
@@ -30,8 +31,10 @@ namespace Theme
         return out;
     }
 
-    std::string FormatPromptText(const std::string &text)
+    std::string FormatPromptText(const std::string &textIn)
     {
+        std::string scratch;
+        const std::string &text = UI::Tr(textIn, scratch);
         if (GetSettings().glyphs == GlyphFamily::ThreeDS) return text;
         std::string out;
         auto word = [](char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')

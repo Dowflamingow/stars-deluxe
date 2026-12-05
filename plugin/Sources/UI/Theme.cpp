@@ -121,16 +121,20 @@ namespace Theme
         return w;
     }
 
-    s32 MeasureText(const std::string &text, TextSize size)
+    s32 MeasureText(const std::string &textIn, TextSize size)
     {
+        std::string scratch;
+        const std::string &text = UI::Tr(textIn, scratch);  // the game-font path skips UI::MeasureText
         GameTextCache *cache = CacheFor(size);
         if (cache != nullptr)
             return Measure(*cache, text);
         return UI::MeasureText(text, Fallback(TextStyle{ size }));
     }
 
-    std::vector<std::string> WrapText(const std::string &text, s32 width, TextSize size, int maxLines)
+    std::vector<std::string> WrapText(const std::string &textIn, s32 width, TextSize size, int maxLines)
     {
+        std::string scratch;
+        const std::string &text = UI::Tr(textIn, scratch);  // before it is cut into words
         std::vector<std::string> lines;
         std::string line, word;
         for (size_t i = 0; i <= text.size() && (int)lines.size() < maxLines; i++)
@@ -196,8 +200,10 @@ namespace Theme
         }
     }
 
-    s32 DrawText(Canvas &canvas, const std::string &text, const Rect &box, const TextStyle &style)
+    s32 DrawText(Canvas &canvas, const std::string &textIn, const Rect &box, const TextStyle &style)
     {
+        std::string scratch;
+        const std::string &text = UI::Tr(textIn, scratch);  // the game-font path skips UI::DrawText
         const bool outlined = style.outline.a > 0;
         GameTextCache *cache = CacheFor(style.size);
         if (cache == nullptr)
@@ -977,7 +983,8 @@ namespace Theme
 
     std::string Upper(const std::string &text)
     {
-        std::string out = text;
+        std::string scratch;
+        std::string out = UI::Tr(text, scratch);  // the table holds the mixed-case wording
         for (size_t i = 0; i < out.size(); i++)
         {
             const u8 c = (u8)out[i];
