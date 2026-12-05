@@ -129,6 +129,8 @@ namespace UI
         // A rounded rect with a vertical three-stop gradient, as one element (host only:
         // returns false when drawing pixels, so the caller draws it row by row).
         bool Gradient(const Rect &r, s32 radius, Color top, Color mid, Color bottom);
+        // A closed polygon, filled (smooth on the host; a triangle fan when drawing pixels).
+        void FillPath(const float *xy, int count, Color c);
         // A whole scene the host draws itself (Record::Art); false when drawing pixels.
         bool ArtScene(const Rect &r, u16 art, u32 flags);
         bool Reveal(void) const { return m_reveal; }
@@ -136,6 +138,8 @@ namespace UI
         const Surface &GetSurface(void) const { return m_surface; }
         const Rect    &GetClip(void) const { return m_clip; }
         void           SetClip(const Rect &clip);
+        // Host only: also rounds the clip's corners (pixels: just the rect).
+        void           SetRoundClip(const Rect &clip, s32 radius);
         void           ResetClip(void);
 
         bool GetPixel(s32 x, s32 y, Color &out) const;

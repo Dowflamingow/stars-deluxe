@@ -30,6 +30,14 @@ namespace OneScreen
         return status < 6 ? names[status] : "?";
     }
 
+    static u32 s_marksStatus = 0xFF, s_marksPokerus = 0xFF;
+    void SetMarksTest(u32 status, u32 pokerus) { s_marksStatus = status; s_marksPokerus = pokerus; }
+    void ApplyMarksTest(u32 &status, u8 &pokerus)
+    {
+        if (s_marksStatus != 0xFF) status = s_marksStatus;
+        if (s_marksPokerus != 0xFF) pokerus = (u8)s_marksPokerus;
+    }
+
     const char *PartyPocketName(PartyPocket pocket)
     {
         static const char *const names[] = { "Medicine", "Items", "TMs", "Berries" };
@@ -687,17 +695,28 @@ namespace OneScreen
     }
 
     // A status badge ending at `right`; returns its left edge.
-    static int DrawStatus(UI::Canvas &canvas, u32 status, int right, int y, int h)
+    // Its status pill (the game's colour, letters inside, 13 tall, centred on `midY`) and the
+    // Pokérus mark, left to right from `x`; returns where the next thing starts (x if none).
+    static int DrawStatus(UI::Canvas &canvas, const PartyMonView &mon, int x, int midY, bool pokerus = false)
     {
-        const char *label = StatusLabel(status);
-        if (label[0] == '\0')
-            return right;
-        const Theme::TextStyle style = Style(Theme::TextSize::Small, Theme::WindowText, UI::Align::Center);
-        const int w = Theme::MeasureText(label, Theme::TextSize::Small) + 8;
-        const UI::Rect badge = { right - w, y, w, h };
-        canvas.FillRoundRect(badge, h / 2, status == FaintedStatus ? Rgb(0xC0, 0x3A, 0x3A) : StatusBg);
-        Theme::DrawPillText(canvas, label, badge, style);
-        return badge.x;
+        const int py = midY - 13 / 2;
+        const char *label = StatusLabel(StatusOf(mon));
+        if (label[0] != '\0')
+            x += Theme::DrawStatusPill(canvas, label, x, py) + 4;
+        if (pokerus)
+            if (const int pk = Theme::DrawPokerusMark(canvas, mon.pokerus, x, py))
+                x += pk + 4;
+        return x;
+    }
+
+    // The Pokérus mark on a name line (as the game shows it by the name), when it fits before
+    // `limit`; returns its width with a gap (0 if none drawn).
+    static int DrawPokerusByName(UI::Canvas &canvas, const PartyMonView &mon, int x, int midY, int limit)
+    {
+        const int pk = Theme::PokerusMarkWidth(mon.pokerus);
+        if (pk == 0 || x + pk > limit)
+            return 0;
+        return Theme::DrawPokerusMark(canvas, mon.pokerus, x, midY - 13 / 2) + 4;
     }
 
     // A plate as on the game's Party screen: a green list-row plate, name
@@ -759,13 +778,7 @@ namespace OneScreen
         const int y2 = inner.y + line;
         const std::string lv = Format("Lv.%d", mon.level);
         int x2 = inner.x + Theme::DrawText(canvas, lv, UI::Rect{ inner.x, y2, inner.w / 2, smallLine }, small) + 6;
-        const char *status = StatusLabel(StatusOf(mon));
-        if (status[0] != '\0')
-        {
-            const int w = Theme::MeasureText(status, Theme::TextSize::Small) + 8;
-            DrawStatus(canvas, StatusOf(mon), x2 + w, y2 + 1, smallLine - 2);
-            x2 += w + 4;
-        }
+        x2 = DrawStatus(canvas, mon, x2, y2 + smallLine / 2);
         Theme::DrawHpBar(canvas, UI::Rect{ x2, y2 + (smallLine - Theme::GaugeHeight - 3) / 2, inner.Right() - x2,
                                            Theme::GaugeHeight + 3 }, mon.hp, mon.maxHp);
 
@@ -921,15 +934,11 @@ namespace OneScreen
         if (mon.gender < 2)
             Theme::DrawText(canvas, mon.gender == 0 ? "\xE2\x99\x82" : "\xE2\x99\x80", UI::Rect{ x + nameW + 2, r.y + 1, 12, 15 },
                             Style(Theme::TextSize::Small, mon.gender == 0 ? Rgb(0x5A, 0xB4, 0xFF) : Rgb(0xFF, 0x7A, 0xA8)));
+        DrawPokerusByName(canvas, mon, x + nameW + (mon.gender < 2 ? 16 : 4), r.y + 9, right - lvW - 4);
         const std::string hp = Format("%d/%d", mon.hp, mon.maxHp);
         const int hpW = Theme::MeasureText(hp, Theme::TextSize::Small);
         Theme::DrawText(canvas, hp, UI::Rect{ right - hpW, r.y + 15, hpW, 15 }, Style(Theme::TextSize::Small, Theme::WindowText));
-        int barX = x;
-        if (StatusLabel(StatusOf(mon))[0] != '\0')
-        {
-            DrawStatus(canvas, StatusOf(mon), x + 26, r.y + 18, 10);
-            barX = x + 30;
-        }
+        const int barX = DrawStatus(canvas, mon, x, r.y + 23);
         Theme::DrawHpBar(canvas, UI::Rect{ barX, r.y + 21, right - hpW - 6 - barX, 5 }, mon.hp, mon.maxHp);
     }
 
@@ -940,9 +949,7 @@ namespace OneScreen
     static void DrawFocusCard(UI::Canvas &canvas, const PartyMonView &mon)
     {
         const UI::Rect c = FocusCard;
-        canvas.Shadow(c, 14);
-        canvas.FillRoundRect(c, 14, Rgb(0x13, 0x24, 0x3C, 0xF0));
-        canvas.StrokeRoundRect(c, 14, Theme::SurfaceEdge, 1);
+        Theme::DrawSurface(canvas, c, 14);   // the lagoon panel, as the Party list beside it
         const int x = c.x + 10, right = c.Right() - 10;
         if (mon.iconReady)
         {
@@ -970,6 +977,9 @@ namespace OneScreen
         if (mon.gender < 2)
             Theme::DrawText(canvas, mon.gender == 0 ? "\xE2\x99\x82" : "\xE2\x99\x80", UI::Rect{ tx + nameW + 2, c.y + 7, 12, 15 },
                             Style(Theme::TextSize::Small, mon.gender == 0 ? Rgb(0x5A, 0xB4, 0xFF) : Rgb(0xFF, 0x7A, 0xA8)));
+        // Pokérus under the name row's right end, beside the species line.
+        if (const int pk = Theme::PokerusMarkWidth(mon.pokerus))
+            Theme::DrawPokerusMark(canvas, mon.pokerus, right - pk, c.y + 23);
         if (mon.shiny)
             Theme::DrawText(canvas, "\xE2\x98\x85", UI::Rect{ chip.x - 13, c.y + 7, 12, 15 }, Style(Theme::TextSize::Small, Theme::SunGold));
         // The species under a nickname.
@@ -981,12 +991,7 @@ namespace OneScreen
         const std::string hp = Format("%d/%d", mon.hp, mon.maxHp);
         const int hpW = Theme::MeasureText(hp, Theme::TextSize::Small);
         Theme::DrawText(canvas, "HP", UI::Rect{ x, y, 18, 15 }, Style(Theme::TextSize::Small, Theme::Accent(canvas)));
-        int barX = x + 20;
-        if (StatusLabel(StatusOf(mon))[0] != '\0')
-        {
-            DrawStatus(canvas, StatusOf(mon), barX + 24, y + 2, 11);
-            barX += 28;
-        }
+        const int barX = DrawStatus(canvas, mon, x + 20, y + 8);
         Theme::DrawHpBar(canvas, UI::Rect{ barX, y + 5, right - hpW - 8 - barX, 6 }, mon.hp, mon.maxHp);
         Theme::DrawText(canvas, hp, UI::Rect{ right - hpW, y, hpW, 15 }, Style(Theme::TextSize::Small, Theme::WindowText));
         // Held item.
@@ -1344,6 +1349,8 @@ namespace OneScreen
         {
             hx += 8;
             hx += Theme::DrawText(canvas, Format("Lv.%d", mon.level), UI::Rect{ hx, hin.y, 60, hin.h }, whiteSmall);
+            if (const int pk = Theme::PokerusMarkWidth(mon.pokerus))
+                hx += 8 + Theme::DrawPokerusMark(canvas, mon.pokerus, hx + 8, hin.y + (hin.h - 13) / 2);
             if (mon.species != mon.name)
                 Theme::DrawText(canvas, mon.species, UI::Rect{ hx + 10, hin.y, hin.Right() - whereW - 10 - hx - 10, hin.h },
                                 Style(Theme::TextSize::Small, ValueText(canvas)));
@@ -1370,7 +1377,7 @@ namespace OneScreen
             canvas.FillRoundRect(r, 4, RowLow(canvas));
             canvas.FillRoundRect(UI::Rect{ r.x, r.y, 62, r.h }, 4, RowLabel(canvas));
             Theme::DrawText(canvas, "HP", UI::Rect{ r.x + 6, r.y, 30, r.h }, whiteSmall);
-            DrawStatus(canvas, StatusOf(mon), r.x + 60, r.y + 4, r.h - 8);
+            DrawStatus(canvas, mon, r.x + 66, r.y + r.h / 2);
             Theme::DrawText(canvas, Format("%d/%d", mon.hp, mon.maxHp), UI::Rect{ r.x + 66, r.y, r.w - 72, r.h },
                             Style(Theme::TextSize::Body, ValueText(canvas), UI::Align::Right));
             Theme::DrawHpBar(canvas, UI::Rect{ r.x, r.Bottom() + 2, leftW, Theme::GaugeHeight + 3 }, mon.hp, mon.maxHp);
@@ -1431,7 +1438,10 @@ namespace OneScreen
                 Theme::DrawText(canvas, mname, UI::Rect{ nx, top, r.Right() - 8 - nx, 19 }, ns);
             }
             if (info.valid)
-                Theme::DrawCategoryIcon(canvas, r.x + 8 + (Theme::TypePlateW - 42) / 2, bottom - 1, info.category);
+                // Under the type plate, the same size, inside the card (the game's 42 x 20 icon hung
+                // past the card's bottom edge: owner, 4 Dec).
+                Theme::DrawCategoryPill(canvas, UI::Rect{ r.x + 8, r.Bottom() - 4 - Theme::TypePlateH, Theme::TypePlateW,
+                                                          Theme::TypePlateH }, info.category);
             // The move table has the base PP; PP Ups raise the maximum by a fifth each.
             const int maxPp = info.pp * (5 + (mon.ppUps[i] > 3 ? 3 : mon.ppUps[i])) / 5;
             const std::string pp = info.valid && info.pp ? Format("PP %d/%d", mon.pp[i], maxPp) : Format("PP %d", mon.pp[i]);

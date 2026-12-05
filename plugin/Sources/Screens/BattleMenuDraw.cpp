@@ -11,10 +11,12 @@
 #include "UI/IconService.hpp"
 #include "UI/GameAssets.hpp"
 
+#include <cmath>
 #include <cstdio>
 #include <initializer_list>
 
 #include "Screens/PartyMenu.hpp"
+#include "Screens/XMenuGrid.hpp"
 #include "UI/Layout.hpp"
 #include "UI/Theme.hpp"
 
@@ -313,7 +315,12 @@ namespace Screens
     // fight stays in view. The d-pad goes straight to the choice drawn in that direction.
     // HubY 184: the bottom move's PP line ended at y 239 and the HD font's taller glyphs were cut
     // at the screen edge (190 before).
-    static constexpr s32 HubX = 310, HubY = 184, NodeOff = 13, NodeR = 6;   // 310: the left label fits "Hydro Cannon"
+    static constexpr s32 HubX = 310, HubY = 184, NodeOff = 12;   // 310: the left label fits "Hydro Cannon"
+    // Stars Deluxe (4 Dec, owner: Alola-ify the battle UI): each node is a glossy Alola diamond
+    // in its own colour with a white glyph, like the X menu's buttons; NodeD is its half-diagonal
+    // (3.5 px between neighbours), NodeReach how far it reaches from its centre to a label.
+    static constexpr float NodeD = 9.5f;
+    static constexpr s32 NodeReach = 10;
 
     // Label with a dark outline, readable over any scene.
     static void HudText(Canvas &canvas, const std::string &text, const Rect &box, Color color, Align align,
@@ -343,25 +350,49 @@ namespace Screens
         canvas.Shadow(Rect{ AlignedX(box, w, align) - 2, box.y + 2, w + 4, h - 2 }, 8);
     }
 
-    // The four diamond nodes (up, right, down, left); `on` gold (glides), the rest glass.
-    static void DrawHub(Canvas &canvas, int on, const bool present[4])
+    // The four diamond nodes (up, right, down, left): glossy diamonds in `fills`, each with its
+    // glyph (0 Fight, 1 Bag, 2 Pokemon, 3 Run, 10 + a move category, 255 none). The selected one
+    // gets a sun-gold halo that glides between nodes.
+    static Color Shade(Color c, int toBlack)
     {
-        const s32 nx[4] = { HubX, HubX + NodeOff, HubX, HubX - NodeOff };
-        const s32 ny[4] = { HubY - NodeOff, HubY, HubY + NodeOff, HubY };
+        return Rgb((u8)(c.r * (255 - toBlack) / 255), (u8)(c.g * (255 - toBlack) / 255), (u8)(c.b * (255 - toBlack) / 255), c.a);
+    }
+    static Color Tint(Color c, int toWhite)
+    {
+        return Rgb((u8)(c.r + (255 - c.r) * toWhite / 255), (u8)(c.g + (255 - c.g) * toWhite / 255), (u8)(c.b + (255 - c.b) * toWhite / 255), c.a);
+    }
+    static void DrawHub(Canvas &canvas, int on, const bool present[4], const Color fills[4], const u8 glyphs[4])
+    {
+        static const char *const Icons[4] = { "fight", "bag", "pokemon", "run" };
+        const float nx[4] = { (float)HubX, (float)(HubX + NodeOff), (float)HubX, (float)(HubX - NodeOff) };
+        const float ny[4] = { (float)(HubY - NodeOff), (float)HubY, (float)(HubY + NodeOff), (float)HubY };
+        // The halo first, under the nodes: two triangles that each glide by their left corner.
+        if (on >= 0 && on < 4 && present[on])
+        {
+            const float x = nx[on], y = ny[on], h = NodeD + 3.0f;
+            canvas.Tag(240, 90);
+            canvas.FillTriangle(x - h, y, x, y - h, x + h, y, Theme::SunGold);
+            canvas.Tag(241, 90);
+            canvas.FillTriangle(x - h, y, x + h, y, x, y + h, Theme::SunGold);
+        }
         for (int i = 0; i < 4; i++)
         {
             if (!present[i]) continue;
-            const float x = (float)nx[i], y = (float)ny[i], r = (float)NodeR + 1.5f;
-            canvas.FillTriangle(x - r, y, x, y - r, x + r, y, Rgb(0x05, 0x0C, 0x18, 0xB0));
-            canvas.FillTriangle(x - r, y, x, y + r, x + r, y, Rgb(0x05, 0x0C, 0x18, 0xB0));
-            const float q = (float)NodeR;
-            canvas.FillTriangle(x - q, y, x, y - q, x + q, y, Rgb(0x1B, 0x2C, 0x47, 0xF0));
-            canvas.FillTriangle(x - q, y, x, y + q, x + q, y, Rgb(0x1B, 0x2C, 0x47, 0xF0));
-        }
-        if (on >= 0 && on < 4 && present[on])
-        {
-            canvas.Tag(240, 90);
-            canvas.FillRoundRect(Rect{ nx[on] - NodeR, ny[on] - NodeR, 2 * NodeR, 2 * NodeR }, NodeR, Theme::SunGold);
+            const float x = nx[i], y = ny[i], d = NodeD;
+            const Color base = fills[i];
+            // A dark lip under it, the white rim, the colour, light on its upper half.
+            Theme::FillDiamond(canvas, x, y + 1.5f, d, 2.5f, Rgb(0x05, 0x0C, 0x18, 0xA0));
+            Theme::FillDiamond(canvas, x, y, d, 2.5f, Rgb(255, 255, 255, i == on ? 0xFF : 0xD8));
+            Theme::FillDiamond(canvas, x, y, d - 1.4f, 2.0f, Shade(base, 40));
+            const float g = d - 2.6f;
+            const float up[6] = { x - g * 0.94f, y - 0.4f, x, y - g, x + g * 0.94f, y - 0.4f };
+            canvas.FillPath(up, 3, Rgb(Tint(base, 70).r, Tint(base, 70).g, Tint(base, 70).b, 0xC0));
+            const u8 glyph = glyphs[i];
+            const Color ink = Rgb(255, 255, 255), cut = Shade(base, 20);
+            if (glyph < 4)
+                XMenuDrawIcon(canvas, Icons[glyph], x, y, d * 0.44f, ink, cut);
+            else if (glyph >= 10 && glyph < 13)
+                Theme::DrawCategoryGlyph(canvas, x, y, d * 0.45f, (u8)(glyph - 10), ink, cut);
         }
     }
 
@@ -371,13 +402,92 @@ namespace Screens
         const s32 h = 14 + (lines > 1 ? 12 : 0);
         switch (i)
         {
-        case 0:  return Rect{ HubX - 70, HubY - NodeOff - NodeR - 3 - h, 140, h };
-        case 1:  return Rect{ HubX + NodeOff + NodeR + 3, HubY - h / 2, 396 - (HubX + NodeOff + NodeR + 3), h };
-        case 2:  return Rect{ HubX - 70, HubY + NodeOff + NodeR + 3, 140, h };
-        default: return Rect{ 216, HubY - h / 2, HubX - NodeOff - NodeR - 3 - 216, h };
+        case 0:  return Rect{ HubX - 70, HubY - NodeOff - NodeReach - 2 - h, 140, h };
+        case 1:  return Rect{ HubX + NodeOff + NodeReach + 3, HubY - h / 2, 396 - (HubX + NodeOff + NodeReach + 3), h };
+        case 2:  return Rect{ HubX - 70, HubY + NodeOff + NodeReach, 140, h };
+        default: return Rect{ 216, HubY - h / 2, HubX - NodeOff - NodeReach - 3 - 216, h };
         }
     }
     static Align LabelAlign(int i) { return i == 1 ? Align::Left : i == 3 ? Align::Right : Align::Center; }
+
+    // Stars Deluxe battle v2 (owner, 4 Dec: "like the menu does"; labels belong to the buttons,
+    // not loose text over them): each choice is an Alola pill, the X menu's button, in a d-pad
+    // cross around (PillHubX, PillHubY), its name inside. The d-pad goes to the pill in that
+    // direction; taps pick by direction from the same centre (BattleScreen.cpp).
+    // Owner, 4 Dec: small and condensed, toward the corner ("this is a big screen").
+    // Per page and size: the commands sit lower and further right than the moves, so Fight
+    // stays clear of the foe; Minimal (Battle Size) is icon-only commands and one-line moves.
+    // Small and Extra Small scale the whole layer toward the corner (BattleScreen.cpp).
+    struct PillGeo { s32 hubX, hubY, h, w; };
+    static bool MinimalChoices(void) { return GetSettings().battleSize == BattleSize::Minimal; }
+    static PillGeo CmdGeo(void) { return MinimalChoices() ? PillGeo{ 370, 207, 19, 22 } : PillGeo{ 326, 207, 19, 66 }; }
+    static PillGeo MoveGeo(void) { return MinimalChoices() ? PillGeo{ 328, 211, 16, 64 } : PillGeo{ 320, 198, 24, 72 }; }
+    static Rect PillRect(int d, const PillGeo &g)
+    {
+        const s32 mid = g.hubY - g.h / 2;
+        switch (d)
+        {
+        case 0:  return Rect{ g.hubX - g.w / 2, mid - 2 - g.h, g.w, g.h };
+        case 1:  return Rect{ g.hubX + 2, mid, g.w, g.h };
+        case 2:  return Rect{ g.hubX - g.w / 2, mid + g.h + 2, g.w, g.h };
+        default: return Rect{ g.hubX - 2 - g.w, mid, g.w, g.h };
+        }
+    }
+    void BattleChoiceHub(bool moves, s32 &x, s32 &y)
+    {
+        const PillGeo g = moves ? MoveGeo() : CmdGeo();
+        x = g.hubX;
+        y = g.hubY;
+    }
+
+    // White text with an outline in the pill's dark tone, shrunk (never cut) to fit.
+    static void PillText(Canvas &canvas, const std::string &text, const Rect &box, Color base, Color color, Theme::TextSize size)
+    {
+        Theme::TextStyle t;
+        t.size = size;
+        t.color = color;
+        t.outline = Shade(base, 150);
+        t.align = Align::Left;
+        t.fit = true;
+        t.maxHeight = box.h;
+        Theme::DrawText(canvas, text, box, t);
+    }
+
+    // How well the move works, on a darker disc at the pill's left end, in hex's symbols (after
+    // Legends: Z-A, 4 Dec): a ring effective, a ring with a dot super effective, a triangle not
+    // very effective, a cross no effect; nothing for a status move or before it's known.
+    static void EffectBadge(Canvas &canvas, float cx, float cy, float r, u8 effect, Color base, u8 category)
+    {
+        Theme::FillCircle(canvas, cx, cy, r, Rgb(Shade(base, 110).r, Shade(base, 110).g, Shade(base, 110).b, 0xB0));
+        if (category == 0 || effect > 3)
+            return;
+        const Color ink = Rgb(255, 255, 255);
+        const float u = r * 0.62f, w = std::max(1.2f, r * 0.22f);
+        float xy[2 * 64];
+        int n = 0;
+        if (effect == 1 || effect == 2)
+        {
+            for (int i = 0; i <= 24; i++, n++) { const float a = 6.2831853f * i / 24; xy[2 * n] = cx + std::cos(a) * u; xy[2 * n + 1] = cy + std::sin(a) * u; }
+            for (int i = 24; i >= 0; i--, n++) { const float a = 6.2831853f * i / 24; xy[2 * n] = cx + std::cos(a) * (u - w); xy[2 * n + 1] = cy + std::sin(a) * (u - w); }
+            canvas.FillPath(xy, n, ink);
+            if (effect == 2)
+                Theme::FillCircle(canvas, cx, cy, (u - w) * 0.55f, ink);
+        }
+        else if (effect == 3)
+        {
+            const float t[3][2] = { { 0.0f, -1.0f }, { 0.92f, 0.62f }, { -0.92f, 0.62f } };
+            for (int k = 0; k <= 3; k++, n++) { xy[2 * n] = cx + t[k % 3][0] * u; xy[2 * n + 1] = cy + t[k % 3][1] * u; }
+            const float in = 1.0f - 2.0f * w / u;
+            for (int k = 3; k >= 0; k--, n++) { xy[2 * n] = cx + t[k % 3][0] * u * in; xy[2 * n + 1] = cy + (t[k % 3][1] * in + 0.04f) * u; }
+            canvas.FillPath(xy, n, ink);
+        }
+        else
+        {
+            canvas.Line(cx - u * 0.7f, cy - u * 0.7f, cx + u * 0.7f, cy + u * 0.7f, w, ink);
+            canvas.Line(cx + u * 0.7f, cy - u * 0.7f, cx - u * 0.7f, cy + u * 0.7f, w, ink);
+        }
+    }
+
 
     static void DrawModernCommand(Canvas &canvas, const BattleMenu &menu, const BattleSnapshot &snap)
     {
@@ -387,34 +497,47 @@ namespace Screens
         const bool bag = BattleHasBag(snap.kind);
         bool present[4] = { true, true, true, true };
         present[dirOf[(u8)BattleCommand::Bag]] = bag;
-        DrawHub(canvas, dirOf[menu.Cursor() & 3], present);
+        // Alola colours, as on the game's own command buttons: Fight coral red, Bag sun yellow,
+        // Pokemon green, Run ocean blue (by direction: up, right, down, left).
+        static const Color dirFill[4] = { Rgb(0xF0, 0x3E, 0x5C), Rgb(0xF2, 0xA0, 0x18), Rgb(0x2A, 0x86, 0xE6), Rgb(0x22, 0xB0, 0x5C) };
+        static const char *const dirIcon[4] = { "fight", "bag", "run", "pokemon" };
+        const PillGeo g = CmdGeo();
+        const s32 H = g.h;
+        const bool iconOnly = MinimalChoices();
         for (u8 i = 0; i < 4; i++)
         {
             if (i == (u8)BattleCommand::Bag && !bag)
                 continue;
-            const bool on = i == menu.Cursor();
-            std::string label = CommandLabel((BattleCommand)i);
-            // Sent to the game: the label turns teal (it gained "..."; tester: a colour reads better).
-            const bool sent = on && menu.Pending();
             const int d = dirOf[i];
-            canvas.Group((u16)(30 + d));
-            LabelHalo(canvas, LabelBox(d, 1), Theme::MeasureText(label, Theme::TextSize::Body), 16, LabelAlign(d));
-            // No running from a trainer or a Battle Royal: Run is dimmed (still selectable, a note
-            // says why).
+            const bool on = i == menu.Cursor();
+            const bool sent = on && menu.Pending();
+            // No running from a trainer or a Battle Royal: Run is greyed (still selectable, a
+            // note says why).
             const bool dim = i == (u8)BattleCommand::Run && !BattleCanRun(snap.kind);
-            HudText(canvas, label, LabelBox(d, 1), sent ? Theme::Lagoon : on ? Theme::SunGold : dim ? Rgb(0x7A, 0x88, 0x9C) : Theme::WindowText,
-                    LabelAlign(d), Theme::TextSize::Body);
+            const Rect r = PillRect(d, g);
+            canvas.Group((u16)(30 + d));
+            Theme::DrawAlolaPill(canvas, r, dirFill[d], on, !dim, 240);
+            const float ix = iconOnly ? r.x + r.w / 2.0f : r.x + H / 2.0f + 1.5f, iy = r.y + H / 2.0f, is = H * 0.28f;
+            XMenuDrawIcon(canvas, dirIcon[d], ix, iy, is, Rgb(255, 255, 255), Shade(dirFill[d], 20));
+            if (iconOnly)
+            {
+                canvas.Group(0);
+                continue;
+            }
+            // Sent to the game: the name turns lagoon (a colour reads better than "...").
+            const s32 tx = (s32)(ix + is + 4);
+            PillText(canvas, CommandLabel((BattleCommand)i), Rect{ tx, r.y + 3, r.Right() - 7 - tx, H - 6 },
+                     dirFill[d], sent ? Rgb(0xB8, 0xF6, 0xF0) : Rgb(255, 255, 255), Theme::TextSize::Small);
             canvas.Group(0);
         }
         if (!menu.Note().empty())
-            HudText(canvas, menu.Note(), Rect{ 216, 140, 180, 14 }, Theme::WindowText, Align::Right);
+            HudText(canvas, menu.Note(), Rect{ 216, PillRect(0, CmdGeo()).y - 15, 180, 14 }, Theme::WindowText, Align::Right);
     }
 
     static void DrawModernMoves(Canvas &canvas, const BattleMenu &menu, const BattleSnapshot &snap)
     {
         bool present[4] = {};
-        for (u8 i = 0; i < snap.moveCount && i < 4; i++) present[i] = true;
-        DrawHub(canvas, menu.Cursor() < 4 ? menu.Cursor() : -1, present);
+        (void)present;
         for (u8 i = 0; i < snap.moveCount && i < 4; i++)
         {
             const MoveRow &row = snap.moves[i];
@@ -451,40 +574,60 @@ namespace Screens
                 label = !usable ? "-" : !zName.empty() ? zName : "Z: " + label;
             }
 
-            const bool sent = on && menu.Pending();   // sent: teal instead of "..."
-            const Rect box = LabelBox(i, 2);
-            const Align align = LabelAlign(i);
+            const bool sent = on && menu.Pending();   // sent: lagoon instead of "..."
+            const PillGeo g = MoveGeo();
+            const s32 H = g.h;
+            const bool oneLine = MinimalChoices();
+            const Rect r = PillRect(i, g);
+            const Color base = colors.light;
             canvas.Group((u16)(40 + i));
-            // Second line: PP and how well it works (up, down, a cross).
-            const char *effect = row.effect == 2 ? " \xE2\x96\xB2" : row.effect == 3 ? " \xE2\x96\xBC" : row.effect == 0 ? " \xC3\x97" : "";
-            // A move the Z-Crystal will turn into a Z-Move: a gold Z badge in place of "PP".
-            const std::string sub = (zMatch ? Format("%u/%u", row.pp, row.maxPp) : Format("PP %u/%u", row.pp, row.maxPp)) + effect;
-            const s32 nameW = Theme::MeasureText(label, Theme::TextSize::Small);
-            const s32 subW = Theme::MeasureText(sub, Theme::TextSize::Small);
-            LabelHalo(canvas, box, std::max(nameW, subW), 28, align);
-            HudText(canvas, label, Rect{ box.x, box.y, box.w, 14 }, !usable ? Rgb(0x7A, 0x88, 0x9C) : sent ? Theme::Lagoon : on ? Theme::SunGold : Theme::WindowText, align);
+            Theme::DrawAlolaPill(canvas, r, base, on, usable, 240);
+            // The type's symbol as a large tone-on-tone motif at the right end, cropped by the
+            // pill (owner, 4 Dec), under the name.
+            {
+                const Rect saved = canvas.GetClip();
+                canvas.SetRoundClip(r, r.h / 2);
+                {
+                    const Color tone = Shade(base, 75);
+                    Theme::DrawTypeGlyph(canvas, type, r.Right() - H * 0.74f, r.y + H * 0.5f, H * 0.62f, Rgb(tone.r, tone.g, tone.b, usable ? 0xB0 : 0x50));
+                }
+                canvas.SetClip(saved);
+            }
+            // Left end: how well it works.
+            const float br = H / 2.0f - (oneLine ? 2.5f : 3.5f), bx = r.x + H / 2.0f + 0.5f, by = r.y + H / 2.0f;
+            EffectBadge(canvas, bx, by, br, row.effect, base, row.category);
+            const s32 tx = (s32)(bx + br + 4), tw = r.Right() - 8 - tx;
+            if (oneLine)
+            {
+                PillText(canvas, label, Rect{ tx, r.y + 3, tw, r.h - 6 }, base,
+                         !usable ? Rgb(0xD8, 0xDE, 0xE8) : sent ? Rgb(0xB8, 0xF6, 0xF0) : Rgb(255, 255, 255), Theme::TextSize::Small);
+                canvas.Group(0);
+                continue;
+            }
+            PillText(canvas, label, Rect{ tx, r.y + 2, tw, 11 }, base,
+                     !usable ? Rgb(0xD8, 0xDE, 0xE8) : sent ? Rgb(0xB8, 0xF6, 0xF0) : Rgb(255, 255, 255), Theme::TextSize::Small);
+            // Second line: PP (low gold, none coral), then the category glyph or, for a move the
+            // held Z-Crystal powers up, a gold Z.
+            const Color ppColor = row.pp == 0 ? Rgb(0xFF, 0xB0, 0xB0) : row.maxPp > 0 && row.pp * 4 <= row.maxPp ? Rgb(0xFF, 0xE0, 0x7A) : Rgb(0xF2, 0xF6, 0xFF);
+            PillText(canvas, Format("PP %u/%u", row.pp, row.maxPp), Rect{ tx, r.y + 13, tw - 9, 9 }, base, ppColor, Theme::TextSize::Small);
+            const float gx = r.Right() - 10.0f, gy = r.y + 17.5f;
             if (zMatch)
             {
-                const s32 subX = AlignedX(box, subW + 15, align);
-                const Rect badge = { subX, box.y + 16, 12, 12 };
-                canvas.FillRoundRect(badge, 6, Theme::SunGold);
+                Theme::FillCircle(canvas, gx, gy, 4.0f, Theme::SunGold);
                 Theme::TextStyle z;
                 z.size = Theme::TextSize::Small;
                 z.color = Rgb(0x0E, 0x1B, 0x2E);
                 z.align = Align::Center;
-                Theme::DrawText(canvas, "Z", Rect{ badge.x, badge.y - 2, badge.w, 15 }, z);
+                z.fit = true;
+                z.maxHeight = 7;
+                Theme::DrawText(canvas, "Z", Rect{ (s32)gx - 4, (s32)gy - 3, 8, 7 }, z);
             }
-            // The move's type: a short bar in its colour under the name.
-            if (usable)
-                canvas.FillRoundRect(Rect{ AlignedX(box, std::min<s32>(nameW, box.w), align), box.y + 14, std::min<s32>(nameW, box.w), 2 }, 1, colors.light);
-            // Low PP in gold, none in coral; otherwise a light grey that reads over grass.
-            const Rect subBox = zMatch ? Rect{ AlignedX(box, subW + 15, align) + 15, box.y + 15, subW + 2, 12 } : Rect{ box.x, box.y + 15, box.w, 12 };
-            const Color ppColor = row.pp == 0 ? Theme::Coral : row.maxPp > 0 && row.pp * 4 <= row.maxPp ? Theme::SunGold : Rgb(0xD8, 0xE2, 0xF0);
-            HudText(canvas, sub, subBox, ppColor, zMatch ? Align::Left : align);
+            else if (row.category < 3)
+                Theme::DrawCategoryGlyph(canvas, gx, gy, 3.0f, row.category, Rgb(255, 255, 255), Shade(base, 20));
             canvas.Group(0);
         }
         // Mega / Z, Info: one small line above the diamond's top label.
-        const Rect top = LabelBox(0, 2);
+        const Rect top = PillRect(0, MoveGeo());
         const BattlePower power = menu.PowerSelected() != BattlePower::None ? menu.PowerSelected() : snap.power;
         if (!menu.Note().empty() || menu.ZMode())
         {
@@ -498,18 +641,20 @@ namespace Screens
             const bool on = menu.PowerSelected() != BattlePower::None;
             const std::string name = std::string(power == BattlePower::Mega ? "Mega Evolve" : "Z-Power") + (menu.PowerSent() ? " sent" : "");
             const s32 textW = Theme::MeasureText(name, Theme::TextSize::Small);
-            const s32 pillW = textW + 16, h = 16, y = top.y - 18;
+            const s32 pillW = textW + 12, h = 14, y = top.y - 16;
             const s32 rW = Theme::PromptWidth(Theme::Button::R, "");
             const Rect pill = { 396 - pillW, y, pillW, h };
-            canvas.Shadow(pill, 8);
+            canvas.Shadow(pill, 7);
             canvas.Tag(250, 140);    // the fill changes colour smoothly between off and on
-            canvas.FillRoundRect(pill, 8, on ? Theme::SunGold : Rgb(0x0E, 0x1B, 0x2E, 0xC8));
-            canvas.StrokeRoundRect(pill, 8, on ? Theme::SunGold : Theme::SurfaceEdge, 1);
+            canvas.FillRoundRect(pill, 7, on ? Theme::SunGold : Rgb(0x0E, 0x1B, 0x2E, 0xC8));
+            canvas.StrokeRoundRect(pill, 7, on ? Theme::SunGold : Theme::SurfaceEdge, 1);
             Theme::TextStyle t;
             t.size = Theme::TextSize::Small;
             t.color = on ? Rgb(0x0E, 0x1B, 0x2E) : Theme::WindowText;
             t.align = Align::Center;
-            Theme::DrawText(canvas, name, Rect{ pill.x, pill.y, pill.w, 15 }, t);
+            t.fit = true;
+            t.maxHeight = 12;
+            Theme::DrawText(canvas, name, Rect{ pill.x, pill.y + 1, pill.w, 12 }, t);
             Theme::DrawButtonPrompt(canvas, pill.x - rW - 3, y + (h - Theme::PromptHeight) / 2, Theme::Button::R, "");
             // With Z-Power on: the Z-Move the highlighted move becomes, in gold above the chip
             // ("Sinister Arrow Raid"); a status move becomes its own Z- version.

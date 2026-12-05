@@ -1,6 +1,7 @@
 #include "UI/Record.hpp"
 #include "UI/Raster.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -342,6 +343,21 @@ namespace Record
         }
     }
 
+    void Path(int slot, const float *xy, int count, Color c)
+    {
+        if (count < 3 || count > 250 || c.a == 0) return;
+        if (uint8_t *p = Emit(slot, OpPath, (uint32_t)(8 + 4 * count)))
+        {
+            Put16(p + 2, (int16_t)count);
+            Put32(p + 4, Pack(c));
+            for (int i = 0; i < count; i++)
+            {
+                Put16(p + 8 + 4 * i, Fx(xy[2 * i]));
+                Put16(p + 10 + 4 * i, Fx(xy[2 * i + 1]));
+            }
+        }
+    }
+
     void ArtScene(int slot, const Rect &r, uint16_t art, uint32_t flags)
     {
         if (uint8_t *p = Emit(slot, OpArt, 20))
@@ -353,10 +369,13 @@ namespace Record
         }
     }
 
-    void Clip(int slot, const Rect &r)
+    void Clip(int slot, const Rect &r, int radius)
     {
         if (uint8_t *p = Emit(slot, OpClip, 12))
+        {
+            p[2] = (uint8_t)std::max(0, std::min(radius, 255));
             PutRect(p + 4, r);
+        }
     }
 
     void Tag(int slot, uint16_t id, uint16_t durationMs, TagKind kind)

@@ -271,6 +271,7 @@ namespace OneScreen
         int level = 0;
         int hp = 0, maxHp = 0;
         u32 status = 0;         // status condition (PartyStatusName: 1 PAR ... 5 PSN), 0 none
+        u8  pokerus = 0;        // PK7 0x2B (Theme::DrawPokerusMark)
         std::string held;       // held item's name, empty if none
         bool egg = false;
         u16 icon = 0;           // the game's icon (UI/IconService), 0 none

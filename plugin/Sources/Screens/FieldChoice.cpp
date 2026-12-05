@@ -83,13 +83,22 @@ namespace OneScreen
         float fx, fy;
         TouchToLayer(tx, ty, fx, fy);
         const s32 ox = (s32)fx, oy = (s32)fy;
-        if (ox < s_rowX || ox >= s_rowX + s_rowW || oy < s_rowY || oy >= s_rowY + s_rowCount * s_rowPitch)
+        if (ox < s_rowX || ox >= s_rowX + s_rowW)
+            return;
+        // Just above or below the rows (the scroll arrows of a long list): one step that way.
+        const s32 bottom = s_rowY + s_rowCount * s_rowPitch;
+        if (oy < s_rowY && oy >= s_rowY - 16) { s_moves = -1; return; }
+        if (oy >= bottom && oy < bottom + 16) { s_moves = 1; return; }
+        if (oy < s_rowY || oy >= bottom)
             return;
         const int row = (int)((oy - s_rowY) / s_rowPitch);
         if (row < 0 || row >= count)
             return;
+        // A short question (Yes / No) picks at once; a longer list (hairstyles, the Battle Tree's
+        // music...) takes two taps: the first moves the cursor there, the second picks (tester:
+        // a single tap picked rows they only meant to look at).
         s_moves = row - cursor;
-        s_pressA = true;
+        s_pressA = count <= 3 || row == cursor;
     }
 
     void FieldChoiceUpdate(const std::string &scene)

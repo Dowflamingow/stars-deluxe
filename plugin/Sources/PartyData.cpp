@@ -121,6 +121,7 @@ namespace OneScreen
         }
         mon.isEgg = (Get32(plain, 0x74) >> 30) & 1;
         mon.ball = plain[0xDC];
+        mon.pokerus = plain[0x2B];
 
         if (calc != nullptr)
         {

@@ -9,6 +9,9 @@
 #include "UI/Layer.hpp"
 #include "UI/Record.hpp"
 #include "UI/Theme.hpp"
+#include "UI/SpeakerColors.hpp"
+#include <cctype>
+#include <cstring>
 #include "Widescreen.hpp"
 #include "Screens/BattleScreen.hpp"
 #include "Screens/Boxes.hpp"
@@ -17,6 +20,30 @@ namespace OneScreen
 {
     using namespace CTRPluginFramework;
     namespace T = UI::Theme;
+
+    // The speaker's tag colours (UI/SpeakerColors.hpp, from the modern Alola palette): by name, as
+    // the game writes it, also with a title in front ("Professor Kukui", "Captain Ilima").
+    static void SpeakerTag(const std::string &who, UI::Color &fill, UI::Color &text)
+    {
+        auto lower = [](std::string t) { for (char &c : t) c = (char)std::tolower((unsigned char)c); return t; };
+        std::string name = lower(who);
+        static const char *const titles[] = { "professor ", "prof. ", "captain ", "kahuna ", "aether president ", "dr. " };
+        for (const char *t : titles)
+            if (name.compare(0, std::strlen(t), t) == 0)
+                name = name.substr(std::strlen(t));
+        for (const UI::Theme::SpeakerColor &c : UI::Theme::SpeakerColors)
+            if (lower(c.name) == name)
+            {
+                fill = c.fill;
+                text = c.text;
+                return;
+            }
+        fill = UI::Theme::SpeakerDefaultFill;
+        text = UI::Theme::SpeakerDefaultText;
+    }
+
+    static std::string s_speakerTest;   // DialogueSpeakerTest
+    void DialogueSpeakerTest(const std::string &name) { s_speakerTest = name == "off" ? std::string() : name; }
 
     struct Lines { std::string line1, line2, name; bool choosing = false; };
     static Lines s_lines, s_draw;       // plugin thread; under s_lock
@@ -96,6 +123,10 @@ namespace OneScreen
                                         : place && FieldDialogueLines(now.line1, now.line2, now.name));
         if (!on)
             now = Lines();
+        // Test only (`speakertest NAME`, `speakertest off`): the tag shows NAME on any message, so
+        // each speaker's colour can be checked by eye.
+        if (!now.line1.empty() && !s_speakerTest.empty())
+            now.name = s_speakerTest;
         // A choice list is waiting (Buy / Sell, Yes / No): no "press A" arrow then.
         if (!now.line1.empty())
         {
@@ -221,12 +252,19 @@ namespace OneScreen
                             canvas.FillTriangle(ax, ay, ax + 10, ay, ax + 5, ay + 7, T::SunGold);
                         if (!s_draw.name.empty())
                         {
+                            // The speaker's own colour (owner, 4 Dec: hex's idea, done so it reads
+                            // well): a light pill with dark text in the same hue, a soft shadow and
+                            // a thin light rim so it sits on the glass.
+                            UI::Color fill, ink;
+                            SpeakerTag(s_draw.name, fill, ink);
                             T::TextStyle tag = text;
-                            tag.color = T::ListText;
+                            tag.color = ink;
                             tag.align = UI::Align::Center;
-                            const s32 w = T::MeasureText(s_draw.name, T::TextSize::Small) + 24;
+                            const s32 w = T::MeasureText(s_draw.name, T::TextSize::Small) + 26;
                             const UI::Rect plate = { box.x + 14, Area.y, w, 22 };
-                            canvas.FillRoundRect(plate, 11, T::SunGold);
+                            canvas.Shadow(plate, 11);
+                            canvas.FillRoundRect(plate, 11, fill);
+                            canvas.StrokeRoundRect(plate, 11, UI::Rgb(0xFF, 0xFF, 0xFF, 0x55), 1);
                             T::DrawText(canvas, s_draw.name, UI::Rect{ plate.x + 4, plate.y + 3, plate.w - 8, 16 }, tag);
                         }
                     }

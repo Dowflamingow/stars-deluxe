@@ -125,6 +125,7 @@ namespace OneScreen
         std::string nickname, item;
         u16 itemId = 0;
         u32 status = 0;
+        u8 pokerus = 0;
         bool egg = false, shiny = false, hiddenAbility = false;
         u8 gender = 2;
         u8 form = 0;
@@ -153,6 +154,7 @@ namespace OneScreen
         extra.item = mon.heldItem ? ItemName(mon.heldItem) : std::string();
         extra.itemId = mon.heldItem;
         extra.status = mon.calcValid ? mon.status : 0;
+        extra.pokerus = named.pokerus;
         extra.egg = mon.isEgg;
         extra.shiny = mon.shiny;
         extra.hiddenAbility = mon.hiddenAbility;
@@ -186,6 +188,7 @@ namespace OneScreen
         u16 hp = 0, maxHp = 0;
         bool valid = false;
         u32 status = 0;         // raw status condition (0 none)
+        u8 pokerus = 0;         // the player's side: PK7 0x2B (Theme::DrawPokerusMark)
         u8 gender = 2;          // 0 male, 1 female, 2 none
         bool shiny = false, caught = false, hiddenAbility = false;
         std::string types;      // foe only: "Normal / Flying"
@@ -319,7 +322,13 @@ namespace OneScreen
     static volatile bool s_fullTypeBadges = false;
     bool BattleScreenFullTypeBadges(void) { return s_fullTypeBadges; }
     void BattleScreenSetFullTypeBadges(bool on) { s_fullTypeBadges = on; s_platesDirty = true; }
-    static constexpr float SmallBattleScale = 0.8f;
+    static constexpr float SmallBattleScale = 0.8f, ExtraSmallBattleScale = 0.65f;
+    // The HUD's scale toward each corner: Small 80 %, Extra Small 65 % (owner, 4 Dec); 1 otherwise.
+    static float BattleScale(void)
+    {
+        const BattleSize size = GetSettings().battleSize;
+        return size == BattleSize::Small ? SmallBattleScale : size == BattleSize::ExtraSmall ? ExtraSmallBattleScale : 1.0f;
+    }
 
     // Taps on the battle menu (phones, Mac; host flag 8): the game's touch screen spans the
     // picture there, so taps are hidden from the game (its Run button sat under our "Pokemon")
@@ -353,12 +362,12 @@ namespace OneScreen
             return keys;
         float ox, oy;
         TouchToLayer(tx, ty, ox, oy);
-        if (GetSettings().battleSize == BattleSize::Small)
+        if (BattleScale() < 1.0f)
         {
             const float px = (float)area.x + area.w / 2 < 200 ? (float)area.x : (float)area.Right();
             const float py = (float)area.y + area.h / 2 < 120 ? (float)area.y : (float)area.Bottom();
-            ox = px + (ox - px) / SmallBattleScale;
-            oy = py + (oy - py) / SmallBattleScale;
+            ox = px + (ox - px) / BattleScale();
+            oy = py + (oy - py) / BattleScale();
         }
         if (party)
             return keys | menu.TapParty((s32)ox, (s32)oy, snap);
@@ -366,7 +375,9 @@ namespace OneScreen
             return keys | menu.TapBag((s32)ox, (s32)oy, snap);
         if (target)
             return keys | menu.TapTarget((s32)ox, (s32)oy, snap);
-        const float dx = ox - 310.f, dy = oy - 184.f;
+        s32 hubX = 0, hubY = 0;
+        Screens::BattleChoiceHub(page == Screens::BattlePage::Moves, hubX, hubY);
+        const float dx = ox - hubX, dy = oy - hubY;   // the pills' centre (BattleMenuDraw.cpp PillHubX, PillHubY)
         if (ox < 200.f || dx > 100.f || dy < -70.f || dy > 60.f)
             return keys;
         const float ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
@@ -377,15 +388,48 @@ namespace OneScreen
     }
     static void ScaleBattleLayer(UI::Canvas &canvas, const UI::Rect &area)
     {
-        if (!canvas.Recording() || GetSettings().battleSize != BattleSize::Small)
+        if (!canvas.Recording() || BattleScale() >= 1.0f)
             return;
         const float px = area.x + area.w / 2 < 200 ? (float)area.x : (float)area.Right();
         const float py = area.y + area.h / 2 < 120 ? (float)area.y : (float)area.Bottom();
-        UI::Record::Scale(canvas.RecordSlot(), SmallBattleScale, px, py);
+        UI::Record::Scale(canvas.RecordSlot(), BattleScale(), px, py);
     }
     static constexpr u16 HpTag = 100, StripTag = 120, ExpTag = 130, HpMs = 750;
     // Battle HUD glass: lighter than menu surfaces, so the battlefield shows through.
     static constexpr UI::Color HudGlass = UI::Rgb(0x0E, 0x1B, 0x2E, 0xA8);
+
+    // Stars Deluxe (4 Dec, owner: Alola-ify the battle UI, cohesive with the X menu): a plate's
+    // glass deepens from navy to a deep lagoon, with a soft shine along its top and a faint
+    // monstera leaf behind the Pokemon's icon, clipped to the plate (as on the X menu's buttons).
+    static void AlolaGlass(UI::Canvas &canvas, const UI::Rect &r, s32 radius)
+    {
+        namespace T = UI::Theme;
+        // Owner, 4 Dec: "more like Alola": the menus' bright lagoon, a hibiscus bleeding in at the
+        // right end and a monstera leaf at the left, clipped to the plate, and a shine on top.
+        if (!canvas.Gradient(r, radius, UI::Rgb(0x2A, 0xB3, 0xC9, 0xE8), UI::Rgb(0x16, 0x84, 0xBC, 0xEC), UI::Rgb(0x15, 0x4F, 0x99, 0xF0)))
+        {
+            canvas.FillRoundRect(r, radius, HudGlass);
+            return;
+        }
+        const UI::Rect saved = canvas.GetClip();
+        canvas.SetRoundClip(r, radius);
+        const float h = (float)r.h;
+        T::DrawHibiscus(canvas, r.Right() - h * 0.15f, r.y + h * 0.75f, h * 0.95f, 0.35f, UI::Rgb(0xFF, 0xFF, 0xFF, 0x48), UI::Rgb(0xFF, 0xFF, 0xFF, 0x3A));
+        T::DrawMonstera(canvas, r.x - h * 0.10f, r.Bottom() + h * 0.10f, h * 0.95f, -0.85f, UI::Rgb(0xA6, 0xF4, 0xEA, 0x48), UI::Rgb(0, 0, 0, 0));
+        canvas.FillRoundRect(UI::Rect{ r.x + radius / 2, r.y + 1, r.w - radius, std::max<s32>(3, r.h * 2 / 5) }, radius / 2, UI::Rgb(0xFF, 0xFF, 0xFF, 0x1C));
+        canvas.SetClip(saved);
+    }
+
+    // The Pokemon's picture in a round medallion: a white ring, a deep sea centre with a shine.
+    static void Medallion(UI::Canvas &canvas, float cx, float cy, float r)
+    {
+        namespace T = UI::Theme;
+        T::FillCircle(canvas, cx, cy + 1.2f, r + 0.5f, UI::Rgb(0x05, 0x0C, 0x18, 0x70));
+        T::FillCircle(canvas, cx, cy, r, UI::Rgb(0xFF, 0xFF, 0xFF, 0xF2));
+        T::FillCircle(canvas, cx, cy, r - 2.0f, UI::Rgb(0x0E, 0x2E, 0x52));
+        T::FillCircle(canvas, cx, cy - r * 0.18f, r - 4.5f, UI::Rgb(0x1B, 0x4E, 0x80));
+    }
+
     // Stat changes as small chips ("SpA-6", "Atk+2"): blue for a rise, coral for a drop; a
     // grey "+N" when more than fit.
     static void DrawStageChips(UI::Canvas &canvas, const std::string &stages, const UI::Rect &r)
@@ -439,19 +483,22 @@ namespace OneScreen
         const s32 height = PlateHeight(plate, player);
         const UI::Rect r = { area.x, player ? area.Bottom() - height : area.y, area.w, height };
         canvas.Shadow(r, 10);
-        canvas.FillRoundRect(r, 10, HudGlass);
-        canvas.StrokeRoundRect(r, 10, plate.active ? T::SunGold : T::SurfaceEdge, plate.active ? 2 : 1);
-        // Stars Deluxe: the Pokemon's pixel icon at the left; the rest moves over.
+        AlolaGlass(canvas, r, 10);
+        canvas.StrokeRoundRect(r, 10, plate.active ? T::SunGold : UI::Rgb(0xFF, 0xFF, 0xFF, 0xB0), plate.active ? 2 : 1);
+        // Stars Deluxe: the Pokemon's pixel icon at the left, in a round Alola medallion.
         s32 left = r.x + 10;
         if (plate.iconReady)
             if (const UI::PokeIcon *icon = UI::Icons::Find(plate.icon))
             {
-                UI::DrawPokeIcon(canvas, *icon, r.x + 2, r.y + (r.h - UI::PokeIconH) / 2);
+                const float mr = std::min(17.0f, r.h / 2.0f - 3.0f);
+                Medallion(canvas, r.x + 4 + mr, r.y + r.h / 2.0f, mr);
+                UI::DrawPokeIcon(canvas, *icon, (s32)(r.x + 4 + mr) - UI::PokeIconW / 2, r.y + (r.h - UI::PokeIconH) / 2 - 1);
                 left = r.x + 42;
             }
         T::TextStyle name;
         name.size = T::TextSize::Small;
         name.color = T::WindowText;
+        name.outline = UI::Rgb(0x08, 0x26, 0x46, 0xD0);   // white on the bright lagoon
         const std::string level = "Lv." + std::to_string(plate.level);
         // The level as a gold chip, as on the player's card.
         const s32 lvW = T::MeasureText(level, T::TextSize::Small) + 10;
@@ -460,6 +507,7 @@ namespace OneScreen
         T::TextStyle lv = name;
         lv.align = UI::Align::Center;
         lv.color = UI::Rgb(0x0E, 0x1B, 0x2E);
+        lv.outline = UI::Rgb(0, 0, 0, 0);
         T::DrawText(canvas, level, UI::Rect{ chip.x, chip.y - 1, chip.w, 14 }, lv);
         s32 x = left;
         if (plate.caught)   // the game's caught mark, as a small ball
@@ -505,17 +553,11 @@ namespace OneScreen
         // A status condition takes the left end of the bar's row.
         const char *status = PartyStatusName(plate.status);
         s32 barX = left;
+        // The status pill (letters inside, the game's colour), then the Pokérus mark.
         if (status[0] != 0)
-        {
-            static const UI::Color colors[] = { UI::Rgb(0xE6, 0xB4, 0x00), UI::Rgb(0x7A, 0x8A, 0x9A), UI::Rgb(0x3D, 0xCE, 0xF3),
-                                                UI::Rgb(0xFF, 0x5A, 0x5F), UI::Rgb(0x91, 0x41, 0xCB) };   // PAR SLP FRZ BRN PSN
-            const UI::Rect chip = { barX, r.y + 16, 26, 10 };
-            canvas.FillRoundRect(chip, 5, colors[plate.status >= 1 && plate.status <= 5 ? plate.status - 1 : 1]);
-            T::TextStyle st = name;
-            st.align = UI::Align::Center;
-            T::DrawPillText(canvas, status, chip, st);
-            barX += 30;
-        }
+            barX += T::DrawStatusPill(canvas, status, barX, r.y + 15) + 4;
+        if (const s32 pk = T::DrawPokerusMark(canvas, plate.pokerus, barX, r.y + 15))
+            barX += pk + 4;
         const UI::Rect bar = { barX, r.y + 18, r.Right() - 10 - barX, 6 };
         T::DrawHpBar(canvas, bar, plate.hp, plate.maxHp, (u16)(HpTag + (player ? 2 : 1)), HpMs);
         if (player)
@@ -577,19 +619,20 @@ namespace OneScreen
         namespace T = UI::Theme;
         const UI::Rect card = { area.x, area.y, area.w, 50 };
         canvas.Shadow(card, 12);
-        canvas.FillRoundRect(card, 12, HudGlass);
-        canvas.StrokeRoundRect(card, 12, plate.active ? T::SunGold : T::SurfaceEdge, plate.active ? 2 : 1);
-        // Portrait: the game's own icon, crisp pixels, on a raised tile.
+        AlolaGlass(canvas, card, 12);
+        canvas.StrokeRoundRect(card, 12, plate.active ? T::SunGold : UI::Rgb(0xFF, 0xFF, 0xFF, 0xB0), plate.active ? 2 : 1);
+        // Portrait: the game's own icon, crisp pixels, in a round Alola medallion.
         const UI::Rect frame = { card.x + 4, card.y + 4, 42, 42 };
-        canvas.FillRoundRect(frame, 9, UI::Rgb(0x1B, 0x2C, 0x47, 0xB0));
+        Medallion(canvas, frame.x + frame.w / 2.0f, frame.y + frame.h / 2.0f, 20.0f);
         // The icon at its own size (the player prefers it to a 2x crop, 2026-11-21).
         if (plate.iconReady)
             if (const UI::PokeIcon *icon = UI::Icons::Find(plate.icon))
-                UI::DrawPokeIcon(canvas, *icon, frame.x + (frame.w - UI::PokeIconW) / 2, frame.y + (frame.h - UI::PokeIconH) / 2);
+                UI::DrawPokeIcon(canvas, *icon, frame.x + (frame.w - UI::PokeIconW) / 2, frame.y + (frame.h - UI::PokeIconH) / 2 - 1);
         const s32 x = frame.Right() + 6, right = card.Right() - 8;
         T::TextStyle name;
         name.size = T::TextSize::Small;
         name.color = T::WindowText;
+        name.outline = UI::Rgb(0x08, 0x26, 0x46, 0xD0);   // white on the bright lagoon
         // Level chip, gold, at the right of the name row.
         const std::string level = "Lv." + std::to_string(plate.level);
         const s32 lvW = T::MeasureText(level, T::TextSize::Small) + 10;
@@ -598,6 +641,7 @@ namespace OneScreen
         T::TextStyle lv = name;
         lv.color = UI::Rgb(0x0E, 0x1B, 0x2E);
         lv.align = UI::Align::Center;
+        lv.outline = UI::Rgb(0, 0, 0, 0);
         T::DrawText(canvas, level, UI::Rect{ chip.x, chip.y - 1, chip.w, 15 }, lv);
         s32 nx = x;
         const s32 nameW = T::DrawText(canvas, plate.name, UI::Rect{ nx, card.y + 3, chip.x - 18 - nx, 15 }, name);
@@ -614,16 +658,9 @@ namespace OneScreen
         s32 barX = x;
         const char *status = PartyStatusName(plate.status);
         if (status[0] != 0)
-        {
-            static const UI::Color colors[] = { UI::Rgb(0xE6, 0xB4, 0x00), UI::Rgb(0x7A, 0x8A, 0x9A), UI::Rgb(0x3D, 0xCE, 0xF3),
-                                                UI::Rgb(0xFF, 0x5A, 0x5F), UI::Rgb(0x91, 0x41, 0xCB) };
-            const UI::Rect st = { barX, card.y + 21, 26, 10 };
-            canvas.FillRoundRect(st, 5, colors[plate.status >= 1 && plate.status <= 5 ? plate.status - 1 : 1]);
-            T::TextStyle t = name;
-            t.align = UI::Align::Center;
-            T::DrawPillText(canvas, status, st, t);
-            barX += 30;
-        }
+            barX += T::DrawStatusPill(canvas, status, barX, card.y + 21) + 4;
+        if (const s32 pk = T::DrawPokerusMark(canvas, plate.pokerus, barX, card.y + 21))
+            barX += pk + 4;
         T::DrawHpBar(canvas, UI::Rect{ barX, card.y + 25, right - barX, 6 }, plate.hp, plate.maxHp, HpTag, HpMs);
         // EXP: a thin lagoon line under the HP bar, filling as the game's own gauge does.
         if (plate.exp >= 0 && plate.level < 100)
@@ -655,8 +692,10 @@ namespace OneScreen
                 continue;
             }
             const bool fainted = strip.hp[i] == 0 && !strip.egg[i];
-            canvas.FillRoundRect(cell, 8, HudGlass);
-            canvas.StrokeRoundRect(cell, 8, i == 0 ? T::SunGold : T::SurfaceEdge, i == 0 ? 2 : 1);
+            // Small lagoon tiles, like the card above them.
+            if (!canvas.Gradient(cell, 8, UI::Rgb(0x2A, 0xB3, 0xC9, 0xD8), UI::Rgb(0x16, 0x84, 0xBC, 0xE0), UI::Rgb(0x15, 0x4F, 0x99, 0xE8)))
+                canvas.FillRoundRect(cell, 8, HudGlass);
+            canvas.StrokeRoundRect(cell, 8, i == 0 ? T::SunGold : UI::Rgb(0xFF, 0xFF, 0xFF, 0x90), i == 0 ? 2 : 1);
             if (strip.ready[i])
                 if (const UI::PokeIcon *icon = UI::Icons::Find(strip.icon[i]))
                     UI::DrawPokeIconIn(canvas, *icon, UI::Rect{ cell.x, cell.y, 32, 24 }, fainted ? 90 : 255);
@@ -692,11 +731,12 @@ namespace OneScreen
     {
         namespace T = UI::Theme;
         canvas.Shadow(r, 8);
-        canvas.FillRoundRect(r, 8, HudGlass);
-        canvas.StrokeRoundRect(r, 8, plate.active ? T::SunGold : T::SurfaceEdge, plate.active ? 2 : 1);
+        AlolaGlass(canvas, r, 8);
+        canvas.StrokeRoundRect(r, 8, plate.active ? T::SunGold : UI::Rgb(0xFF, 0xFF, 0xFF, 0xB0), plate.active ? 2 : 1);
         T::TextStyle name;
         name.size = T::TextSize::Small;
         name.color = T::WindowText;
+        name.outline = UI::Rgb(0x08, 0x26, 0x46, 0xD0);   // white on the bright lagoon
         const s32 left = r.x + 8, right = r.Right() - 8;
         // Level at the right of the name row, in gold text (no chip: the strip stays slim).
         const std::string level = "Lv." + std::to_string(plate.level);
@@ -707,7 +747,8 @@ namespace OneScreen
         T::DrawText(canvas, level, UI::Rect{ right - lvW, r.y + 1, lvW, 14 }, lv);
         // A status condition as a chip right after the name.
         const char *status = PartyStatusName(plate.status);
-        const s32 statusW = status[0] != 0 ? 30 : 0;
+        const s32 statusW = (status[0] != 0 ? T::StatusPillWidth(status) + 4 : 0)
+                            + (T::PokerusMarkWidth(plate.pokerus) ? T::PokerusMarkWidth(plate.pokerus) + 4 : 0);
         // A shiny keeps its star: the one mark Minimal never drops (shiny hunters rely on it).
         const s32 shinyW = plate.shiny ? 14 : 0;
         const s32 nameBox = right - lvW - 6 - statusW - shinyW - left;
@@ -719,15 +760,11 @@ namespace OneScreen
             T::DrawShiny(canvas, left + nameW + 3, r.y + 3);
             nameW += shinyW;
         }
-        if (status[0] != 0)
         {
-            static const UI::Color colors[] = { UI::Rgb(0xE6, 0xB4, 0x00), UI::Rgb(0x7A, 0x8A, 0x9A), UI::Rgb(0x3D, 0xCE, 0xF3),
-                                                UI::Rgb(0xFF, 0x5A, 0x5F), UI::Rgb(0x91, 0x41, 0xCB) };   // PAR SLP FRZ BRN PSN
-            const UI::Rect chip = { left + nameW + 4, r.y + 3, 26, 10 };
-            canvas.FillRoundRect(chip, 5, colors[plate.status >= 1 && plate.status <= 5 ? plate.status - 1 : 1]);
-            T::TextStyle st = name;
-            st.align = UI::Align::Center;
-            T::DrawPillText(canvas, status, chip, st);
+            s32 mx = left + nameW + 4;
+            if (status[0] != 0)
+                mx += T::DrawStatusPill(canvas, status, mx, r.y + 1) + 4;
+            T::DrawPokerusMark(canvas, plate.pokerus, mx, r.y + 1);
         }
         if (!mine)
         {
@@ -1209,7 +1246,7 @@ namespace OneScreen
         std::string key = hideHud ? (s_cinemaToastsOff ? "cinema-clear;" : "cinema;") : "";
         for (const Plate &plate : shown)
             key += plate.valid ? plate.name + Utils::Format("|%u|%u|%u|%lu|%u%u%u;", (unsigned)plate.level, (unsigned)plate.hp,
-                                                            (unsigned)plate.maxHp, plate.status, (unsigned)plate.gender,
+                                                            (unsigned)plate.maxHp, plate.status + ((u32)plate.pokerus << 8), (unsigned)plate.gender,
                                                             plate.shiny ? 1u : 0u, plate.caught ? 1u : 0u)
                                  + (plate.hiddenAbility ? "|HA" : "") + (plate.active ? "|A" : "")
                                  + plate.types + "|" + plate.stages + ";"
@@ -1415,6 +1452,10 @@ namespace OneScreen
                 // foes too.
                 s_plates[i].status = mons[i]->address != 0 && mons[i]->status ? mons[i]->status
                                      : mine ? extra.status : 0;
+                // Pokérus only on the player's side (the game never shows a foe's).
+                const bool playerSide = i == 0 || i == 2;
+                s_plates[i].pokerus = mine && playerSide ? extra.pokerus : 0;
+                if (mine && playerSide) ApplyMarksTest(s_plates[i].status, s_plates[i].pokerus);
                 s_plates[i].gender = mine ? extra.gender : 2;
                 s_plates[i].shiny = mine && extra.shiny;
                 s_plates[i].hiddenAbility = mine && extra.hiddenAbility;

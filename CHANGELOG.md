@@ -6,41 +6,117 @@ All notable changes to Stars Deluxe, one section per release
 
 ## [Unreleased]
 
-### Added
-- Windows (64-bit, Windows 10/11), **community build for testers only** (a port by Waysel07; not on
-  the release page, not yet tested in game by the team): a desktop build like the Mac one, from the same patches plus
-  `emulator/stars-deluxe-windows.patch` (own data folder `%APPDATA%\Stars Deluxe`, version on the
-  title). `tools/package-windows.ps1` makes a portable zip with Qt, the VC++ runtime, the plugin,
-  the HD font and the title logo and theme. Build and install steps in `emulator/README.md` and
-  `docs/PLAYING.md`.
+## [0.1.0-beta.3]
+
+A tester build: the UI overhaul (a modern Alola look for the menus, the X menu and battles), both
+box legendaries and shiny hunting for the legendaries, and fixes from your reports. Installs over
+0.1.0-beta.2 and beta.1; your saves stay.
+
+### Changed
+- Battles in the Alola style: Fight, Pokémon, Bag and Run are small glossy Alola buttons with an
+  icon and their name, in a d-pad cross in the bottom-right corner, clear of the Pokémon. Moves
+  are pills in their type's colour with the type's symbol as a motif, a badge for how well the
+  move works on the target (a ring: effective; ring and dot: super effective; triangle: not very
+  effective; cross: no effect) and the category beside the PP. The HP plates take the menus'
+  lagoon blue with a round portrait and flower accents.
+- Battle Size now has four choices: Medium, Small (80 %), Extra Small (65 %, new) and Minimal
+  (slim bars, icon-only commands, one-line moves), all in the new style.
+- Options, the Ride Pager and Battle Video sit on the same lagoon background as the other menus.
+- Summary: each move's category (physical / special / status) is a crisp pill the size of its
+  type plate, inside the move card; the game's own icon hung past the card's bottom edge.
+- Lighter phones (a GPU below the AYN Thor's class) now start with the game's own 30 fps
+  (`fps60 = off`) and the emulated CPU clock at 100%: the 60 fps overworld doubles the game's
+  work, and mid-range phones ran it slowly. Settings you chose yourself stay.
+- Menus in a modern Alola look: Party, the summary, the Bag and the other full menus sit on a
+  bright lagoon blue with a few big, smooth Alola motifs in the corners (a hibiscus, a plumeria,
+  monstera leaves), tone-on-tone and clipped to the panel's rounded edge; cards and pop-ups stay
+  deep navy glass over it, the selection stays sun gold.
+- X menu size: Options > Menu Size has Medium (buttons with icon and name), Small (compact
+  buttons, short names) and Minimal (icon buttons, the chosen name in the footer).
+- X menu: every entry is a glossy Alola button in its own colour, with a white icon, a monstera
+  leaf and its name; the selected one has a gold ring that glides between them. Save's Y sits
+  inside its button and long names take two lines, all inside their buttons.
+- Phones and Mac: the HD screens can draw smooth shapes and round-cornered clipping (needed for
+  the new menu art; the app and the plugin are updated together).
+- Status conditions are one pill style everywhere (Party, summary, Bag, battle plates, the
+  Info card, Minimal): the game's colour for each (PAR yellow, SLP grey, FRZ ice, BRN red,
+  PSN purple, FNT red), at least as tall as a line of text, so the letters sit inside.
 
 ### Fixed
-- Windows: Stars Deluxe always runs in one window. With Azahar's Single Window Mode off, the game
-  list stayed up as a second window beside the game (tester, Windows: "it shows both"); the
-  setting is put back on at start and its View menu entry is removed.
+- Battle: mashing A after choosing a move (or a command) no longer shows the HD menu again for a
+  moment just before the attack plays.
+- Battle: after "Will you switch your Pokémon?" (when a foe faints), B goes back from the
+  Pokémon list and you keep fighting with the one in battle; only "Use next Pokémon?" and your own
+  Pokémon fainting make you pick.
+- Without the v1.2 update the "Stars Deluxe is not active" card now shows on every platform (on
+  Windows and with some copies it stayed hidden under the title screen).
+- Android: the first key presses of each run go to the log (key, device, mapping), so a device
+  whose buttons don't reach the game can be diagnosed from azahar_log.txt.
+- Windows (community build): Stars Deluxe always runs in one window. With Azahar's Single Window
+  Mode off, the game list stayed up as a second window beside the game; the setting is put back on
+  at start and its View menu entry is removed (Waysel07, public PR #2).
+- AYN Thor Lite: buttons and taps now reach the game. Its firmware reports a second display the
+  one-screen Thor Lite doesn't have, and the app's bottom-screen window there blocked all input in
+  game (until then: Settings > Layout > Enable Secondary Display off).
+- Phones and Mac: more of the HD screens take taps (testers found them dead): every button
+  prompt on the sub-screens ("B Back", "A Open", "L / R Page"...), the Trainer Passport's page
+  arrows, Battle Video's "Open the Vs. Recorder", the Pokédex's dex list and species list (a tap
+  walks the cursor to the row, a tap on the chosen row opens it), and the Bag's pocket icons,
+  L / R and its A / B prompts, and the Party and summary prompts ("B Close", "B Back",
+  "X Judge", "Y Game").
 
-## [0.1.0-beta.2]
-
-A stability update for the public beta. Installs over 0.1.0-beta.1; your saves stay.
-
-### Fixed
-- Android: phones without a physical controller now show the on-screen buttons by default. A
-  touch-only phone had none and couldn't confirm the language at a new game. With a gamepad (the
-  AYN Thor, a connected controller) they stay hidden, and a choice you made yourself stays.
-- Android: the first-run setup now names the last step (install your v1.2 update), and once the
+- Ultra Sun copies that report a different version number but carry v1.2's code (the update
+  merged into the ROM) are now accepted: the plugin checks the code itself instead of refusing
+  with "needs the v1.2 update" (testers with v1.2 shown in the game list).
+- Festival Plaza: leaving is now Select (or a tap on its prompt), not B: B is also run, and
+  players running across the plaza left it by accident.
+- Phones and Mac: long choice lists (hairstyles, the Battle Tree's music...) take two taps, one
+  to move the cursor and one to pick, and a tap on the scroll arrows steps the list; Yes / No
+  questions still pick at once.
+- Android: phones without a physical controller now show the on-screen buttons by default (a
+  touch-only phone had none and couldn't confirm the language at a new game); with a gamepad
+  (the Thor, a connected controller) they stay hidden; a choice you made stays.
+- Android: the first-run setup now names the last step (install the v1.2 update), and once the
   update has installed the app says so and starts Ultra Sun at once (it sat on the home screen
-  until the app was reopened).
-- Phones and Mac: more HD screens take taps: every button prompt on the sub-screens ("B Back",
-  "A Open", "L / R Page"...), the Bag's pocket icons, L / R and its A / B prompts, the Pokédex's
-  lists (a tap walks the cursor to the row, a second tap opens it), the Trainer Passport's page
-  arrows, Battle Video's "Open the Vs. Recorder", and the Party and summary prompts ("B Close",
-  "B Back", "X Judge", "Y Game"), so a touch-only player always has a way back.
-- Ultra Sun copies that report a different version number but carry v1.2's code are accepted:
-  the plugin checks the game's code itself before saying "needs the v1.2 update".
+  with no word until the app was reopened).
+
+### Added
+- No shiny lock on the legendaries and Ultra Beasts you battle (Necrozma, Solgaleo, the Tapus and
+  the other fixed encounters): they roll the normal 1 in 4096 shiny odds, so you can soft-reset for
+  a shiny, and gifts like Type: Null roll too. PKHeX may flag such a shiny as impossible; Bank /
+  HOME aren't supported.
+- With the Shiny Charm, the legendaries you battle (Solgaleo, Necrozma, the Tapus...) get its two
+  extra rolls too, like wild Pokémon.
+- Shiny odds setting (Select menu > Shiny odds, or `shiny_odds` in the settings file): 1 in 8192,
+  4096 (the game's), 2048, 1365 (the Shiny Charm's), 1024 or 512 per roll, for wild Pokémon, gifts
+  and the legendaries alike. The Shiny Charm and SOS chains still add their extra rolls on top.
+- Both box legendaries in one save: in Ultra Sun, Cosmoem now evolves into **Lunala** (at level 53),
+  so the postgame Cosmog becomes Lunala while your story Solgaleo stays. Note: save tools like PKHeX
+  may flag that Lunala as not possible in Ultra Sun, and Pokémon Bank / HOME may not accept it (not
+  supported by Stars Deluxe anyway). In the game it plays normally.
+- Windows (64-bit, Windows 10/11), **community build for testers only** (a port by Waysel07; not on
+  the release page, not yet tested in game by the team): a desktop build like the Mac one,
+  from the same patches plus `emulator/stars-deluxe-windows.patch` (own data folder
+  `%APPDATA%\Stars Deluxe`, version on the title). `tools/package-windows.ps1` makes a portable
+  zip with Qt, the VC++ runtime, the plugin, the HD font and the title logo and theme. Build and
+  install steps in `emulator/README.md` and `docs/PLAYING.md`.
+- Speaker names in their own colours: the name tag over the message box takes each character's
+  colour (Lillie's pale teal, Hau's orange, Kukui's green, Gladion's rose, Guzma's grey-violet, the
+  kahunas in their islands' colours, 38 in all), a light tone with dark text so it always reads;
+  everyone else gets a soft neutral tag. From a modern Alola palette (docs/design/).
+- Pokérus: a pink "PKRS" pill while a Pokémon has it, and a small pink dot once it is cured,
+  by the name on the Party screen and in the summary, and on your plates in battle.
 
 ### Known issues
-- Everything listed for 0.1.0-beta.1 below still applies.
-
+- Performance: mid-range phones still run slower than the AYN Thor; this build has modest gains
+  (lighter defaults on lighter GPUs). More is planned.
+- The Caught! card can draw black on some phones; the evolution Pokédex page isn't in HD; after
+  some totem battles the original layout can flash during the fade; the Export logs zip can be
+  large (send log/azahar_log.txt and sdmc/usum-onescreen.log on their own).
+- Gift Pokémon roll for shiny at your chosen odds; the Pokémon you battle in fixed encounters too.
+  A shiny story legendary or the Lunala from Cosmoem can show as "illegal" in save tools.
+- AYN Thor Lite: if A / Start still don't work in game, please send log/azahar_log.txt after
+  pressing a few buttons.
 
 ## [0.1.0-beta.1]
 
@@ -329,6 +405,6 @@ the public builds, so 0.1.0-beta.1 and later install over it without uninstallin
 Please report bugs in the Discord's bug channel: one bug per post, with the version, what you
 did, where in the game, what you saw, and the zip from **Export logs** in the in-game menu.
 
-[Unreleased]: https://github.com/bigslayerrr/stars-deluxe/compare/v0.1.0-beta.2...HEAD
-[0.1.0-beta.2]: https://github.com/bigslayerrr/stars-deluxe/releases/tag/v0.1.0-beta.2
+[Unreleased]: https://github.com/bigslayerrr/stars-deluxe/compare/v0.1.0-beta.3...HEAD
+[0.1.0-beta.3]: https://github.com/bigslayerrr/stars-deluxe/compare/v0.1.0-beta.2...v0.1.0-beta.3
 [0.1.0-beta.1]: https://github.com/bigslayerrr/stars-deluxe/releases/tag/v0.1.0-beta.1

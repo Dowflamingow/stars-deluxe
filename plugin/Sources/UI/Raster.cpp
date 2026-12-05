@@ -187,6 +187,12 @@ namespace UI
         m_clip = Intersect(clip, Rect{ m_ox, m_oy, w, h });
     }
 
+    void Canvas::SetRoundClip(const Rect &clip, s32 radius)
+    {
+        SetClip(clip);
+        if (m_record >= 0 && radius > 0) Record::Clip(m_record, clip, radius);
+    }
+
     void Canvas::ResetClip(void)
     {
         if (m_record >= 0) Record::Clip(m_record, Rect{ 0, 0, 400, 240 });
@@ -478,6 +484,14 @@ namespace UI
                 BlendPixel(x, y, c, Coverage(hw - dist + 0.5f));
             }
         }
+    }
+
+    void Canvas::FillPath(const float *xy, int count, Color c)
+    {
+        if (count < 3) return;
+        if (m_record >= 0 && count <= 250) { Record::Path(m_record, xy, count, c); return; }
+        for (int i = 1; i + 1 < count; i++)
+            FillTriangle(xy[0], xy[1], xy[2 * i], xy[2 * i + 1], xy[2 * i + 2], xy[2 * i + 3], c);
     }
 
     void Canvas::FillTriangle(float ax, float ay, float bx, float by, float cx, float cy, Color c)

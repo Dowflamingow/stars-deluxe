@@ -52,8 +52,12 @@ namespace OneScreen
     const char *PartyBarName(PartyBarMode mode);
     // The battle HUD's size (plates, party bar, command and move menus, toasts): small draws
     // them at 80 %, each toward its own screen corner.
-    enum class BattleSize : uint8_t { Medium, Small, Minimal };
-    const char *BattleSizeName(BattleSize size);   // "medium", "small", "minimal"
+    // Extra Small: owner, 4 Dec.
+    enum class BattleSize : uint8_t { Medium, Small, ExtraSmall, Minimal };
+    const char *BattleSizeName(BattleSize size);   // "medium", "small", "extra_small", "minimal"
+    // Stars Deluxe: the X menu's size (owner, 4 Dec: like Battle Size).
+    enum class MenuSize : uint8_t { Medium, Small, Minimal };
+    const char *MenuSizeName(MenuSize size);       // "medium", "small", "minimal"
 
     enum class BattleSpeed : uint8_t { Normal, Fast, Instant };
     bool ParseBattleSpeed(const std::string &value, BattleSpeed &out);
@@ -87,6 +91,8 @@ namespace OneScreen
         BattleLayout battleLayout = BattleLayout::Bar;   // Stars Deluxe: compact command strip
         PartyBarMode partyBar = PartyBarMode::Menu;      // Stars Deluxe: only while choosing a command
         BattleSize   battleSize = BattleSize::Medium;
+        MenuSize     menuSize = MenuSize::Medium;
+        unsigned     shinyOdds = 4096;              // shiny odds per roll: 1 in this (ShinyOdds.hpp)
         bool         instantText = false;
         BattleSpeed  battleMessages = BattleSpeed::Normal;
         BattleSpeed  battleBars = BattleSpeed::Normal;

@@ -1,4 +1,5 @@
 #include "Screens/Bag.hpp"
+#include "Screens/PartyMenu.hpp"
 #include "Cursor.hpp"
 
 #include <atomic>
@@ -477,6 +478,8 @@ namespace OneScreen
                 m.hp = mon.hp;
                 m.maxHp = mon.maxHp;
                 m.status = mon.status;
+                m.pokerus = mon.pokerus;
+                ApplyMarksTest(m.status, m.pokerus);
                 m.egg = mon.isEgg;
                 m.icon = UI::Icons::Index(mon.species, mon.altForm, mon.gender < 2 ? mon.gender : 0, mon.isEgg);
                 if (mon.heldItem != 0)

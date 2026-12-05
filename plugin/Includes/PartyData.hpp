@@ -51,6 +51,7 @@ namespace OneScreen
         u8  ball = 0;               // Poké Ball it was caught in (0xDC; 1-16 = item ID)
         bool calcValid = false;     // the party stats decoded to something plausible
         u32 status = 0;             // status condition word, raw
+        u8  pokerus = 0;            // Pokérus (0x2B): strain << 4 | days left; 0 never had it
         u8  level = 0;
         u16 hp = 0, maxHp = 0;
         u16 stats[6] = {};          // party stats, display order (HP is the maximum)

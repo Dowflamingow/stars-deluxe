@@ -41,7 +41,7 @@ namespace UI
             OpText = 5,       // u8 font, u8 length | x y | w h | colour | outline | utf-8, padded
             OpImage = 6,      // u8 format, u8 flags | dst x y | dst w h | src x y (px) | src w h (px)
                               //   | u32 address | u16 width, u16 height | u16 stride, pad | tint   (36)
-            OpClip = 7,       // pad        | x y | w h                                (12)
+            OpClip = 7,       // radius u8 pad | x y | w h (radius > 0: rounded)          (12)
             OpStrips = 8,     // u8 columns?, u8 count | x y | w h (of the first) | count colours
                               //   equal rectangles side by side (columns) or stacked (rows):
                               //   how gradients and bars arrive, 4 bytes each instead of 16
@@ -58,6 +58,9 @@ namespace UI
                               //   a whole scene the host draws itself at display resolution
                               //   (ArtTitle: the Stars Deluxe title screen, over the full
                               //   16:9 screen); flags ArtLeaving: play the exit motion
+            OpPath = 15,      // u16 point count | colour | count x (x y)                 (8 + 4n)
+                              //   a closed polygon filled smooth and anti-aliased by the host
+                              //   (flower and leaf art, icons): one shape, no seams
             OpScale = 14,     // u16 scale x1000 | pivot x y | pad                       (12)
                               //   the whole layer drawn scaled around the pivot (screen
                               //   coordinates): the battle HUD's "small" size. First in a
@@ -157,10 +160,12 @@ namespace UI
                   Color c, Color outline, Font font);
         void Image(int slot, const ImageView &image, const Rect &src, const Rect &dst, bool bilinear,
                    Color tint, bool rotate);
-        void Clip(int slot, const Rect &r);
+        void Clip(int slot, const Rect &r, int radius = 0);
         void ArtScene(int slot, const Rect &r, uint16_t art, uint32_t flags);
         void Shadow(int slot, const Rect &r, int32_t radius);
         void Gradient(int slot, const Rect &r, int32_t radius, Color top, Color mid, Color bottom);
+        // A closed polygon (xy pairs, screen coordinates), at most 250 points.
+        void Path(int slot, const float *xy, int count, Color c);
         // TagPage: the list's page (id), first in the list; a new page cross-fades on the host.
         enum TagKind : uint8_t { TagPlain = 0, TagHpFill = 1, TagNumber = 2, TagPage = 3, TagGroup = 4 };
         void Tag(int slot, uint16_t id, uint16_t durationMs, TagKind kind = TagPlain);

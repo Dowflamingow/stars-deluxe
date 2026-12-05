@@ -91,6 +91,21 @@ new one), and start it. Your saves and settings stay; the new plugin is put in p
 first start. If it closes on its own, attach `azahar_log.txt` from
 `%APPDATA%\Stars Deluxe\log\` to your report.
 
+## Both legendaries
+
+In Stars Deluxe the postgame Cosmog evolves into **Lunala** (Cosmoem at level 53), so one Ultra
+Sun save can hold both Solgaleo and Lunala. Save tools like PKHeX may call that Lunala impossible
+for Ultra Sun, and Pokémon Bank / HOME may refuse it; in the game it plays like any other Pokémon.
+
+## Shiny legendaries
+
+The legendaries and Ultra Beasts you battle (Necrozma, Solgaleo, the Tapus...) and gifts like
+Type: Null can be shiny in Stars Deluxe: save in front of one and soft-reset to hunt. Press
+**Select** for the Stars Deluxe menu, where **Shiny odds** sets the chance per roll (1 in 8192,
+4096 as in the original game, 2048, 1365 like the Shiny Charm, 1024 or 512); the Shiny Charm still
+adds its extra rolls on top. PKHeX may call a shiny story legendary impossible; in the game it's a
+normal Pokémon.
+
 ## Your save
 
 The game saves inside the app's folder, under

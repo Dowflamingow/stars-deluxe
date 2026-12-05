@@ -396,6 +396,11 @@ namespace Screens
         bool m_pending = false;     // a choice was sent, the game hasn't moved yet
         bool m_pendingRun = false;  // ... and it was Run (refused at once when trapped)
         u32 m_pendingFrames = 0;
+        // After a sent choice the game's menu went away: for this many more frames its command
+        // and move lists, which it still reports for a moment before the attack plays, stay
+        // hidden (testers, 4 Dec: mashing A showed the HD menu again just before the animation).
+        u32 m_sentHold = 0;
+        u16 m_lastQuestion = 0;     // the last two-choice question the game asked (its message id)
         BattlePage m_peek = BattlePage::Hidden;   // chosen page drawn before the game's is up
         u32 m_peekGap = 0;
         // The Bag as it was last open (pocket and items), drawn at once when Bag is chosen.
@@ -465,6 +470,9 @@ namespace Screens
     bool IsBallItem(u16 item);
     // Commands as the menu labels them.
     const char *CommandLabel(BattleCommand command);
+    // The centre of the battle choices' d-pad cross on the commands or the moves (taps go by
+    // direction from it).
+    void BattleChoiceHub(bool moves, s32 &x, s32 &y);
 
     // The move rows from the battler's record (move IDs and PP, 4 slots) and
     // the game's move list (type and effectiveness, listCount entries in the

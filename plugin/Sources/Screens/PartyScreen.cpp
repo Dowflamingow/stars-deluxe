@@ -297,6 +297,8 @@ namespace OneScreen
         v.hp = mon.hp;
         v.maxHp = mon.maxHp;
         v.status = mon.status;
+        v.pokerus = mon.pokerus;
+        ApplyMarksTest(v.status, v.pokerus);
         v.itemId = mon.heldItem;
         if (mon.heldItem != 0)
         {

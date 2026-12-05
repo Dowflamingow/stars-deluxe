@@ -65,6 +65,7 @@ namespace OneScreen
     // there and then (applied and saved by the handler main.cpp installs; nothing reaches
     // the game). The game's rows and its save are untouched.
     extern void (*g_optionsSetBattleSize)(BattleSize size);
+    extern void (*g_optionsSetMenuSize)(MenuSize size);
 
     class OptionsScreen : public NativeScreen
     {
@@ -116,6 +117,6 @@ namespace OneScreen
         bool m_confirmEnded = false;    // the confirm action ended: a valid reading now means it didn't take
         bool m_loggedSave = false;
         std::string m_desc1, m_desc2;
-        bool m_extra = false;           // the cursor is on the Battle Size row (the game's stays on its last row)
+        int  m_extra = 0;               // the cursor is on our own row 1 (Battle Size) or 2 (Menu Size); the game's stays on its last row
     };
 }

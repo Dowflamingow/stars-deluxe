@@ -81,7 +81,7 @@ namespace OneScreen
                 const s32 w = std::min<s32>(T::MeasureText(s_shown.text, T::TextSize::Small) + 36, Area.w);
                 // With the X menu's dock up (after saving from it), left of the dock instead of
                 // over its first row.
-                const s32 right = XMenuShownNow() && XMenuDocked() ? XMenuDockArea.x - 6 : Area.Right();
+                const s32 right = XMenuShownNow() && XMenuDocked() ? XMenuActiveArea().x - 6 : Area.Right();
                 const UI::Rect box = { right - w, Area.y, w, 26 };
                 canvas.Shadow(box, 13);
                 canvas.FillRoundRect(box, 13, UI::Rgb(0x0E, 0x1B, 0x2E, 0xC8));

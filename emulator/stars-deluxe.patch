@@ -44178,7 +44178,7 @@ index b72ed24..74bcc73 100644
              var fileName: String? = null
              context.contentResolver.query(
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/activities/EmulationActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/activities/EmulationActivity.kt
-index 108fd3c..9903c06 100644
+index 108fd3c..d1f7376 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/activities/EmulationActivity.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/activities/EmulationActivity.kt
 @@ -100,7 +100,18 @@ class EmulationActivity : AppCompatActivity() {
@@ -44221,7 +44221,7 @@ index 108fd3c..9903c06 100644
      }
  
      fun displayMultiplayerDialog() {
-@@ -341,7 +349,12 @@ class EmulationActivity : AppCompatActivity() {
+@@ -341,14 +349,37 @@ class EmulationActivity : AppCompatActivity() {
      }
  
      private fun applyOrientationSettings() {
@@ -44235,11 +44235,47 @@ index 108fd3c..9903c06 100644
          screenAdjustmentUtil.changeActivityOrientation(orientationOption)
      }
  
+     // Gets button presses
+     @Suppress("DEPRECATION")
+     @SuppressLint("GestureBackNavigation")
++    // Stars Deluxe: the first key presses of a run go to the log (keycode, source, device,
++    // whether they map to a 3DS button), so a device whose buttons never reach the game can be
++    // diagnosed from azahar_log.txt (Thor Lite tester, 4 Dec: A / Start dead, B opened the menu).
++    private var starsKeysLogged = 0
++
+     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
++        if (starsKeysLogged < 24 && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
++            starsKeysLogged++
++            val mapped = try {
++                org.citra.citra_emu.features.settings.model.view.InputBindingSetting.getButtonSet(event).joinToString(",")
++            } catch (e: Exception) {
++                "?"
++            }
++            Log.info(
++                "[Stars Deluxe] key ${KeyEvent.keyCodeToString(event.keyCode)} (${event.keyCode}) scan ${event.scanCode} " +
++                    "source 0x${Integer.toHexString(event.source)} device '${event.device?.name}' running ${NativeLibrary.isRunning()} " +
++                    "drawer ${emulationFragment.isDrawerOpen()} buttons [$mapped]"
++            )
++        }
+         // TODO: Move this check into native code - prevents crash if input pressed before starting emulation
+         if (!NativeLibrary.isRunning()) {
+             return false
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/display/SecondaryDisplay.kt b/src/android/app/src/main/java/org/citra/citra_emu/display/SecondaryDisplay.kt
-index 747a3f1..2b1ea93 100644
+index 747a3f1..e84dcb4 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/display/SecondaryDisplay.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/display/SecondaryDisplay.kt
-@@ -111,6 +111,10 @@ class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
+@@ -56,6 +56,10 @@ class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
+     }
+ 
+     private fun getSecondaryDisplays(): List<Display> {
++        // Stars Deluxe: the AYN Thor Lite has one screen, but its firmware (shared with the
++        // dual-screen Thor) reports a second display; a presentation there kept every button and
++        // tap from reaching the game (Thor Lite tester, 4 Dec). No second screen on it.
++        if (Build.MODEL.contains("Thor Lite", ignoreCase = true)) return emptyList()
+         val dm = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+         val currentDisplayId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+             context.display.displayId
+@@ -111,6 +115,10 @@ class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
              availableDisplays.first { it.displayId == currentDisplayId }
          }
  
@@ -44267,7 +44303,7 @@ index b45c270..52e739e 100644
      SWAP_SCREEN(SettingKeys.swap_screen(), Settings.SECTION_LAYOUT, false),
      INSTANT_DEBUG_LOG(SettingKeys.instant_debug_log(), Settings.SECTION_DEBUG, false),
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/features/settings/model/IntSetting.kt b/src/android/app/src/main/java/org/citra/citra_emu/features/settings/model/IntSetting.kt
-index f4108f3..f3eca8b 100644
+index f4108f3..ea2d866 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/features/settings/model/IntSetting.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/features/settings/model/IntSetting.kt
 @@ -9,8 +9,9 @@ import org.citra.citra_emu.features.settings.SettingKeys
@@ -44332,7 +44368,7 @@ index f4108f3..f3eca8b 100644
      UPDATE_CHECK_CHANNEL(SettingKeys.update_check_channel(), Settings.SECTION_MISC, 0);
  
      override var int: Int = defaultValue
-@@ -72,6 +73,20 @@ enum class IntSetting(
+@@ -72,6 +73,22 @@ enum class IntSetting(
      override val valueAsString: String
          get() = int.toString()
  
@@ -44345,6 +44381,8 @@ index f4108f3..f3eca8b 100644
 +            return when {
 +                this == TEXTURE_FILTER && (gpu.isXclipse || gpu.isLightGpu) -> 0
 +                this == RESOLUTION_FACTOR && gpu.isLightGpu -> 2
++                // The 200% clock feeds the 60 fps overworld, which lighter phones turn off (StarsPlugin).
++                this == CPU_CLOCK_SPEED && gpu.isLightGpu -> 100
 +                this == GRAPHICS_API && gpu.isRiskyVulkan -> 1   // OpenGL ES
 +                else -> baseDefault
 +            }
@@ -45231,10 +45269,10 @@ index 0000000..2ea9211
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsOverlayView.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsOverlayView.kt
 new file mode 100644
-index 0000000..038a12f
+index 0000000..ed083c9
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsOverlayView.kt
-@@ -0,0 +1,1239 @@
+@@ -0,0 +1,1260 @@
 +// Copyright Citra Emulator Project / Azahar Emulator Project
 +// Licensed under GPLv2 or any later version
 +// Refer to the license.txt file included.
@@ -45669,7 +45707,7 @@ index 0000000..038a12f
 +                    for (i in 0 until 3) colours[i] = argb(c.getInt(at + 12 + i * 4))
 +                }
 +            } else if (tag >= 0) {
-+                if (op != OP_CLIP && op != OP_LINE && size >= 12) {
++                if (op != OP_CLIP && op != OP_LINE && op != OP_PATH && size >= 12) {
 +                    // A triangle (a pointer) keeps its shape: it moves by its first corner.
 +                    val target = if (op == OP_TRIANGLE) floatArrayOf(c.getShort(at + 4) / 8f, c.getShort(at + 6) / 8f, 0f, 0f)
 +                                 else floatArrayOf(c.getShort(at + 4) / 8f, c.getShort(at + 6) / 8f,
@@ -46272,6 +46310,21 @@ index 0000000..038a12f
 +                    fill.color = argb(c.getInt(at + 16))
 +                    canvas.drawPath(path, fill)
 +                }
++                OP_PATH -> if (size >= 20) {
++                    // A smooth filled shape (flower and leaf art, icons).
++                    val n = c.getShort(at + 2).toInt()
++                    if (n >= 3 && 8 + 4 * n <= size) {
++                        path.reset()
++                        for (i in 0 until n) {
++                            val x = c.getShort(at + 8 + 4 * i) / 8f
++                            val y = c.getShort(at + 10 + 4 * i) / 8f
++                            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
++                        }
++                        path.close()
++                        fill.color = argb(c.getInt(at + 4))
++                        canvas.drawPath(path, fill)
++                    }
++                }
 +                OP_TEXT -> drawText(canvas, data, c, at, if (override == at) moved else null, countTo)
 +                OP_IMAGE -> images[at]?.let { bitmap ->
 +                    val flags = data[at + 3].toInt() and 0xFF
@@ -46316,7 +46369,12 @@ index 0000000..038a12f
 +                OP_CLIP -> {
 +                    canvas.restoreToCount(clip)
 +                    clip = canvas.save()
-+                    canvas.clipRect(f(at + 4), f(at + 6), f(at + 4) + f(at + 8), f(at + 6) + f(at + 10))
++                    val rr = (data[at + 2].toInt() and 0xFF).toFloat()
++                    if (rr > 0f) {
++                        path.reset()
++                        path.addRoundRect(f(at + 4), f(at + 6), f(at + 4) + f(at + 8), f(at + 6) + f(at + 10), rr, rr, Path.Direction.CW)
++                        canvas.clipPath(path)
++                    } else canvas.clipRect(f(at + 4), f(at + 6), f(at + 4) + f(at + 8), f(at + 6) + f(at + 10))
 +                }
 +            }
 +            if (fadeLayer >= 0) canvas.restoreToCount(fadeLayer)
@@ -46435,6 +46493,7 @@ index 0000000..038a12f
 +        private const val OP_STROKE_RECT = 2
 +        private const val OP_LINE = 3
 +        private const val OP_TRIANGLE = 4
++        private const val OP_PATH = 15
 +        private const val OP_TEXT = 5
 +        private const val OP_SCALE = 14
 +        private const val OP_TAG = 9
@@ -46476,10 +46535,10 @@ index 0000000..038a12f
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsPlugin.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsPlugin.kt
 new file mode 100644
-index 0000000..5030cfa
+index 0000000..77d1c66
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsPlugin.kt
-@@ -0,0 +1,69 @@
+@@ -0,0 +1,82 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +// Stars Deluxe: the app carries the Stars Deluxe plugin (assets/plugin/usum-onescreen.3gx, put
 +// there by tools/package.sh) and installs it into the user folder's
@@ -46542,11 +46601,24 @@ index 0000000..5030cfa
 +        }
 +    }
 +
++    /** A lighter GPU: leaves /sdmc/stars-light-device, so the plugin's first settings file has
++     *  fps60 off (the plugin writes its defaults only when the file is missing). */
++    private fun markLightDevice(): String = try {
++        val tree = CitraApplication.documentsTree
++        if (!org.citra.citra_emu.utils.GraphicsUtil.isLightGpu) "full-power device"
++        else if (tree.exists("/sdmc/stars-light-device")) "light device (marked)"
++        else if (tree.createFile("/sdmc", "stars-light-device")) "light device: marked for fps60 off"
++        else "light device: can't mark"
++    } catch (e: Exception) {
++        "light device mark failed: ${e.message}"
++    }
++
 +    fun installLogged(context: Context) {
 +        // Android's log only: the emulator's native logger isn't loaded this early (calling it
 +        // crashed the app on start).
 +        val result = install(context)
 +        android.util.Log.i("StarsDeluxe", result)
++        android.util.Log.i("StarsDeluxe", markLightDevice())
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitle.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitle.kt
@@ -47844,7 +47916,7 @@ index 0256c3d..c525b39 100644
  
      fun clearCopyInfo() {
 diff --git a/src/android/app/src/main/jni/config.cpp b/src/android/app/src/main/jni/config.cpp
-index f5f80bf..8ff71de 100644
+index f5f80bf..6ca8336 100644
 --- a/src/android/app/src/main/jni/config.cpp
 +++ b/src/android/app/src/main/jni/config.cpp
 @@ -102,6 +102,25 @@ void Config::ReadSetting(const std::string& group, Settings::Setting<Type, range
@@ -47873,7 +47945,18 @@ index f5f80bf..8ff71de 100644
  void Config::ReadValues() {
      // Controls
      for (int i = 0; i < Settings::NativeButton::NumButtons; ++i) {
-@@ -142,6 +161,11 @@ void Config::ReadValues() {
+@@ -136,12 +155,22 @@ void Config::ReadValues() {
+     // Core
+     ReadSetting("Core", Settings::values.use_cpu_jit);
+     ReadSetting("Core", Settings::values.cpu_clock_percentage);
++    // Stars Deluxe: lighter phones run the game's own 30 fps (fps60 off), which needs no more than
++    // the normal clock: 100% unless the player picked one (owner, 4 Dec: slow mid-range phones).
++    if (StarsDeviceLight() &&
++        android_config->GetString("Core", Settings::values.cpu_clock_percentage.GetLabel(), "").empty())
++        Settings::values.cpu_clock_percentage = 100;
+ 
+     // Renderer
+     Settings::values.use_gles = android_config->GetBoolean("Renderer", "use_gles", true);
      Settings::values.shaders_accurate_mul =
          android_config->GetBoolean("Renderer", "shaders_accurate_mul", false);
      ReadSetting("Renderer", Settings::values.graphics_api);
@@ -47885,7 +47968,7 @@ index f5f80bf..8ff71de 100644
      ReadSetting("Renderer", Settings::values.async_presentation);
      ReadSetting("Renderer", Settings::values.async_shader_compilation);
      ReadSetting("Renderer", Settings::values.spirv_shader_gen);
-@@ -149,10 +173,20 @@ void Config::ReadValues() {
+@@ -149,10 +178,20 @@ void Config::ReadValues() {
      ReadSetting("Renderer", Settings::values.use_hw_shader);
      ReadSetting("Renderer", Settings::values.use_shader_jit);
      ReadSetting("Renderer", Settings::values.resolution_factor);
@@ -47906,7 +47989,7 @@ index f5f80bf..8ff71de 100644
      ReadSetting("Renderer", Settings::values.texture_sampling);
      ReadSetting("Renderer", Settings::values.turbo_limit);
      // Workaround to map Android setting for enabling the frame limiter to the format Citra expects
-@@ -187,9 +221,9 @@ void Config::ReadValues() {
+@@ -187,9 +226,9 @@ void Config::ReadValues() {
      // Somewhat inelegant solution to ensure layout value is between 0 and 5 on read
      // since older config files may have other values
      int layoutInt = (int)android_config->GetInteger(
@@ -59801,10 +59884,10 @@ index 7aeb4bf..afdc18f 100644
      <enum>QAction::AboutRole</enum>
 diff --git a/src/citra_qt/stars_overlay.cpp b/src/citra_qt/stars_overlay.cpp
 new file mode 100644
-index 0000000..e176e45
+index 0000000..ba94926
 --- /dev/null
 +++ b/src/citra_qt/stars_overlay.cpp
-@@ -0,0 +1,1705 @@
+@@ -0,0 +1,1730 @@
 +// Copyright Citra Emulator Project / Azahar Emulator Project
 +// Licensed under GPLv2 or any later version
 +// Refer to the license.txt file included.
@@ -59871,7 +59954,7 @@ index 0000000..e176e45
 +enum Op : u8 {
 +    OP_FILL_RECT = 1, OP_STROKE_RECT = 2, OP_LINE = 3, OP_TRIANGLE = 4, OP_TEXT = 5, OP_IMAGE = 6,
 +    OP_CLIP = 7, OP_STRIPS = 8, OP_TAG = 9, OP_FONT = 10, OP_SHADOW = 11, OP_GRADIENT = 12,
-+    OP_ART = 13, OP_SCALE = 14,
++    OP_ART = 13, OP_SCALE = 14, OP_PATH = 15,
 +};
 +enum Tag : u8 { TAG_HP_FILL = 1, TAG_NUMBER = 2, TAG_PAGE = 3, TAG_GROUP = 4 };
 +constexpr u8 FONT_GAME = 1, FONT_LEFT = 0x10, FONT_RIGHT = 0x20, FONT_FIT = 0x40, FONT_REVEAL = 0x80;
@@ -60829,7 +60912,7 @@ index 0000000..e176e45
 +                    colours[i] = U32(c, at + 12 + i * 4);
 +            }
 +        } else if (tag >= 0) {
-+            if (op != OP_CLIP && op != OP_LINE && size >= 12) {
++            if (op != OP_CLIP && op != OP_LINE && op != OP_PATH && size >= 12) {
 +                float target[4] = {S16(c, at + 4) / 8.0f, S16(c, at + 6) / 8.0f,
 +                                   op == OP_TRIANGLE ? 0.0f : S16(c, at + 8) / 8.0f,
 +                                   op == OP_TRIANGLE ? 0.0f : S16(c, at + 10) / 8.0f};
@@ -61372,6 +61455,25 @@ index 0000000..e176e45
 +            p.drawPath(tri);
 +            break;
 +        }
++        case OP_PATH: {
++            // A smooth filled shape (flower and leaf art, icons).
++            const int n = S16(c, at + 2);
++            if (n < 3 || 8 + 4 * n > size)
++                break;
++            QPainterPath shape;
++            for (int i = 0; i < n; i++) {
++                const QPointF pt(S16(c, at + 8 + 4 * i) / 8.0f, S16(c, at + 10 + 4 * i) / 8.0f);
++                if (i == 0)
++                    shape.moveTo(pt);
++                else
++                    shape.lineTo(pt);
++            }
++            shape.closeSubpath();
++            p.setPen(Qt::NoPen);
++            p.setBrush(Colour(U32(c, at + 4)));
++            p.drawPath(shape);
++            break;
++        }
 +        case OP_TEXT:
 +            DrawText(p, d, at, override_at == at ? moved : nullptr, counting ? &count_to : nullptr);
 +            break;
@@ -61427,7 +61529,13 @@ index 0000000..e176e45
 +        }
 +        case OP_CLIP:
 +            p.setClipPath(base_clip);
-+            p.setClipRect(QRectF(f(at + 4), f(at + 6), f(at + 8), f(at + 10)), Qt::IntersectClip);
++            if (const int rr = d[at + 2]; rr > 0) {
++                QPainterPath round;
++                round.addRoundedRect(QRectF(f(at + 4), f(at + 6), f(at + 8), f(at + 10)), rr, rr);
++                p.setClipPath(round, Qt::IntersectClip);
++            } else {
++                p.setClipRect(QRectF(f(at + 4), f(at + 6), f(at + 8), f(at + 10)), Qt::IntersectClip);
++            }
 +            break;
 +        default:
 +            break;

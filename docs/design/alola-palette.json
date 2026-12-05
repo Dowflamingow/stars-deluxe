@@ -1,0 +1,446 @@
+{
+  "name": "Stars Deluxe modern Alola palette",
+  "version": 1,
+  "date": "2026-12-04",
+  "notes": "Hex in sRGB. Alpha as 0xNN for Rgb(..., a). Speaker pills sit on the dialogue navy; contrast = WCAG 2 fill vs text; vsNavy = fill vs #0E1B2E.",
+  "ui": {
+    "surface": {
+      "hex": "#0E1C31",
+      "purpose": "menu/dialogue glass: deep-sea navy, a hair bluer than #0E1B2E to sit with the lagoon accents",
+      "alpha": "0xE0"
+    },
+    "surfaceDialogue": {
+      "hex": "#0E1C31",
+      "purpose": "the dialogue strip: same navy, lighter glass over the field",
+      "alpha": "0xC8"
+    },
+    "surfaceRaised": {
+      "hex": "#1B2E4A",
+      "purpose": "raised panels, unselected rows on navy",
+      "alpha": "0xF0"
+    },
+    "edge": {
+      "hex": "#FFFFFF",
+      "purpose": "thin 1 px glass edge",
+      "alpha": "0x2E"
+    },
+    "edgeLagoon": {
+      "hex": "#5ED6D2",
+      "purpose": "optional tinted edge for focused panels (as the game's teal-edged \"Rotom wants to talk\" pill)",
+      "alpha": "0x55"
+    },
+    "text": {
+      "hex": "#FFFFFF",
+      "purpose": "primary text on navy and on the bright gradients",
+      "contrastOnSurface": 17.09
+    },
+    "textMuted": {
+      "hex": "#A9B9CE",
+      "purpose": "secondary text (Lv., PP, hints) on navy",
+      "contrastOnSurface": 8.56
+    },
+    "textMutedOnBright": {
+      "hex": "#DCEAF0",
+      "purpose": "secondary text on the bright gradients (#A9B9CE is too dim there)",
+      "contrastMinOnGradients": 4.86
+    },
+    "textOnLight": {
+      "hex": "#14233A",
+      "purpose": "text on light cards and pills when no speaker colour applies"
+    },
+    "card": {
+      "hex": "#F4F7FB",
+      "purpose": "flat light cards for rows"
+    },
+    "cardShade": {
+      "hex": "#D5DEEA",
+      "purpose": "card underside / pressed"
+    },
+    "sunGold": {
+      "hex": "#FFC93C",
+      "purpose": "selection frame, cursor, \"press A\" arrow, player pill (Ultra Sun gold; logo gold measured #F9DC78)"
+    },
+    "sunGoldDeep": {
+      "hex": "#F2A93B",
+      "purpose": "pressed/active gold, gold gradients' lower stop"
+    },
+    "lagoon": {
+      "hex": "#34C6C0",
+      "purpose": "info accent, HP-safe highlights, links (lagoon water #0CBEDF/#49E1DE in clip 29)"
+    },
+    "lagoonBright": {
+      "hex": "#6FE0DA",
+      "purpose": "lagoon on dark gradients, small icons"
+    },
+    "hibiscus": {
+      "hex": "#F2575E",
+      "purpose": "coral/hibiscus: warnings, Fight, destructive actions (a touch softer than #FF5A5F)"
+    },
+    "plumeria": {
+      "hex": "#F7A8C8",
+      "purpose": "plumeria pink: Akala/fairy accents, badges, celebratory toasts"
+    },
+    "palm": {
+      "hex": "#4DB878",
+      "purpose": "palm/leaf green: success, Pokémon button, Melemele routes (grass #1BB06A/#5D9F49)"
+    },
+    "sunset": {
+      "hex": "#FF8A4C",
+      "purpose": "sunset orange: XP, Z-Power, highlights over sunset scenes"
+    },
+    "sand": {
+      "hex": "#F1DDB0",
+      "purpose": "beach sand: soft neutral for chips on bright backgrounds (league ground #DFD2B0)"
+    },
+    "volcanic": {
+      "hex": "#2B2628",
+      "purpose": "volcanic rock: darkest neutral, shadows, totem/Poni moods (rock #2D2C30/#222425)"
+    },
+    "ultraViolet": {
+      "hex": "#7A5CF0",
+      "purpose": "Ultra Space / Necrozma accent, Ultra Wormhole moments (title purples #2F1C50, warp #253066)"
+    },
+    "battleFight": {
+      "hex": "#E84843",
+      "purpose": "unchanged battle command"
+    },
+    "battleBag": {
+      "hex": "#F4B535",
+      "purpose": "unchanged battle command"
+    },
+    "battlePokemon": {
+      "hex": "#59B862",
+      "purpose": "unchanged battle command"
+    },
+    "battleRun": {
+      "hex": "#42A6E0",
+      "purpose": "unchanged battle command"
+    },
+    "brightMenuGradients": {
+      "lagoonToDeepSea": {
+        "stops": [
+          "#106C80",
+          "#0D4A72",
+          "#0B2747"
+        ],
+        "angle": "top to bottom (160 deg)",
+        "alpha": "0xEC",
+        "purpose": "Party, Bag, PC: the lagoon in daylight sinking to deep sea. Default bright menu.",
+        "whiteTextContrastMin": 6.04,
+        "mutedTextContrastMin": 4.91
+      },
+      "melemeleSky": {
+        "stops": [
+          "#1C66A8",
+          "#174E92",
+          "#10284F"
+        ],
+        "angle": "top to bottom",
+        "alpha": "0xEC",
+        "purpose": "Map, Pokédex, Options: clear Alola sky (battle sky #0733A0 / #293B83, clip 37).",
+        "whiteTextContrastMin": 5.97,
+        "mutedTextContrastMin": 4.86
+      },
+      "alolaSunset": {
+        "stops": [
+          "#A3425C",
+          "#7A3270",
+          "#2E1F5C"
+        ],
+        "angle": "top-left to bottom-right",
+        "alpha": "0xEC",
+        "purpose": "Summary, Trainer Card, evening/Ultra moments: hibiscus dusk into Ultra violet.",
+        "whiteTextContrastMin": 6.02,
+        "mutedTextContrastMin": 4.89
+      }
+    },
+    "brightMenuPattern": {
+      "hex": "#FFFFFF",
+      "alpha": "0x0F",
+      "purpose": "optional faint wave/palm-leaf line pattern over a gradient; keep under 6% so text contrast holds"
+    }
+  },
+  "speakerPill": {
+    "shape": "radius 11, height 22, padding 12 px each side (as now)",
+    "alternatives": {
+      "Professor Kukui": "Kukui",
+      "Captain Ilima": "Ilima"
+    },
+    "matching": "exact match on the tag text; fall back to \"default\""
+  },
+  "speakers": {
+    "Lillie": {
+      "fill": "#D5F2F3",
+      "text": "#023538",
+      "why": "white sun hat and dress; pale ice with the teal of hex's mockup",
+      "contrast": 11.36,
+      "vsNavy": 14.67
+    },
+    "Hau": {
+      "fill": "#F7AC4D",
+      "text": "#422700",
+      "why": "orange-yellow aloha shirt and malasada warmth; tangerine marigold",
+      "contrast": 7.2,
+      "vsNavy": 9.02
+    },
+    "Kukui": {
+      "fill": "#94CF9F",
+      "text": "#083818",
+      "why": "Alola's professor: green trunks and cap trim under the white coat; palm green",
+      "contrast": 7.35,
+      "vsNavy": 9.62
+    },
+    "Gladion": {
+      "fill": "#E1878E",
+      "text": "#30020B",
+      "why": "black and red hoodie, Silvally's crimson; deepest red of the set",
+      "contrast": 7.07,
+      "vsNavy": 6.63
+    },
+    "Lusamine": {
+      "fill": "#EBE2BC",
+      "text": "#372D02",
+      "why": "Aether white and gold, platinum-blonde hair; champagne",
+      "contrast": 10.49,
+      "vsNavy": 13.28
+    },
+    "Guzma": {
+      "fill": "#AEA6BE",
+      "text": "#231933",
+      "why": "Team Skull boss in black and white, Golisopod's grey-lilac; slate lilac",
+      "contrast": 7.15,
+      "vsNavy": 7.41
+    },
+    "Plumeria": {
+      "fill": "#DD96CD",
+      "text": "#391332",
+      "why": "named for the plumeria flower, pink-purple hair; plum magenta",
+      "contrast": 7.1,
+      "vsNavy": 7.67
+    },
+    "Hala": {
+      "fill": "#E9C67D",
+      "text": "#3C2B00",
+      "why": "Melemele kahuna (melemele = yellow in Hawaiian); honey gold",
+      "contrast": 8.35,
+      "vsNavy": 10.57
+    },
+    "Olivia": {
+      "fill": "#F696B4",
+      "text": "#451627",
+      "why": "Akala kahuna (akala = pink), her pink dress and jewellery; raspberry pink",
+      "contrast": 7.11,
+      "vsNavy": 8.18
+    },
+    "Nanu": {
+      "fill": "#C7A9A8",
+      "text": "#3B1C1D",
+      "why": "weary Ula'ula kahuna (ula'ula = red), Dark-type cop; muted rosewood grey",
+      "contrast": 7.06,
+      "vsNavy": 7.96
+    },
+    "Hapu": {
+      "fill": "#C9A187",
+      "text": "#341600",
+      "why": "Poni kahuna of the Ground type, Mudsdale and farmland; clay earth",
+      "contrast": 7.08,
+      "vsNavy": 7.35
+    },
+    "Ilima": {
+      "fill": "#FECCD2",
+      "text": "#4A1D26",
+      "why": "Normal-type captain with pink hair; light rose quartz",
+      "contrast": 9.89,
+      "vsNavy": 12.17
+    },
+    "Lana": {
+      "fill": "#74C2EE",
+      "text": "#012F45",
+      "why": "Water captain: blue hair, blue sea-wave skirt (seen in clip 11); sea blue",
+      "contrast": 7.16,
+      "vsNavy": 8.8
+    },
+    "Kiawe": {
+      "fill": "#FC9B6F",
+      "text": "#461A03",
+      "why": "Fire captain, fire-dancer; ember orange",
+      "contrast": 7.14,
+      "vsNavy": 8.28
+    },
+    "Mallow": {
+      "fill": "#AAD47F",
+      "text": "#213505",
+      "why": "Grass captain, green hair and apron; fresh leaf",
+      "contrast": 7.89,
+      "vsNavy": 10.23
+    },
+    "Sophocles": {
+      "fill": "#F2E075",
+      "text": "#352E01",
+      "why": "Electric captain (Togedemaru, Vikavolt); lemon spark",
+      "contrast": 10.17,
+      "vsNavy": 12.92
+    },
+    "Acerola": {
+      "fill": "#B49CE1",
+      "text": "#25143D",
+      "why": "Ghost captain in a tattered purple dress; ghost violet",
+      "contrast": 7.05,
+      "vsNavy": 7.23
+    },
+    "Mina": {
+      "fill": "#E6BDEF",
+      "text": "#3E2045",
+      "why": "Fairy captain and painter; soft orchid",
+      "contrast": 8.61,
+      "vsNavy": 10.61
+    },
+    "Burnet": {
+      "fill": "#BBCEF6",
+      "text": "#1D2C50",
+      "why": "Ultra Wormhole researcher; periwinkle mist",
+      "contrast": 8.68,
+      "vsNavy": 10.92
+    },
+    "Wicke": {
+      "fill": "#DBDBF8",
+      "text": "#2B2A47",
+      "why": "Aether's gentle assistant branch chief in Aether white; lavender white",
+      "contrast": 10.16,
+      "vsNavy": 12.76
+    },
+    "Faba": {
+      "fill": "#D5DEA2",
+      "text": "#2D3101",
+      "why": "Aether branch chief, green-tinted look; pale chartreuse",
+      "contrast": 9.54,
+      "vsNavy": 12.18
+    },
+    "Molayne": {
+      "fill": "#9ECAEF",
+      "text": "#013050",
+      "why": "Hokulani Observatory, Electric-type; observatory night blue",
+      "contrast": 7.89,
+      "vsNavy": 10.0
+    },
+    "Kahili": {
+      "fill": "#ACE1F3",
+      "text": "#013440",
+      "why": "Flying-type Elite Four, golfer; open-sky blue",
+      "contrast": 9.46,
+      "vsNavy": 12.2
+    },
+    "Ryuki": {
+      "fill": "#9AA7E4",
+      "text": "#161A42",
+      "why": "Dragon-type rocker; dragon indigo",
+      "contrast": 7.16,
+      "vsNavy": 7.43
+    },
+    "Mohn": {
+      "fill": "#ADDCD5",
+      "text": "#013631",
+      "why": "Poké Pelago caretaker on the islands; sea glass",
+      "contrast": 8.88,
+      "vsNavy": 11.5
+    },
+    "Samson Oak": {
+      "fill": "#F4B581",
+      "text": "#462401",
+      "why": "Oak's Alolan cousin, aloha shirt and Exeggutor sun; papaya",
+      "contrast": 7.78,
+      "vsNavy": 9.69
+    },
+    "Dulse": {
+      "fill": "#C9C3F6",
+      "text": "#2E2650",
+      "why": "Ultra Recon Squad (Ultra Sun); Ultra Megalopolis violet",
+      "contrast": 8.36,
+      "vsNavy": 10.39
+    },
+    "Zossie": {
+      "fill": "#F4C9E4",
+      "text": "#441F38",
+      "why": "Ultra Recon Squad (Ultra Sun), playful; prism pink",
+      "contrast": 9.55,
+      "vsNavy": 11.79
+    },
+    "Phyco": {
+      "fill": "#AFE5D5",
+      "text": "#01372C",
+      "why": "Ultra Recon Squad (Ultra Moon); prism mint",
+      "contrast": 9.46,
+      "vsNavy": 12.34
+    },
+    "Soliera": {
+      "fill": "#CDE0F9",
+      "text": "#1B2F47",
+      "why": "Ultra Recon Squad (Ultra Moon), calm; moon silver-blue",
+      "contrast": 10.12,
+      "vsNavy": 12.86
+    },
+    "Colress": {
+      "fill": "#86CBD3",
+      "text": "#00353A",
+      "why": "Unova scientist, blue streak in his hair, machines; steel teal",
+      "contrast": 7.32,
+      "vsNavy": 9.46
+    },
+    "Looker": {
+      "fill": "#CABCA5",
+      "text": "#3A2B0F",
+      "why": "International Police trench coat; khaki",
+      "contrast": 7.34,
+      "vsNavy": 9.26
+    },
+    "Anabel": {
+      "fill": "#DDCBF5",
+      "text": "#362449",
+      "why": "International Police, lilac-pink hair; lilac",
+      "contrast": 9.26,
+      "vsNavy": 11.47
+    },
+    "Grimsley": {
+      "fill": "#8EB5A3",
+      "text": "#002619",
+      "why": "Unova's Dark-type gambler, sharp dark suit; jade grey",
+      "contrast": 7.19,
+      "vsNavy": 7.65
+    },
+    "Mom": {
+      "fill": "#FACFC7",
+      "text": "#47211B",
+      "why": "home and warmth in Hau'oli outskirts; soft blush peach",
+      "contrast": 9.87,
+      "vsNavy": 12.19
+    },
+    "Rotom": {
+      "fill": "#F49286",
+      "text": "#41120E",
+      "why": "the Rotom Dex's red-orange body",
+      "contrast": 7.06,
+      "vsNavy": 7.66
+    },
+    "Team Skull Grunt": {
+      "fill": "#B8BEC8",
+      "text": "#242E3E",
+      "why": "Team Skull's black-and-white streetwear; cool grey",
+      "contrast": 7.32,
+      "vsNavy": 9.25
+    },
+    "default": {
+      "fill": "#D8E3EE",
+      "text": "#202F3F",
+      "why": "unlisted speakers: neutral cloud pill, so a named character always reads as 'someone special'",
+      "contrast": 10.48,
+      "vsNavy": 13.29
+    },
+    "player": {
+      "fill": "#FFC93C",
+      "text": "#241A05",
+      "why": "the player: Stars Deluxe's sun gold, today's pill colour, kept for the hero of Ultra Sun",
+      "contrast": 11.16,
+      "vsNavy": 11.25
+    }
+  }
+}

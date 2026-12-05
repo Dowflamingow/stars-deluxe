@@ -84,7 +84,9 @@ namespace OneScreen
     }
     u32 FestivalPlazaScreen::CaptureKeys() const
     {
-        return Ready() ? ScreenKey::L | ScreenKey::R | ScreenKey::Start | ScreenKey::B : 0;
+        // Leave is Select, not B: B is also run, and players running across the plaza left it
+        // (tester, beta.1). The prompt takes a tap too.
+        return Ready() ? ScreenKey::L | ScreenKey::R | ScreenKey::Start | ScreenKey::Select : 0;
     }
     void FestivalPlazaScreen::Begin(std::vector<std::string> &log)
     {
@@ -105,7 +107,7 @@ namespace OneScreen
         static const ActionDef profile = {"festival-profile", "Festival Plaza: Profile", hub,
             {StepTap("festival_plaza.profile").Guard(hub),StepWait(30)}};
         const ActionDef *def = key == ScreenKey::L ? &party : key == ScreenKey::R ? &bag
-            : key == ScreenKey::Start ? &profile : key == ScreenKey::B ? &FestivalPlazaLeaveAction() : nullptr;
+            : key == ScreenKey::Start ? &profile : key == ScreenKey::Select ? &FestivalPlazaLeaveAction() : nullptr;
         if (def) { m_busy = true; log.push_back(std::string("festival-plaza: ")+def->name); }
         return def;
     }
@@ -113,10 +115,10 @@ namespace OneScreen
     {
         using namespace UI::Theme;
         DrawPromptBar(canvas, FestivalPlazaArea, { { Button::L, "Party" }, { Button::R, "Bag" }, { Button::Start, "Profile" },
-                                                   { Button::B, "Leave" } });
+                                                   { Button::Select, "Leave" } });
     }
     std::string FestivalPlazaScreen::Status() const
     {
-        return m_busy ? "action running" : Ready() ? "hub; L Pokemon, R Bag, Start Profile, B Leave" : "unrecognised/menu; game controls";
+        return m_busy ? "action running" : Ready() ? "hub; L Pokemon, R Bag, Start Profile, Select Leave" : "unrecognised/menu; game controls";
     }
 }

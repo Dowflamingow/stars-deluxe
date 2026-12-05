@@ -44,6 +44,8 @@ namespace OneScreen
     // Our own title screen (host-drawn) over the opening and the game's title.
     void TitleScreenUpdate(const std::string &scene);
     bool TitleScreenShown(void);
+    // Test only: the HD message box's speaker tag shows `name` (or the game's again with "off").
+    void DialogueSpeakerTest(const std::string &name);
     bool TitleMenuTakesTaps(void);   // the HD title menu hit-tests taps (phones, Mac)
     std::string TitleScreenDebug(void);
     bool TitleScreenOnScreen(const CTRPluginFramework::Screen &screen);

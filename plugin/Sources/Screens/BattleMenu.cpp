@@ -350,8 +350,12 @@ namespace Screens
                      || m_page == BattlePage::Bag;
         // The PokÃ©mon list without the PokÃ©mon command: the game asks for
         // the next PokÃ©mon (a faint), so there is no way back.
+        // The game's own "Will you switch your Pokémon?" (after a foe faints) opens the list too,
+        // but B goes back from it (tester, 4 Dec: B did nothing); only "Use next Pokémon?" and a
+        // faint with no question force a choice.
         if (page == BattlePage::Party)
-            m_forced = !m_sentPokemon;
+            m_forced = !m_sentPokemon && !(m_page == BattlePage::Game && m_menu == GameMenu::Question
+                                           && m_lastQuestion != QuestionNextPokemon);
         if (page != BattlePage::Hidden)
             m_sentPokemon = false;
         m_description = false;
@@ -361,6 +365,9 @@ namespace Screens
         m_zBackPending = false;
         if (page != BattlePage::Command)
             m_peek = BattlePage::Hidden;
+        if (page == BattlePage::Hidden && m_pending && (m_page == BattlePage::Moves || m_page == BattlePage::Command
+                                                        || m_page == BattlePage::Target))
+            m_sentHold = 60;
         m_page = page;
         m_menu = snap.menu;
         m_afterCatch = snap.afterCatch;
@@ -850,6 +857,16 @@ namespace Screens
         }
         else
             m_peekGap = 0;
+        if (snap.menu == GameMenu::Question)
+            m_lastQuestion = snap.question;
+        if (m_sentHold > 0)
+        {
+            if ((page == BattlePage::Command || page == BattlePage::Moves) && snap.inBattle && !snap.afterCatch)
+                page = BattlePage::Hidden;
+            m_sentHold--;
+        }
+        if (!snap.inBattle)
+            m_sentHold = 0;
         if (page != m_page || snap.afterCatch != m_afterCatch || (page == BattlePage::Game && snap.menu != m_menu))
             Enter(page, snap);
         m_menu = snap.menu;

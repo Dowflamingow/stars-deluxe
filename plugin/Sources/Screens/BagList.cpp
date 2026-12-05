@@ -1103,9 +1103,9 @@ namespace OneScreen
     {
         if (UI::Theme::Modern(canvas))
         {
-            UI::Theme::DrawSurface(canvas, BagArea, 0);
             // Solid: the game's own Bag screen showed through the empty part of a short pocket.
-            canvas.FillRect(BagArea, Rgb(0x0E, 0x1B, 0x2E));
+            // The modern Alola lagoon (DrawSolidSurface on a full-screen panel).
+            UI::Theme::DrawSolidSurface(canvas, BagArea, 0);
             return;
         }
         for (int y = 0; y < BagArea.h; y++)
@@ -1403,18 +1403,14 @@ namespace OneScreen
                     // the bar, as on the Party screen; the name gives way.
                     const bool fainted = mon.maxHp > 0 && mon.hp <= 0;
                     const char *label = fainted ? "FNT" : PartyStatusName(mon.status);
+                    const s32 py = r.y + (r.h - 13) / 2;
                     if (label[0] != '\0')
                     {
-                        const s32 w = T::MeasureText(label, T::TextSize::Small) + 6;
-                        const UI::Rect chip = { bar.x - w - 3, r.y + 3, w, r.h - 6 };
-                        canvas.FillRoundRect(chip, chip.h / 2, fainted ? UI::Rgb(0xC0, 0x3A, 0x3A) : UI::Rgb(0xB0, 0x48, 0xC4));
-                        T::TextStyle s = name;
-                        s.color = UI::Rgb(0xFF, 0xFF, 0xFF);
-                        s.align = UI::Align::Center;
-                        s.outline = UI::Rgb(0, 0, 0, 0);
-                        T::DrawPillText(canvas, label, chip, s);
-                        bar.x = chip.x;   // the name ends before the chip
+                        const s32 w = T::StatusPillWidth(label);
+                        T::DrawStatusPill(canvas, label, bar.x - w - 3, py);
+                        bar.x -= w + 3;   // the name ends before the pill
                     }
+                    // (No Pokérus mark in this narrow column: the name would go; Party shows it.)
                 }
                 // The name, shrunk by the host if a long nickname would not fit. (No level
                 // beside it: with the bar there is no room on a 144 px plate.)

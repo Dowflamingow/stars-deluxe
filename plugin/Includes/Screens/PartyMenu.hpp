@@ -41,6 +41,7 @@ namespace OneScreen
         u8  gender = 2;             // 0 male, 1 female, 2 none
         u16 hp = 0, maxHp = 0;
         u32 status = 0;             // raw status word (PK7 party stats +0)
+        u8  pokerus = 0;            // PK7 0x2B (Theme::DrawPokerusMark)
         u16 itemId = 0;             // held item, 0 if none
         std::string item;           // its name, empty if none
         u16 moves[4] = {};
@@ -58,6 +59,10 @@ namespace OneScreen
     // screen said POISONED). 1 paralysis, 2 sleep, 3 freeze, 4 burn are the
     // usual Gen 7 values, not seen here yet; anything else is "?".
     const char *PartyStatusName(u32 status);
+    // Test only (`marks STATUS PKRS`, 0xFF off): shows every party and battle Pokémon with this
+    // status and Pokérus byte, so the pills can be checked by eye. Display only.
+    void SetMarksTest(u32 status, u32 pokerus);
+    void ApplyMarksTest(u32 &status, u8 &pokerus);
 
     // The Bag pockets an item can be chosen from, in the Bag's tab order.
     // Use: all four; Give: not TMs (they can't be held).

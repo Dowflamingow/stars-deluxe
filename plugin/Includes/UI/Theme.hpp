@@ -147,6 +147,16 @@ namespace Theme
     constexpr Color Coral         = Rgb(0xFF, 0x5A, 0x5F);
     // True when this canvas is replayed by the host at display resolution.
     bool Modern(const Canvas &canvas);
+    // Alola motifs: smooth filled shapes (one outline each on the host).
+    void FillCircle(Canvas &canvas, float cx, float cy, float r, Color c);
+    void FillDiamond(Canvas &canvas, float cx, float cy, float d, float round, Color c);
+    void FillRoundPath(Canvas &canvas, float x, float y, float w, float h, float rad, Color c);
+    void DrawAlolaPill(Canvas &canvas, const Rect &r, Color base, bool selected, bool enabled, u16 ringTag);
+    void DrawCategoryGlyph(Canvas &canvas, float cx, float cy, float u, u8 category, Color ink, Color cut);
+    void DrawTypeGlyph(Canvas &canvas, u8 type, float cx, float cy, float s, Color c);
+    void DrawHibiscus(Canvas &canvas, float cx, float cy, float r, float rot, Color petal, Color throat);
+    void DrawMonstera(Canvas &canvas, float cx, float cy, float r, float rot, Color leaf, Color rib);
+    void DrawPlumeria(Canvas &canvas, float cx, float cy, float r, float rot, Color petal, Color heart);
     // A menu's background panel.
     void DrawSurface(Canvas &canvas, const Rect &r, s32 radius);
     // The same panel fully opaque: for lists over a busy scene (a battle's 3D models showed
@@ -239,6 +249,19 @@ namespace Theme
     // Text inside a pill, chip or badge: centred, shrunk by the host so it never sticks out
     // of the shape (not wider than its middle, not taller than it).
     s32  DrawPillText(Canvas &canvas, const std::string &text, const Rect &pill, TextStyle style);
+
+    // A status condition (PAR, SLP, FRZ, BRN, PSN, FNT) as a pill in the game's colour, its
+    // letters inside: at least 13 tall, as wide as its text needs. Returns its width (0 for "").
+    // A move's category (0 status, 1 physical, 2 special) as a pill the size of a type plate:
+    // the game's colours with a crisp white mark (burst, rings, half-circle), drawn in vectors so
+    // it fits any card (the game's 42 x 20 icon hung out of the summary's move cards).
+    void DrawCategoryPill(Canvas &canvas, const Rect &r, u8 category);
+    s32  StatusPillWidth(const std::string &label);
+    s32  DrawStatusPill(Canvas &canvas, const std::string &label, s32 x, s32 y, s32 h = 13);
+    // Pokérus, from the PK7 byte (strain << 4 | days left): infected, a pink "PKRS" pill;
+    // cured, a small pink dot with a white centre (the game's mark). Returns its width (0: none).
+    s32  PokerusMarkWidth(u8 pokerus, s32 h = 13);
+    s32  DrawPokerusMark(Canvas &canvas, u8 pokerus, s32 x, s32 y, s32 h = 13);
     // A battle move button background in the type's colours; the selected
     // one is a little lighter (the game adds the cursor, DrawCursor).
     void DrawMoveButton(Canvas &canvas, const Rect &r, u8 type, bool selected);

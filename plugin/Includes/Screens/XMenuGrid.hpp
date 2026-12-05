@@ -127,4 +127,7 @@ namespace OneScreen
     // Rect of entry `index` on the top screen.
     UI::Rect XMenuCellRect(int index);
     void DrawXMenu(UI::Canvas &canvas, const XMenuView &view);
+    // The X menu's white icons by entry name, plus "fight" and "run" (the battle's diamond):
+    // centred at (cx, cy), about 2s across; `cut` is the colour under it, for openings.
+    void XMenuDrawIcon(UI::Canvas &canvas, const std::string &name, float cx, float cy, float s, UI::Color ink, UI::Color cut);
 }

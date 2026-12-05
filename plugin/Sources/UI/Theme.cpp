@@ -261,10 +261,336 @@ namespace Theme
         return canvas.Recording();
     }
 
+    // Stars Deluxe, modern Alola (docs/design/alola-palette.md): a whole menu's panel (Party, Bag,
+    // the PC, shops...) is a lagoon that deepens to the sea, brighter than the plain navy the owner
+    // found dull; white text holds >= 6:1 at every stop. Cards and pop-ups stay navy glass, so they
+    // read as raised over it.
+    // --- Alola motifs (smooth vector shapes, drawn by the host at display resolution) ---
+    // Each is one filled outline (Record::Path), so it stays clean at any size. Panels clip
+    // them to their rounded edge (the owner's rule: nothing spills out of anything).
+    void FillCircle(Canvas &canvas, float cx, float cy, float r, Color c)
+    {
+        const int n = r < 6 ? 20 : r < 20 ? 32 : 56;
+        float xy[2 * 56];
+        for (int i = 0; i < n; i++)
+        {
+            const float a = 6.2831853f * i / n;
+            xy[2 * i] = cx + std::cos(a) * r;
+            xy[2 * i + 1] = cy + std::sin(a) * r;
+        }
+        canvas.FillPath(xy, n, c);
+    }
+
+    // A rounded rect as one smooth outline (float corners).
+    void FillRoundPath(Canvas &canvas, float x, float y, float w, float h, float rad, Color c)
+    {
+        rad = std::min(rad, std::min(w, h) / 2);
+        float xy[2 * 40];
+        int n = 0;
+        const int steps = rad < 3 ? 2 : rad < 9 ? 5 : 9;
+        const float cx[4] = { x + w - rad, x + rad, x + rad, x + w - rad }, cy[4] = { y + rad, y + rad, y + h - rad, y + h - rad };
+        for (int k = 0; k < 4; k++)
+            for (int i = 0; i <= steps; i++)
+            {
+                const float a = -1.5707963f * (k + (float)i / steps);
+                xy[2 * n] = cx[k] + std::cos(a) * rad;
+                xy[2 * n + 1] = cy[k] + std::sin(a) * rad;
+                n++;
+            }
+        canvas.FillPath(xy, n, c);
+    }
+
+    static Color MixTo(Color a, Color b, int t)
+    {
+        return Rgb((u8)(a.r + (b.r - a.r) * t / 255), (u8)(a.g + (b.g - a.g) * t / 255), (u8)(a.b + (b.b - a.b) * t / 255), a.a);
+    }
+
+    // The Alola button (the X menu's, and the battle's choices): the colour as a glossy raised
+    // pill with a darker lip, monstera leaves at its left end, a shine and a white rim; selected,
+    // a sun-gold ring that glides between buttons (tag `ringTag`).
+    void DrawAlolaPill(Canvas &canvas, const Rect &r, Color base, bool selected, bool enabled, u16 ringTag)
+    {
+        if (!enabled)
+            base = MixTo(base, Rgb(0x6E, 0x7A, 0x8C), 210);
+        const float rad = r.h / 2.0f;
+        const Color top = MixTo(base, Rgb(255, 255, 255), selected ? 110 : 80), bottom = MixTo(base, Rgb(0, 0, 0), 70);
+        FillRoundPath(canvas, (float)r.x, r.y + 2.0f, (float)r.w, (float)r.h, rad, MixTo(base, Rgb(0, 0, 0), 140));
+        if (!canvas.Gradient(r, r.h / 2, top, base, bottom))
+            FillRoundPath(canvas, (float)r.x, (float)r.y, (float)r.w, (float)r.h, rad, base);
+        const Rect saved = canvas.GetClip();
+        canvas.SetRoundClip(r, r.h / 2);
+        DrawMonstera(canvas, r.x - r.h * 0.05f, r.Bottom() + r.h * 0.12f, r.h * 0.95f, -0.75f, Rgb(255, 255, 255, enabled ? 0x50 : 0x24), Rgb(0, 0, 0, 0));
+        DrawMonstera(canvas, r.x - r.h * 0.2f, r.y + r.h * 0.2f, r.h * 0.8f, 0.25f, Rgb(255, 255, 255, enabled ? 0x34 : 0x18), Rgb(0, 0, 0, 0));
+        FillRoundPath(canvas, r.x + 3.0f, r.y + 1.5f, r.w - 6.0f, r.h * 0.42f, r.h * 0.21f, Rgb(255, 255, 255, 0x2C));
+        canvas.SetClip(saved);
+        canvas.StrokeRoundRect(r, r.h / 2, Rgb(255, 255, 255, selected ? 0xF0 : 0xB0), 1);
+        if (selected)
+        {
+            canvas.Tag(ringTag, 110);
+            canvas.StrokeRoundRect(Inset(r, -2), r.h / 2 + 2, SunGold, 2);
+        }
+    }
+
+    // A diamond (a square on its point), half-diagonal d, corners rounded by `round`.
+    void FillDiamond(Canvas &canvas, float cx, float cy, float d, float round, Color c)
+    {
+        float xy[2 * 4 * 6];
+        int n = 0;
+        round = std::max(0.0f, std::min(round, d * 0.5f));
+        for (int k = 0; k < 4; k++)
+        {
+            // Corner k at angle k*90 deg (right, down, left, up); the arc spans +-45 deg.
+            const float a = 1.5707963f * k;
+            const float px = cx + std::cos(a) * (d - round * 1.41421f), py = cy + std::sin(a) * (d - round * 1.41421f);
+            for (int i = 0; i <= 5; i++)
+            {
+                const float b = a - 0.7853982f + 1.5707963f * i / 5;
+                xy[2 * n] = px + std::cos(b) * round;
+                xy[2 * n + 1] = py + std::sin(b) * round;
+                n++;
+            }
+        }
+        canvas.FillPath(xy, n, c);
+    }
+
+    // The move category as a glyph of radius u: physical a burst, special rings, status a
+    // ring with a bar. `cut` is the colour under it.
+    void DrawCategoryGlyph(Canvas &canvas, float cx, float cy, float u, u8 category, Color ink, Color cut)
+    {
+        if (category == 1)
+        {
+            float xy[2 * 16];
+            for (int k = 0; k < 16; k++)
+            {
+                const float a = k * 0.3926991f - 1.5707963f, r = (k & 1) ? u * 0.48f : u * 1.08f;
+                xy[2 * k] = cx + std::cos(a) * r;
+                xy[2 * k + 1] = cy + std::sin(a) * r;
+            }
+            canvas.FillPath(xy, 16, ink);
+        }
+        else if (category == 2)
+        {
+            FillCircle(canvas, cx, cy, u, ink);
+            FillCircle(canvas, cx, cy, u * 0.68f, cut);
+            FillCircle(canvas, cx, cy, u * 0.38f, ink);
+        }
+        else
+        {
+            FillCircle(canvas, cx, cy, u, ink);
+            FillCircle(canvas, cx, cy, u * 0.74f, cut);
+            const float h = std::max(1.0f, u * 0.2f);
+            float xy[8] = { cx - u * 0.6f, cy - h, cx + u * 0.6f, cy - h, cx + u * 0.6f, cy + h, cx - u * 0.6f, cy + h };
+            canvas.FillPath(xy, 4, ink);
+        }
+    }
+
+    // A type's symbol (0 Normal ... 17 Fairy) as one or a few smooth shapes, centred at (cx, cy),
+    // about 2s across, for a tone-on-tone motif (owner, 4 Dec: the type symbol as a motif behind
+    // the colour). Shapes don't overlap, so a translucent colour stays even.
+    void DrawTypeGlyph(Canvas &canvas, u8 type, float cx, float cy, float s, Color c)
+    {
+        float xy[2 * 120];
+        int n = 0;
+        const auto P = [&](float x, float y) { if (n < 120) { xy[2 * n] = cx + x * s; xy[2 * n + 1] = cy + y * s; n++; } };
+        const auto flush = [&]() { if (n >= 3) canvas.FillPath(xy, n, c); n = 0; };
+        const auto arc = [&](float ox, float oy, float r, float a0, float a1, int steps) {
+            for (int i = 0; i <= steps; i++) { const float a = a0 + (a1 - a0) * i / steps; P(ox + std::cos(a) * r, oy + std::sin(a) * r); }
+        };
+        const float PI = 3.1415926f;
+        switch (type)
+        {
+        case 0:   // Normal: a ring
+            arc(0, 0, 1.0f, 0, 2 * PI, 36); arc(0, 0, 0.55f, 2 * PI, 0, 28); flush(); break;
+        case 1:   // Fighting: a fist, the knuckles' row over the hand
+            for (int k = 0; k < 4; k++) { arc(-0.66f + k * 0.44f, -0.42f, 0.24f, 0, 2 * PI, 14); flush(); }
+            P(-0.9f, -0.12f); P(0.9f, -0.12f); P(0.85f, 0.55f); P(0.45f, 0.95f); P(-0.5f, 0.95f); P(-0.9f, 0.5f); flush(); break;
+        case 2:   // Flying: a wing, three feathers
+            arc(-0.2f, 0.25f, 1.0f, -PI * 0.95f, -PI * 0.15f, 16);
+            P(0.55f, 0.05f); P(0.3f, 0.2f); P(0.42f, 0.42f); P(0.1f, 0.48f); P(0.12f, 0.75f); P(-0.25f, 0.68f); P(-0.6f, 0.8f); P(-1.05f, 0.35f); flush(); break;
+        case 3:   // Poison: a drop and two bubbles
+            P(0.0f, -1.0f); arc(0.0f, 0.15f, 0.6f, -PI * 0.2f, PI * 1.2f, 18); flush();
+            arc(0.72f, -0.45f, 0.22f, 0, 2 * PI, 12); flush(); arc(-0.72f, -0.1f, 0.16f, 0, 2 * PI, 10); flush(); break;
+        case 4:   // Ground: a hill over two layers of earth
+            P(-1.0f, 0.05f); P(-0.35f, -0.85f); P(0.1f, -0.3f); P(0.4f, -0.6f); P(1.0f, 0.05f); flush();
+            P(-1.0f, 0.22f); P(1.0f, 0.22f); P(0.85f, 0.5f); P(-0.85f, 0.5f); flush();
+            P(-0.75f, 0.66f); P(0.75f, 0.66f); P(0.6f, 0.92f); P(-0.6f, 0.92f); flush(); break;
+        case 5:   // Rock: a faceted stone
+            P(-0.35f, -0.95f); P(0.45f, -0.85f); P(0.95f, -0.15f); P(0.75f, 0.7f); P(-0.1f, 0.95f); P(-0.85f, 0.55f); P(-0.95f, -0.25f); flush(); break;
+        case 6:   // Bug: a beetle, its head apart from its shell
+            arc(0, 0.25f, 0.72f, 0, 2 * PI, 24); flush(); arc(0, -0.72f, 0.3f, 0, 2 * PI, 14); flush(); break;
+        case 7:   // Ghost: a dome with a wavy hem
+            arc(0, -0.2f, 0.75f, PI, 2 * PI, 18);
+            P(0.75f, 0.85f); P(0.5f, 0.6f); P(0.25f, 0.9f); P(0.0f, 0.62f); P(-0.25f, 0.9f); P(-0.5f, 0.6f); P(-0.75f, 0.85f); flush(); break;
+        case 8:   // Steel: a hex nut
+            for (int k = 0; k <= 6; k++) { const float a = PI / 6 + k * PI / 3; P(std::cos(a), std::sin(a)); }
+            arc(0, 0, 0.45f, 2 * PI, 0, 24); flush(); break;
+        case 9:   // Fire: a flame with a flick
+            P(0.05f, -1.0f); P(0.35f, -0.55f); P(0.6f, -0.65f); arc(0.0f, 0.3f, 0.68f, -PI * 0.2f, PI * 1.15f, 20); P(-0.45f, -0.35f); P(-0.2f, -0.3f); flush(); break;
+        case 10:  // Water: a drop
+            P(0.0f, -1.0f); arc(0.0f, 0.3f, 0.66f, -PI * 0.15f, PI * 1.15f, 22); flush(); break;
+        case 11:  // Grass: a leaf
+            for (int i = 0; i <= 14; i++) { const float t = (float)i / 14; P(-0.85f + 1.7f * t, 0.75f - 1.5f * t + std::sin(PI * t) * -0.45f); }
+            for (int i = 13; i >= 1; i--) { const float t = (float)i / 14; P(-0.85f + 1.7f * t, 0.75f - 1.5f * t + std::sin(PI * t) * 0.45f); }
+            flush(); break;
+        case 12:  // Electric: a bolt
+            P(0.2f, -1.0f); P(-0.62f, 0.12f); P(-0.06f, 0.12f); P(-0.26f, 1.0f); P(0.62f, -0.18f); P(0.06f, -0.18f); P(0.3f, -1.0f); flush(); break;
+        case 13:  // Psychic: an eye, its pupil open
+            for (int i = 0; i <= 16; i++) { const float t = (float)i / 16; P(-1.0f + 2.0f * t, -std::sin(PI * t) * 0.62f); }
+            for (int i = 15; i >= 1; i--) { const float t = (float)i / 16; P(-1.0f + 2.0f * t, std::sin(PI * t) * 0.62f); }
+            P(-1.0f, 0.0f); arc(0, 0, 0.3f, PI, -PI, 18); flush(); break;
+        case 14:  // Ice: a six-armed snowflake star
+            for (int k = 0; k < 12; k++) { const float a = -PI / 2 + k * PI / 6, r = (k & 1) ? 0.28f : 1.0f; P(std::cos(a) * r, std::sin(a) * r); }
+            flush(); break;
+        case 15:  // Dragon: a curved horn
+            arc(0.25f, 0.35f, 0.75f, PI * 0.95f, PI * 1.9f, 14); P(0.6f, -0.9f); arc(0.3f, 0.3f, 0.42f, PI * 1.8f, PI * 0.9f, 12); flush(); break;
+        case 16:  // Dark: a crescent moon
+            arc(0, 0, 0.95f, PI * 0.3f, PI * 1.7f, 26); arc(0.42f, 0, 0.72f, PI * 1.62f, PI * 0.38f, 22); flush(); break;
+        default:  // Fairy: a four-point sparkle
+            for (int k = 0; k < 8; k++) { const float a = -PI / 2 + k * PI / 4, r = (k & 1) ? 0.3f : 1.0f; P(std::cos(a) * r, std::sin(a) * r); }
+            flush(); break;
+        }
+    }
+
+    // A hibiscus: five broad, slightly ruffled petals in one outline, then the throat.
+    void DrawHibiscus(Canvas &canvas, float cx, float cy, float r, float rot, Color petal, Color throat)
+    {
+        static const int N = 200;
+        float xy[2 * N];
+        for (int i = 0; i < N; i++)
+        {
+            const float t = 6.2831853f * i / N;
+            const float lobe = 0.5f + 0.5f * std::cos(5.0f * t);            // 1 at a petal's middle
+            const float k = 0.50f + 0.50f * std::pow(lobe, 0.35f)           // broad, round petals
+                            + 0.018f * std::sin(35.0f * t) * lobe;          // a soft ruffle at the rim
+            xy[2 * i] = cx + std::cos(t + rot) * r * k;
+            xy[2 * i + 1] = cy + std::sin(t + rot) * r * k;
+        }
+        canvas.FillPath(xy, N, petal);
+        if (throat.a == 0)
+            return;
+        static const int M = 80;
+        for (int i = 0; i < M; i++)
+        {
+            const float t = 6.2831853f * i / M;
+            const float k = 0.20f + 0.14f * std::pow(0.5f + 0.5f * std::cos(5.0f * t), 2.0f);
+            xy[2 * i] = cx + std::cos(t + rot) * r * k;
+            xy[2 * i + 1] = cy + std::sin(t + rot) * r * k;
+        }
+        canvas.FillPath(xy, M, throat);
+        // The stamen, reaching out between two petals, with its tip.
+        const float a = rot + 0.6283185f, sx = cx + std::cos(a) * r * 0.78f, sy = cy + std::sin(a) * r * 0.78f;
+        canvas.Line(cx, cy, sx, sy, std::max(1.2f, r * 0.035f), throat);
+        FillCircle(canvas, sx, sy, std::max(1.5f, r * 0.06f), throat);
+    }
+
+    // A monstera leaf, pointing along `rot`: a broad heart-shaped blade with the deep splits
+    // from its edge, as one outline, and its midrib cut through in `rib` (alpha 0: none).
+    void DrawMonstera(Canvas &canvas, float cx, float cy, float r, float rot, Color leaf, Color rib)
+    {
+        float xy[2 * 200];
+        int n = 0;
+        const float cr = std::cos(rot), sr = std::sin(rot);
+        const auto put = [&](float u, float side, float scale) {
+            // The blade: wide by the stem lobes, narrowing to the tip.
+            const float half = 0.62f * std::sin(3.1415926f * std::pow(std::max(0.0f, std::min(u, 1.0f)), 0.8f)) * (1.0f - 0.25f * u);
+            const float lx = (-0.15f + 1.15f * u) * r, ly = side * half * scale * r;
+            xy[2 * n] = cx + lx * cr - ly * sr;
+            xy[2 * n + 1] = cy + lx * sr + ly * cr;
+            n++;
+        };
+        // Four splits a side, along the veins: from the edge most of the way in, the inner
+        // end nearer the stem. The left side's are offset, as on a real leaf.
+        static const float CutsR[4] = { 0.24f, 0.40f, 0.56f, 0.72f }, CutsL[4] = { 0.31f, 0.47f, 0.63f, 0.79f };
+        const int Steps = std::max(12, std::min(70, (int)(r * 0.9f)));   // fewer points on small leaves
+        for (int pass = 0; pass < 2; pass++)
+        {
+            const float side = pass == 0 ? 1.0f : -1.0f;
+            const float *cuts = pass == 0 ? CutsR : CutsL;
+            for (int j = 0; j <= Steps; j++)
+            {
+                const float u = pass == 0 ? (float)j / Steps : 1.0f - (float)j / Steps;
+                const float prev = pass == 0 ? (float)(j - 1) / Steps : 1.0f - (float)(j - 1) / Steps;
+                if (j > 0)
+                    for (int k = 0; k < 4; k++)
+                    {
+                        const float c = cuts[pass == 0 ? k : 3 - k];
+                        if ((pass == 0 && c > prev && c <= u) || (pass == 1 && c < prev && c >= u))
+                        {
+                            const float d = pass == 0 ? 0.014f : -0.014f;
+                            put(c - d, side, 1.0f);
+                            put(c - 0.07f, side, 0.24f);
+                            put(c + d, side, 1.0f);
+                        }
+                    }
+                put(u, side, 1.0f);
+            }
+        }
+        canvas.FillPath(xy, n, leaf);
+        if (rib.a != 0)
+            canvas.Line(cx - 0.1f * r * cr, cy - 0.1f * r * sr, cx + 0.95f * r * cr, cy + 0.95f * r * sr,
+                        std::max(1.0f, r * 0.03f), rib);
+    }
+
+    // A plumeria: five pinwheel petals, each a smooth teardrop, around a warm heart.
+    void DrawPlumeria(Canvas &canvas, float cx, float cy, float r, float rot, Color petal, Color heart)
+    {
+        static const int N = 40;
+        float xy[2 * N];
+        for (int k = 0; k < 5; k++)
+        {
+            const float a = rot + k * 1.2566371f;
+            const float ca = std::cos(a), sa = std::sin(a);
+            for (int i = 0; i < N; i++)
+            {
+                const float t = 6.2831853f * i / N;
+                // A teardrop from the centre outwards, its wide end leaning sideways (the pinwheel).
+                const float px = (0.5f - 0.5f * std::cos(t)) * r;
+                const float py = std::sin(t) * r * 0.34f * (0.35f + 0.65f * (0.5f - 0.5f * std::cos(t))) + px * 0.18f;
+                xy[2 * i] = cx + px * ca - py * sa;
+                xy[2 * i + 1] = cy + px * sa + py * ca;
+            }
+            canvas.FillPath(xy, N, petal);
+        }
+        if (heart.a != 0)
+            FillCircle(canvas, cx, cy, r * 0.2f, heart);
+    }
+
+    // The menu backdrop: a bright Alola lagoon under a warm sky haze, and a few big motifs
+    // (owner, 4 Dec: "one big flower ... or 2 or 3 big flowers ... one really strong one for each
+    // section"; no small line art). They bleed off the panel's edges, tone-on-tone, and sit in
+    // its corners so the middle, where the text is, stays clear.
+    static bool MenuBackdrop(Canvas &canvas, const Rect &r, s32 radius, u8 alpha)
+    {
+        if (r.h < 150 || r.w < 120)   // whole menus and the X menu's dock (all sizes); cards and pop-ups stay navy
+            return false;
+        if (!canvas.Gradient(r, radius, Rgb(0x2A, 0xB3, 0xC9, alpha), Rgb(0x16, 0x84, 0xBC, alpha), Rgb(0x15, 0x4F, 0x99, alpha)))
+            return false;
+        const Rect saved = canvas.GetClip();
+        canvas.SetRoundClip(r, radius);
+        // A soft sunlit band near the top.
+        canvas.Gradient(Rect{ r.x, r.y, r.w, r.h / 3 }, 0, Rgb(0xFF, 0xE9, 0xB0, 0x22),
+                        Rgb(0xFF, 0xE9, 0xB0, 0x0A), Rgb(0xFF, 0xE9, 0xB0, 0x00));
+        const float m = (float)std::min(r.w, r.h);
+        const float L = (float)r.x, T = (float)r.y, R = (float)r.Right(), B = (float)r.Bottom();
+        (void)T;
+        // Pale lagoon-green monstera leaves rising from the lower left corner, one behind the other.
+        DrawMonstera(canvas, L - m * 0.08f, B + m * 0.10f, m * 0.70f, -1.0f, Rgb(0xA6, 0xF4, 0xEA, 0x30), Rgb(0, 0, 0, 0));
+        DrawMonstera(canvas, L - m * 0.12f, B - m * 0.12f, m * 0.52f, -0.30f, Rgb(0xA6, 0xF4, 0xEA, 0x22), Rgb(0, 0, 0, 0));
+        // The big hibiscus, its heart past the lower right corner: the panel's one strong motif.
+        DrawHibiscus(canvas, R + m * 0.02f, B + m * 0.04f, m * 0.62f, 0.35f, Rgb(0xFF, 0xFF, 0xFF, 0x4C),
+                     Rgb(0xFF, 0xFF, 0xFF, 0x40));
+        // A plumeria beside it, smaller, to balance it.
+        DrawPlumeria(canvas, R - m * 0.50f, B - m * 0.08f, m * 0.20f, 0.4f, Rgb(0xFF, 0xFF, 0xFF, 0x48),
+                     Rgb(0xFF, 0xD8, 0x6A, 0x70));
+        canvas.SetClip(saved);
+        return true;
+    }
+
     void DrawSurface(Canvas &canvas, const Rect &r, s32 radius)
     {
         canvas.Shadow(r, radius);
-        canvas.FillRoundRect(r, radius, SurfaceFill);
+        if (!MenuBackdrop(canvas, r, radius, 0xEC))
+            canvas.FillRoundRect(r, radius, SurfaceFill);
         if (radius > 0)
             canvas.StrokeRoundRect(r, radius, SurfaceEdge, 1);
     }
@@ -272,7 +598,8 @@ namespace Theme
     void DrawSolidSurface(Canvas &canvas, const Rect &r, s32 radius)
     {
         canvas.Shadow(r, radius);
-        canvas.FillRoundRect(r, radius, Rgb(SurfaceFill.r, SurfaceFill.g, SurfaceFill.b, 0xFF));
+        if (!MenuBackdrop(canvas, r, radius, 0xFF))
+            canvas.FillRoundRect(r, radius, Rgb(SurfaceFill.r, SurfaceFill.g, SurfaceFill.b, 0xFF));
         if (radius > 0)
             canvas.StrokeRoundRect(r, radius, SurfaceEdge, 1);
     }
@@ -665,6 +992,108 @@ namespace Theme
             }
         }
         return out;
+    }
+
+    void DrawCategoryPill(Canvas &canvas, const Rect &r, u8 category)
+    {
+        static const Color fills[3] = { Rgb(0x8C, 0x96, 0xA6), Rgb(0xF2, 0x6A, 0x2A), Rgb(0x3A, 0x78, 0xE0) };
+        const Color fill = fills[category < 3 ? category : 0];
+        const s32 rad = r.h / 2;
+        canvas.FillRoundRect(r, rad, fill);
+        // A soft light top half and a thin rim: the glossy look of the type plates.
+        canvas.FillRoundRect(Rect{ r.x + 2, r.y + 1, r.w - 4, r.h / 2 - 1 }, rad - 2, Rgb(0xFF, 0xFF, 0xFF, 0x30));
+        canvas.StrokeRoundRect(r, rad, Rgb(0x00, 0x00, 0x00, 0x40), 1);
+        const float cx = r.x + r.w / 2.0f, cy = r.y + r.h / 2.0f, u = (r.h - 4) / 2.0f;
+        const Color ink = Rgb(0xFF, 0xFF, 0xFF);
+        if (category == 1)
+        {
+            // Physical: an eight-point burst.
+            for (int k = 0; k < 8; k++)
+            {
+                const float a = k * 0.785398f, b = a + 0.392699f, c2 = a - 0.392699f;
+                canvas.FillTriangle(cx + std::cos(a) * u * 1.15f, cy + std::sin(a) * u * 1.15f,
+                                    cx + std::cos(b) * u * 0.45f, cy + std::sin(b) * u * 0.45f,
+                                    cx + std::cos(c2) * u * 0.45f, cy + std::sin(c2) * u * 0.45f, ink);
+            }
+            canvas.FillRoundRect(Rect{ (s32)(cx - u * 0.5f), (s32)(cy - u * 0.5f), (s32)(u + 0.5f), (s32)(u + 0.5f) },
+                                 (s32)(u * 0.5f), ink);
+        }
+        else if (category == 2)
+        {
+            // Special: rings.
+            const s32 d1 = (s32)(u * 2.2f), d2 = (s32)(u * 1.5f), d3 = (s32)(u * 0.8f);
+            canvas.FillRoundRect(Rect{ (s32)(cx - d1 / 2.0f), (s32)(cy - d1 / 2.0f), d1, d1 }, d1 / 2, ink);
+            canvas.FillRoundRect(Rect{ (s32)(cx - d2 / 2.0f), (s32)(cy - d2 / 2.0f), d2, d2 }, d2 / 2, fill);
+            canvas.FillRoundRect(Rect{ (s32)(cx - d3 / 2.0f), (s32)(cy - d3 / 2.0f), d3, d3 }, d3 / 2, ink);
+        }
+        else
+        {
+            // Status: a ring with a bar through it (nothing square poking out of the circle).
+            const s32 d = (s32)(u * 2.1f);
+            const Rect c{ (s32)(cx - d / 2.0f), (s32)(cy - d / 2.0f), d, d };
+            canvas.FillRoundRect(c, d / 2, ink);
+            canvas.FillRoundRect(Rect{ c.x + 2, c.y + 2, d - 4, d - 4 }, (d - 4) / 2, fill);
+            canvas.FillRoundRect(Rect{ c.x + 3, (s32)cy - 1, d - 6, 2 }, 1, ink);
+        }
+    }
+
+    s32 StatusPillWidth(const std::string &label)
+    {
+        return label.empty() ? 0 : std::max<s32>(28, MeasureText(label, TextSize::Small) + 12);
+    }
+
+    s32 DrawStatusPill(Canvas &canvas, const std::string &label, s32 x, s32 y, s32 h)
+    {
+        if (label.empty())
+            return 0;
+        h = std::max<s32>(h, 13);
+        // The game's colours; dark letters on the light ones (PAR, FRZ).
+        Color bg = Rgb(0x8A, 0x97, 0xA8), fg = WindowText;
+        if (label == "PAR")      { bg = Rgb(0xE8, 0xBE, 0x1C); fg = Rgb(0x2A, 0x22, 0x08); }
+        else if (label == "FRZ") { bg = Rgb(0x6C, 0xD4, 0xF0); fg = Rgb(0x0B, 0x2A, 0x3A); }
+        else if (label == "BRN") bg = Rgb(0xE8, 0x5A, 0x48);
+        else if (label == "PSN") bg = Rgb(0x9B, 0x52, 0xD0);
+        else if (label == "FNT") bg = Rgb(0xC0, 0x3A, 0x3A);
+        const Rect pill = { x, y, StatusPillWidth(label), h };
+        canvas.FillRoundRect(pill, h / 2, bg);
+        TextStyle st;
+        st.size = TextSize::Small;
+        st.color = fg;
+        DrawPillText(canvas, label, pill, st);
+        return pill.w;
+    }
+
+    s32 PokerusMarkWidth(u8 pokerus, s32 h)
+    {
+        h = std::max<s32>(h, 13);
+        if ((pokerus & 0x0F) != 0) return std::max<s32>(34, MeasureText("PKRS", TextSize::Small) + 12);
+        if ((pokerus & 0xF0) != 0) return h - 3;
+        return 0;
+    }
+
+    s32 DrawPokerusMark(Canvas &canvas, u8 pokerus, s32 x, s32 y, s32 h)
+    {
+        h = std::max<s32>(h, 13);
+        const s32 w = PokerusMarkWidth(pokerus, h);
+        if (w == 0)
+            return 0;
+        const Color pink = Rgb(0xE0, 0x5A, 0xB0);
+        if ((pokerus & 0x0F) != 0)
+        {
+            const Rect pill = { x, y, w, h };
+            canvas.FillRoundRect(pill, h / 2, pink);
+            TextStyle st;
+            st.size = TextSize::Small;
+            st.color = WindowText;
+            DrawPillText(canvas, "PKRS", pill, st);
+        }
+        else
+        {
+            const s32 d = h - 3;
+            canvas.FillRoundRect(Rect{ x, y + 1, d, d }, d / 2, pink);
+            canvas.FillRoundRect(Rect{ x + d / 2 - 2, y + 1 + d / 2 - 2, 4, 4 }, 2, WindowText);
+        }
+        return w;
     }
 
     s32 DrawPillText(Canvas &canvas, const std::string &text, const Rect &pill, TextStyle style)

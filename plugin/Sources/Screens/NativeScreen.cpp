@@ -43,10 +43,9 @@ namespace OneScreen
         // the host instead of a line per pixel row).
         if (UI::Theme::Modern(canvas))
         {
-            UI::Theme::DrawSurface(canvas, area, 14);
-            // Solid: the game's own screen under it (its description box, its texts) showed through.
-            canvas.FillRoundRect(area, 14, UI::Rgb(0x0E, 0x1B, 0x2E, 0xFF));
-            canvas.StrokeRoundRect(area, 14, UI::Theme::SurfaceEdge, 1);
+            // Solid (the game's own screen under it showed through), and since 4 Dec the menus'
+            // Alola lagoon with its flowers, like Party and the Bag, not plain navy.
+            UI::Theme::DrawSolidSurface(canvas, area, 14);
             return;
         }
         // Row averages of the game's empty recorder, every 16 px of its 240.

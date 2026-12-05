@@ -47,6 +47,7 @@
 #include "UI/Assets.hpp"
 #include "UI/ScreenBuffer.hpp"
 #include "Settings.hpp"
+#include "ShinyOdds.hpp"
 #include "SettingsFile.hpp"
 #include "Shot.hpp"
 #include "UI/Device.hpp"
@@ -162,6 +163,15 @@ namespace CTRPluginFramework
         if (File::Exists(SettingsPath) != 1)
         {
             text = OneScreen::DefaultSettingsText();
+            // A lighter phone (the app leaves /stars-light-device on the SD card for a GPU below the
+            // Thor's class): the game's own 30 fps by default, since the 60 fps overworld doubles the
+            // game's work and mid-range phones ran it slowly (owner, 4 Dec). A file the player has
+            // already keeps their choice.
+            if (File::Exists("/stars-light-device") == 1)
+            {
+                text = OneScreen::SetIniValue(text, "display", "fps60", "off");
+                WriteLog("settings: lighter device, fps60 off by default", false);
+            }
             File file;
             if (File::Open(file, SettingsPath, File::WRITE | File::CREATE | File::TRUNCATE | File::SYNC) == File::SUCCESS)
             {
@@ -311,9 +321,24 @@ namespace CTRPluginFramework
     }
 
     static void OptionsBattleSize(OneScreen::BattleSize size) { SetBattleSize(size); }
+    // X menu > Options > Menu Size: kept in the settings in use and saved.
+    static void OptionsMenuSize(OneScreen::MenuSize size)
+    {
+        OneScreen::Settings settings = OneScreen::GetSettings();
+        settings.menuSize = size;
+        OneScreen::SetSettings(settings);
+        const char *name = OneScreen::MenuSizeName(size);
+        WriteLog(std::string("menu size: ") + name, false);
+        std::string text;
+        SaveSetting("display", "menu_size", name, text);
+    }
     static struct InstallOptionsHandler
     {
-        InstallOptionsHandler() { OneScreen::g_optionsSetBattleSize = OptionsBattleSize; }
+        InstallOptionsHandler()
+        {
+            OneScreen::g_optionsSetBattleSize = OptionsBattleSize;
+            OneScreen::g_optionsSetMenuSize = OptionsMenuSize;
+        }
     } s_installOptionsHandler;
 
     static void SaveSpeedSetting(const std::string &key, const std::string &value)
@@ -751,8 +776,9 @@ namespace CTRPluginFramework
                         : line == "partybar off" ? OneScreen::PartyBarMode::Off : OneScreen::PartyBarMode::Menu);
         else if (line == "typebadges full" || line == "typebadges quiet")
             OneScreen::BattleScreenSetFullTypeBadges(line == "typebadges full");
-        else if (line == "battlesize small" || line == "battlesize medium" || line == "battlesize minimal")
+        else if (line == "battlesize small" || line == "battlesize medium" || line == "battlesize minimal" || line == "battlesize extrasmall")
             SetBattleSize(line == "battlesize small" ? OneScreen::BattleSize::Small
+                          : line == "battlesize extrasmall" ? OneScreen::BattleSize::ExtraSmall
                           : line == "battlesize minimal" ? OneScreen::BattleSize::Minimal : OneScreen::BattleSize::Medium);
         else if (line == "fps60")
             WriteLog(OneScreen::Fps60Status(), false);
@@ -1159,6 +1185,37 @@ namespace CTRPluginFramework
             OneScreen::CursorSetTouching(true);
         else if (line == "touch off")
             OneScreen::CursorSetTouching(false);
+        else if (line.compare(0, 12, "speakertest ") == 0)
+            OneScreen::DialogueSpeakerTest(line.substr(12));
+        else if (std::sscanf(line.c_str(), "codepatch %x %x", &a, &b) == 2)
+        {
+            // Test only: write one code word and drop the JIT's compiled copies.
+            u32 old = 0;
+            Process::Read32(a, old);
+            Process::Patch(a, b);
+            __asm__ volatile("svc 0x94" ::: "r0", "memory");
+            WriteLog(Utils::Format("codepatch %08lX: %08lX -> %08lX", (unsigned long)a, (unsigned long)old, (unsigned long)b), false);
+        }
+        else if (line == "shinytest force" || line == "shinytest normal")
+        {
+            // Test only: every PID roll comes out shiny, or back to the settings' odds.
+            OneScreen::ShinyOddsForce(line == "shinytest force");
+            WriteLog(std::string("shinytest: ") + line.substr(10), false);
+        }
+        else if (line == "shinyodds")
+            WriteLog(OneScreen::ShinyOddsStatus(), false);
+        else if (line == "menusize medium" || line == "menusize small" || line == "menusize minimal")
+            OptionsMenuSize(line == "menusize small" ? OneScreen::MenuSize::Small
+                            : line == "menusize minimal" ? OneScreen::MenuSize::Minimal : OneScreen::MenuSize::Medium);
+        else if (line == "marks off")
+            OneScreen::SetMarksTest(0xFF, 0xFF);
+        else if (std::sscanf(line.c_str(), "marks %x %x", &a, &b) == 2)
+        {
+            // Test only: every party / battle Pokémon shows this status (1 PAR ... 5 PSN, 0 none)
+            // and Pokérus byte (0x11 infected, 0x10 cured), to check the pills by eye.
+            OneScreen::SetMarksTest(a, b);
+            WriteLog(Utils::Format("marks: status %x pokerus %02x", a, b), false);
+        }
         else if (std::sscanf(line.c_str(), "tap %u", &a) == 1)
             OneScreen::CursorTap(a);
         else if (line == "panel cycle")
@@ -1524,6 +1581,40 @@ namespace CTRPluginFramework
                     WriteLog(Utils::Format("edge blur: 0x42F33C reads %08lX, left alone", (unsigned long)word), false);
                 s_edgeApplied = wantOff;
             }
+            // Stars Deluxe (owner + hex, 4 Dec): the postgame Cosmog becomes Lunala, so one save can
+            // hold both legends. Cosmoem's evolution (method 36, "level up in a version") checks the
+            // game version against each entry's version: v1.2 0x4AE3F4 "beq true" (0A000013) after
+            // that compare; "bne" (1A000013) takes the other version's entry, Lunala. Only Cosmoem
+            // uses method 36, and the story Cosmog becomes Solgaleo by an event, not this check.
+            static bool s_lunalaApplied = false;
+            if (!s_lunalaApplied)
+            {
+                u32 word = 0;
+                if (Process::Read32(0x4AE3F4, word) && word == 0x0A000013)
+                {
+                    Process::Patch(0x4AE3F4, 0x1A000013);
+                    WriteLog("cosmoem: evolves into Lunala (0x4AE3F4 bne)", false);
+                }
+                else
+                    WriteLog(Utils::Format("cosmoem: 0x4AE3F4 reads %08lX, left alone", (unsigned long)word), false);
+                s_lunalaApplied = true;
+            }
+            // Stars Deluxe (owner, 4 Dec): shiny odds from the settings, the old lock gone (ShinyOdds).
+            OneScreen::ShinyOddsSet(OneScreen::GetSettings().shinyOdds);
+            {
+                // The Shiny Charm (key item 632), checked about once a second.
+                static u32 s_charmTick = 0;
+                if (++s_charmTick >= 60)
+                {
+                    s_charmTick = 0;
+                    const OneScreen::BagState bag = OneScreen::ReadBag();
+                    bool charm = false;
+                    for (u32 i = 0; bag.valid && i < bag.capacity[(int)OneScreen::Pocket::KeyItems] && !charm; i++)
+                        charm = OneScreen::ReadBagSlot(bag, OneScreen::Pocket::KeyItems, i).item == 632;
+                    if (bag.valid)
+                        OneScreen::ShinyOddsSetCharm(charm);
+                }
+            }
             OneScreen::Fps60SetPlayerSteady(OneScreen::GetSettings().fps60PlayerSteady);
             const std::string fpsLog = OneScreen::Fps60Update(OneScreen::GetSettings().fps60, scene, fieldState);
             if (!fpsLog.empty())
@@ -1632,8 +1723,11 @@ namespace CTRPluginFramework
     static MenuEntry *s_textEntry = nullptr;
     static MenuEntry *s_speedEntry = nullptr;
 
+    static MenuEntry *s_shinyEntry = nullptr;
     static void RefreshMenuNames(void)
     {
+        if (s_shinyEntry != nullptr)
+            s_shinyEntry->Name() = Utils::Format("Shiny odds: 1/%u", OneScreen::GetSettings().shinyOdds);
         const auto &settings = OneScreen::GetSettings();
         if (s_textEntry)
             s_textEntry->Name() = std::string("Instant text: ") + (settings.instantText ? "on" : "off");
@@ -1649,6 +1743,7 @@ namespace CTRPluginFramework
         if (s_battleSizeEntry != nullptr)
             s_battleSizeEntry->Name() = std::string("Battle size: ")
                 + (OneScreen::GetSettings().battleSize == OneScreen::BattleSize::Small ? "Small"
+                   : OneScreen::GetSettings().battleSize == OneScreen::BattleSize::ExtraSmall ? "Extra Small"
                    : OneScreen::GetSettings().battleSize == OneScreen::BattleSize::Minimal ? "Minimal" : "Medium");
         if (s_partyBarEntry != nullptr)
         {
@@ -1656,6 +1751,51 @@ namespace CTRPluginFramework
             s_partyBarEntry->Name() = std::string("Party bar: ")
                 + (mode == OneScreen::PartyBarMode::Always ? "Always" : mode == OneScreen::PartyBarMode::Off ? "Off" : "Choosing a command");
         }
+    }
+
+    // Stars Deluxe is not active (an unsupported title or version, or code that doesn't match:
+    // no v1.2 update): a card in the app's HD layer and on-screen notices for a minute. The card
+    // also ends the app's title cover (on its own the notices stayed hidden under it: Windows
+    // tester without the update, 4 Dec).
+    static void ShowNotActive(const char *const lines[3])
+    {
+        // Also as a card in the app's HD layer: the app covers the game with its title until the
+        // plugin shows something, so on their own these notices were hidden for the cover's
+        // full minute (alpha.1 tester whose game had no v1.2 update). A shown card ends it.
+        static int s_unsupportedCard = 0;
+        int card = 0;   // the card's slot + 1
+        // Recorded at once: the app picks it up whenever it finds the plugin's display list.
+        OneScreen::UI::Record::Init();
+        {
+            namespace R = OneScreen::UI::Record;
+            const OneScreen::UI::Rect area = { 30, 66, 340, 108 };
+            const int slot = R::Begin(&s_unsupportedCard, area, 14);
+            if (slot >= 0)
+            {
+                const OneScreen::UI::Color none = OneScreen::UI::Rgb(0, 0, 0, 0);
+                R::Shadow(slot, area, 14);
+                R::FillRect(slot, area, 14, OneScreen::UI::Rgb(0x0E, 0x1B, 0x2E, 0xF2));
+                R::StrokeRect(slot, area, 14, OneScreen::UI::Rgb(0xF2, 0x6B, 0x5B), 2);
+                R::Text(slot, lines[0], area.x + 14, area.y + 14, area.w - 28, 22, OneScreen::UI::Rgb(0xFF, 0xD8, 0x6A), none, R::FontSystem);
+                R::Text(slot, lines[1], area.x + 14, area.y + 50, area.w - 28, 17, OneScreen::UI::Rgb(0xFF, 0xFF, 0xFF), none, R::FontSystem);
+                R::Text(slot, lines[2], area.x + 14, area.y + 74, area.w - 28, 17, OneScreen::UI::Rgb(0xC8, 0xD4, 0xE8), none, R::FontSystem);
+                R::Present(slot, 1);
+                card = slot + 1;
+            }
+        }
+        // The app shows a layer only while it keeps being presented (normally every frame).
+        for (int round = 0; round < 10; round++)
+        {
+            for (int i = 0; i < 3; i++)
+                OSD::Notify(lines[i]);
+            for (int tick = 0; tick < 120; tick++)
+            {
+                if (card) OneScreen::UI::Record::Present(card - 1, 1);
+                Sleep(Milliseconds(50));
+            }
+        }
+        if (card)
+            OneScreen::UI::Record::Hide(&s_unsupportedCard);
     }
 
     static bool OnMenuOpening(void)
@@ -1687,11 +1827,30 @@ namespace CTRPluginFramework
         RefreshMenuNames();
     }
 
+    static const unsigned ShinyChoices[6] = { 8192, 4096, 2048, 1365, 1024, 512 };
+    static void CycleShinyOdds(MenuEntry *entry)
+    {
+        (void)entry;
+        OneScreen::Settings settings = OneScreen::GetSettings();
+        int at = 0;
+        for (int i = 0; i < 6; i++)
+            if (ShinyChoices[i] == settings.shinyOdds) at = i;
+        settings.shinyOdds = ShinyChoices[(at + 1) % 6];
+        OneScreen::SetSettings(settings);
+        OneScreen::ShinyOddsSet(settings.shinyOdds);
+        std::string text;
+        SaveSetting("display", "shiny_odds", std::to_string(settings.shinyOdds), text);
+        WriteLog(Utils::Format("shiny odds: 1/%u", settings.shinyOdds), false);
+        if (s_shinyEntry != nullptr)
+            s_shinyEntry->Name() = Utils::Format("Shiny odds: 1/%u", settings.shinyOdds);
+    }
+
     static void ToggleBattleSize(MenuEntry *entry)
     {
         const OneScreen::BattleSize now = OneScreen::GetSettings().battleSize;
         SetBattleSize(now == OneScreen::BattleSize::Medium ? OneScreen::BattleSize::Small
-                      : now == OneScreen::BattleSize::Small ? OneScreen::BattleSize::Minimal : OneScreen::BattleSize::Medium);
+                      : now == OneScreen::BattleSize::Small ? OneScreen::BattleSize::ExtraSmall
+                      : now == OneScreen::BattleSize::ExtraSmall ? OneScreen::BattleSize::Minimal : OneScreen::BattleSize::Medium);
         RefreshMenuNames();
     }
 
@@ -1792,6 +1951,9 @@ namespace CTRPluginFramework
         s_textEntry = new MenuEntry("Instant text", nullptr, ToggleInstantText,
             "Toggle instant typing. Page ends still need a press. Saved to usum-onescreen.ini.");
         menu += s_textEntry;
+        s_shinyEntry = new MenuEntry("Shiny odds", nullptr, CycleShinyOdds,
+                                     "Shiny odds per roll: 1/8192, 1/4096 (the game's), 1/2048, 1/1365 (the Shiny Charm's), 1/1024, 1/512. The Shiny Charm and SOS chains still add their rolls.");
+        menu += s_shinyEntry;
         s_speedEntry = new MenuEntry("Battle speed", nullptr, CycleBattleSpeed,
             "Cycle Normal, Fast, Instant for message waits and HP/EXP bars. Saved to usum-onescreen.ini.");
         menu += s_speedEntry;
@@ -1838,43 +2000,7 @@ namespace CTRPluginFramework
                 ultraSun || ultraMoon ? "Install the update in the app, then start the game again."
                                       : "This game runs without Stars Deluxe.",
             };
-            // Also as a card in the app's HD layer: the app covers the game with its title until the
-            // plugin shows something, so on their own these notices were hidden for the cover's
-            // full minute (alpha.1 tester whose game had no v1.2 update). A shown card ends it.
-            static int s_unsupportedCard = 0;
-            int card = 0;   // the card's slot + 1
-            // Recorded at once: the app picks it up whenever it finds the plugin's display list.
-            OneScreen::UI::Record::Init();
-            {
-                namespace R = OneScreen::UI::Record;
-                const OneScreen::UI::Rect area = { 30, 66, 340, 108 };
-                const int slot = R::Begin(&s_unsupportedCard, area, 14);
-                if (slot >= 0)
-                {
-                    const OneScreen::UI::Color none = OneScreen::UI::Rgb(0, 0, 0, 0);
-                    R::Shadow(slot, area, 14);
-                    R::FillRect(slot, area, 14, OneScreen::UI::Rgb(0x0E, 0x1B, 0x2E, 0xF2));
-                    R::StrokeRect(slot, area, 14, OneScreen::UI::Rgb(0xF2, 0x6B, 0x5B), 2);
-                    R::Text(slot, lines[0], area.x + 14, area.y + 14, area.w - 28, 22, OneScreen::UI::Rgb(0xFF, 0xD8, 0x6A), none, R::FontSystem);
-                    R::Text(slot, lines[1], area.x + 14, area.y + 50, area.w - 28, 17, OneScreen::UI::Rgb(0xFF, 0xFF, 0xFF), none, R::FontSystem);
-                    R::Text(slot, lines[2], area.x + 14, area.y + 74, area.w - 28, 17, OneScreen::UI::Rgb(0xC8, 0xD4, 0xE8), none, R::FontSystem);
-                    R::Present(slot, 1);
-                    card = slot + 1;
-                }
-            }
-            // The app shows a layer only while it keeps being presented (normally every frame).
-            for (int round = 0; round < 10; round++)
-            {
-                for (const char *line : lines)
-                    OSD::Notify(line);
-                for (int tick = 0; tick < 120; tick++)
-                {
-                    if (card) OneScreen::UI::Record::Present(card - 1, 1);
-                    Sleep(Milliseconds(50));
-                }
-            }
-            if (card)
-                OneScreen::UI::Record::Hide(&s_unsupportedCard);
+            ShowNotActive(lines);
             // The plain game needs its bottom screen (the name keyboard at New Game, the menus):
             // the app shows only the top one until the plugin asks, so ask for the corner panel
             // (testers stuck at "Your name?" without the v1.2 update, alpha.9).
@@ -1894,12 +2020,9 @@ namespace CTRPluginFramework
         // Stars Deluxe: the version line stays in the log; nothing over the game at startup.
         if (!hooksOk)
         {
-            for (int round = 0; round < 10; round++)
-            {
-                OSD::Notify("Stars Deluxe is not active: this copy of the game doesn't match.");
-                OSD::Notify("It needs Pokemon Ultra Sun with the v1.2 update.");
-                Sleep(Seconds(6));
-            }
+            static const char *const lines[] = { "Stars Deluxe is not active.", "It needs the Pokemon Ultra Sun v1.2 update.",
+                                                 "Install the update in the app, then start the game again." };
+            ShowNotActive(lines);
             OneScreen::UI::Record::Init();
             OneScreen::UI::Record::SetPanel(1, false, 0, 0);   // the plain game's bottom screen, as above
             return 0;
@@ -1941,6 +2064,11 @@ namespace CTRPluginFramework
         std::string widescreenReport;
         OneScreen::StartWidescreen(widescreenReport);
         WriteLog(widescreenReport, false);
+
+        std::string shinyReport;
+        OneScreen::StartShinyOdds(shinyReport);
+        OneScreen::ShinyOddsSet(OneScreen::GetSettings().shinyOdds);
+        WriteLog(shinyReport, false);
 
         PluginMenu *menu = new PluginMenu("Stars Deluxe", 0, 1, 0,
                                           "Top-screen-only play for Ultra Sun / Ultra Moon.");

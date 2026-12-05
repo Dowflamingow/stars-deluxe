@@ -1,9 +1,13 @@
 #include "Screens/XMenuGrid.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <initializer_list>
+#include <string>
 #include <cstdlib>
 #include <cstring>
 
+#include "Settings.hpp"
 #include "UI/Layout.hpp"
 #include "UI/Theme.hpp"
 
@@ -412,9 +416,31 @@ namespace OneScreen
 
     // The dock: two pages of 2 x 3, one above the other, then Map and Save, then prompts.
     // The same frame as the Pokemon and Bag docks, so opening either keeps the footprint.
-    static const int DockX = XMenuDockArea.x + 8, DockY = XMenuDockArea.y + 6, DockColGap = 5;
-    static const int DockCellW = (XMenuDockArea.w - 16 - DockColGap) / 2, DockCellH = 25, DockGap = 3, DockPageGap = 8;
-    static const int DockBottomH = 22;
+    // Three sizes (owner, 4 Dec: Options > Menu Size, like Battle Size), right-aligned as before:
+    // Medium, buttons with icon and name, 2 columns; Small, compact buttons with short names;
+    // Minimal, icon buttons only, 3 columns (the chosen one's name shows in the footer).
+    struct DockGeo { int w, cols, cellH, gap, colGap, bottomH; };
+    static DockGeo Geo(void)
+    {
+        switch (GetSettings().menuSize)
+        {
+        case MenuSize::Small:   return DockGeo{ 148, 2, 23, 3, 4, 21 };
+        case MenuSize::Minimal: return DockGeo{ 124, 3, 26, 4, 4, 21 };
+        default:                return DockGeo{ 180, 2, 29, 3, 5, 24 };
+        }
+    }
+    static bool Minimal(void) { return GetSettings().menuSize == MenuSize::Minimal; }
+    static bool SmallMenu(void) { return GetSettings().menuSize == MenuSize::Small; }
+    static int DockLeft(void) { return XMenuDockArea.Right() - Geo().w; }
+    static int DockXf(void) { return DockLeft() + 8; }
+    static const int DockY = XMenuDockArea.y + 6, DockPageGap = 8;
+    static int DockCellWf(void) { const DockGeo g = Geo(); return (g.w - 16 - (g.cols - 1) * g.colGap) / g.cols; }
+#define DockX DockXf()
+#define DockCellW DockCellWf()
+#define DockCellH (Geo().cellH)
+#define DockGap (Geo().gap)
+#define DockColGap (Geo().colGap)
+#define DockBottomH (Geo().bottomH)
 
     // The dock packs the game's entries in its order (page 1, then page 2), two to a row,
     // with no gaps for empty slots or hidden entries: a shorter dock, more world in view.
@@ -441,19 +467,21 @@ namespace OneScreen
     {
         int n = 0;
         DockRank(-1, &n);
-        return DockY + (n + 1) / 2 * (DockCellH + DockGap) + DockPageGap - DockGap;
+        const int cols = Geo().cols;
+        return DockY + (n + cols - 1) / cols * (DockCellH + DockGap) + DockPageGap - DockGap;
     }
 
     static UI::Rect DockRankRect(int rank)
     {
-        return UI::Rect{ DockX + (rank % 2) * (DockCellW + DockColGap), DockY + (rank / 2) * (DockCellH + DockGap),
+        const int cols = Geo().cols;
+        return UI::Rect{ DockX + (rank % cols) * (DockCellW + DockColGap), DockY + (rank / cols) * (DockCellH + DockGap),
                          DockCellW, DockCellH };
     }
 
     static UI::Rect DockArea(void)
     {
         const int bottom = DockBottomY() + DockBottomH + 5 + FooterH + 7;
-        return UI::Rect{ XMenuDockArea.x, XMenuDockArea.y, XMenuDockArea.w, std::min<int>(XMenuDockArea.h, bottom - XMenuDockArea.y) };
+        return UI::Rect{ DockLeft(), XMenuDockArea.y, Geo().w, std::min<int>(XMenuDockArea.h, bottom - XMenuDockArea.y) };
     }
 
     UI::Rect XMenuCellRect(int index)
@@ -470,7 +498,8 @@ namespace OneScreen
                 return rank >= 0 ? DockRankRect(rank) : UI::Rect{ 0, 0, 0, 0 };
             }
             // Map on the left half, Save on the right.
-            return UI::Rect{ DockX + (e.col >= 2 ? DockCellW + DockColGap : 0), DockBottomY(), DockCellW, DockBottomH };
+            const int half = (Geo().w - 16 - DockColGap) / 2;
+            return UI::Rect{ DockX + (e.col >= 2 ? half + DockColGap : 0), DockBottomY(), half, DockBottomH };
         }
         const int x = ColX(e.col);
         const int w = ColX(e.col + e.span - 1) + CellW - x;
@@ -572,6 +601,21 @@ namespace OneScreen
         }
     }
 
+    // Small menu: one short word per button.
+    static std::string ShortLabel(const XMenuEntry &e)
+    {
+        const std::string n = e.name;
+        if (n == "trainer_passport") return "Passport";
+        if (n == "pokemon_refresh")  return "Refresh";
+        if (n == "poke_pelago")      return "Pelago";
+        if (n == "festival_plaza")   return "Plaza";
+        if (n == "photo_album")      return "Album";
+        if (n == "quick_link")       return "Link";
+        if (n == "qr_scanner")       return "QR";
+        if (n == "battle_video")     return "Video";
+        return e.line1;
+    }
+
     static std::string DockLabel(const XMenuEntry &e)
     {
         const std::string n = e.name;
@@ -586,6 +630,335 @@ namespace OneScreen
         return e.line2[0] ? std::string(e.line1) + " " + e.line2 : std::string(e.line1);
     }
 
+    // --- Stars Deluxe X menu buttons (owner, 4 Dec: "each option ... with a button image",
+    // bright Alola pills like the reference): the entry's colour as a glossy raised pill, a
+    // monstera leaf tucked in at its left end, a white icon, the label in white. ---
+
+    // A rounded rect as one smooth outline (float corners, unlike FillRoundRect's whole pixels).
+    static void RoundPath(UI::Canvas &canvas, float x, float y, float w, float h, float rad, UI::Color c)
+    {
+        rad = std::min(rad, std::min(w, h) / 2);
+        float xy[2 * 40];
+        int n = 0;
+        const int steps = rad < 3 ? 2 : rad < 9 ? 5 : 9;
+        const float cx[4] = { x + w - rad, x + rad, x + rad, x + w - rad }, cy[4] = { y + rad, y + rad, y + h - rad, y + h - rad };
+        for (int k = 0; k < 4; k++)
+            for (int i = 0; i <= steps; i++)
+            {
+                const float a = -1.5707963f * (k + (float)i / steps);
+                xy[2 * n] = cx[k] + std::cos(a) * rad;
+                xy[2 * n + 1] = cy[k] + std::sin(a) * rad;
+                n++;
+            }
+        canvas.FillPath(xy, n, c);
+    }
+
+    // A ring: the outer circle one way round, the inner the other (the hole stays open).
+    static void Ring(UI::Canvas &canvas, float cx, float cy, float r, float width, UI::Color c)
+    {
+        const int N = std::max(16, std::min(36, (int)(r * 3)));
+        float xy[2 * (2 * 36 + 2)];
+        int n = 0;
+        for (int i = 0; i <= N; i++, n++)
+        {
+            const float a = 6.2831853f * i / N;
+            xy[2 * n] = cx + std::cos(a) * r;
+            xy[2 * n + 1] = cy + std::sin(a) * r;
+        }
+        for (int i = N; i >= 0; i--, n++)
+        {
+            const float a = 6.2831853f * i / N;
+            xy[2 * n] = cx + std::cos(a) * (r - width);
+            xy[2 * n + 1] = cy + std::sin(a) * (r - width);
+        }
+        canvas.FillPath(xy, n, c);
+    }
+
+    static void Poly(UI::Canvas &canvas, std::initializer_list<float> pts, float cx, float cy, float s, UI::Color c)
+    {
+        float xy[64];
+        int n = 0;
+        for (auto it = pts.begin(); it != pts.end() && n < 32; it += 2, n++)
+        {
+            xy[2 * n] = cx + *it * s;
+            xy[2 * n + 1] = cy + *(it + 1) * s;
+        }
+        canvas.FillPath(xy, n, c);
+    }
+
+    // The entry's icon in `ink`, centred at (cx, cy), about 2s across; `cut` is the pill's own
+    // colour, for the openings in it.
+    void XMenuDrawIcon(UI::Canvas &canvas, const std::string &name, float cx, float cy, float s, UI::Color ink, UI::Color cut)
+    {
+        const float w = std::max(1.2f, s * 0.2f);
+        if (name == "pokemon")
+        {
+            // A ball: the rim, the top half filled, the band and the button.
+            float xy[2 * 26];
+            for (int i = 0; i <= 24; i++)
+            {
+                const float a = 3.1415926f + 3.1415926f * i / 24;
+                xy[2 * i] = cx + std::cos(a) * s;
+                xy[2 * i + 1] = cy + std::sin(a) * s;
+            }
+            canvas.FillPath(xy, 25, ink);
+            Ring(canvas, cx, cy, s, w, ink);
+            RoundPath(canvas, cx - s, cy - w * 0.75f, 2 * s, w * 1.5f, 0, cut);
+            Theme::FillCircle(canvas, cx, cy, s * 0.38f, cut);
+            Ring(canvas, cx, cy, s * 0.34f, w, ink);
+        }
+        else if (name == "pokedex")
+        {
+            // A handheld dex: the body, its screen and the lens.
+            RoundPath(canvas, cx - s * 0.75f, cy - s, s * 1.5f, s * 2, s * 0.3f, ink);
+            RoundPath(canvas, cx - s * 0.5f, cy - s * 0.25f, s, s * 0.95f, s * 0.12f, cut);
+            Theme::FillCircle(canvas, cx - s * 0.28f, cy - s * 0.6f, s * 0.2f, cut);
+            Theme::FillCircle(canvas, cx + s * 0.22f, cy - s * 0.6f, s * 0.1f, cut);
+        }
+        else if (name == "bag")
+        {
+            // A satchel: the handle, the body and its flap.
+            Ring(canvas, cx, cy - s * 0.45f, s * 0.5f, w, ink);
+            RoundPath(canvas, cx - s, cy - s * 0.45f, s * 2, s * 1.4f, s * 0.35f, ink);
+            RoundPath(canvas, cx - s * 0.7f, cy - s * 0.1f, s * 1.4f, w, w / 2, cut);
+            RoundPath(canvas, cx - s * 0.18f, cy - s * 0.1f, s * 0.36f, s * 0.42f, s * 0.08f, cut);
+        }
+        else if (name == "photo_album")
+        {
+            // A camera: the body, the bump and the lens.
+            RoundPath(canvas, cx - s * 0.4f, cy - s * 0.85f, s * 0.8f, s * 0.5f, s * 0.12f, ink);
+            RoundPath(canvas, cx - s, cy - s * 0.55f, s * 2, s * 1.45f, s * 0.3f, ink);
+            Theme::FillCircle(canvas, cx, cy + s * 0.15f, s * 0.48f, cut);
+            Theme::FillCircle(canvas, cx, cy + s * 0.15f, s * 0.28f, ink);
+        }
+        else if (name == "festival_plaza")
+        {
+            // A festival tent: the roof, the walls, the door and a pennant.
+            Poly(canvas, { 0.0f, -0.72f, 1.0f, 0.0f, -1.0f, 0.0f }, cx, cy, s, ink);
+            RoundPath(canvas, cx - s * 0.8f, cy - s * 0.05f, s * 1.6f, s * 0.95f, s * 0.08f, ink);
+            Poly(canvas, { 0.0f, 0.05f, 0.32f, 0.9f, -0.32f, 0.9f }, cx, cy, s, cut);
+            canvas.Line(cx, cy - s * 0.7f, cx, cy - s, std::max(1.0f, w * 0.7f), ink);
+            Poly(canvas, { 0.0f, -1.05f, 0.55f, -0.92f, 0.0f, -0.78f }, cx, cy, s, ink);
+        }
+        else if (name == "trainer_passport")
+        {
+            // An ID card: a portrait and two lines.
+            RoundPath(canvas, cx - s, cy - s * 0.72f, s * 2, s * 1.44f, s * 0.22f, ink);
+            Theme::FillCircle(canvas, cx - s * 0.45f, cy - s * 0.18f, s * 0.24f, cut);
+            Poly(canvas, { -0.85f, 0.5f, -0.75f, 0.15f, -0.45f, 0.05f, -0.15f, 0.15f, -0.05f, 0.5f }, cx, cy, s, cut);
+            RoundPath(canvas, cx + s * 0.05f, cy - s * 0.3f, s * 0.75f, w, w / 2, cut);
+            RoundPath(canvas, cx + s * 0.05f, cy + s * 0.12f, s * 0.55f, w, w / 2, cut);
+        }
+        else if (name == "poke_pelago")
+        {
+            // A sprout (owner, 4 Dec): two leaves on a short stem, rising from a seed mound.
+            const auto leaf = [&](float bx, float by, float tx, float ty, float bulge) {
+                // A lens from base to tip, wider on one side, as one smooth outline.
+                float xy[2 * 26];
+                const float dx = tx - bx, dy = ty - by, nx = -dy, ny = dx;
+                for (int i = 0; i <= 12; i++)
+                {
+                    const float t = i / 12.0f, b = std::sin(3.1415926f * t) * bulge;
+                    xy[2 * i] = bx + dx * t + nx * b;
+                    xy[2 * i + 1] = by + dy * t + ny * b;
+                }
+                for (int i = 1; i < 12; i++)
+                {
+                    const float t = 1.0f - i / 12.0f, b = std::sin(3.1415926f * t) * bulge * 0.35f;
+                    xy[2 * (12 + i)] = bx + dx * t - nx * b;
+                    xy[2 * (12 + i) + 1] = by + dy * t - ny * b;
+                }
+                canvas.FillPath(xy, 24, ink);
+            };
+            // The mound.
+            float xy[2 * 18];
+            for (int i = 0; i <= 16; i++)
+            {
+                const float a = 3.1415926f + 3.1415926f * i / 16;
+                xy[2 * i] = cx + std::cos(a) * s * 0.78f;
+                xy[2 * i + 1] = cy + s * 0.95f + std::sin(a) * s * 0.36f;
+            }
+            canvas.FillPath(xy, 17, ink);
+            // The stem, then a leaf to each side, the right one larger.
+            canvas.Line(cx, cy + s * 0.7f, cx, cy - s * 0.05f, std::max(1.2f, w), ink);
+            leaf(cx, cy - s * 0.02f, cx - s * 0.88f, cy - s * 0.52f, 0.30f);
+            leaf(cx, cy - s * 0.02f, cx + s * 0.95f, cy - s * 0.85f, -0.30f);
+        }
+        else if (name == "pokemon_refresh")
+        {
+            // A heart.
+            float xy[2 * 48];
+            for (int i = 0; i < 48; i++)
+            {
+                const float t = 6.2831853f * i / 48, st = std::sin(t);
+                xy[2 * i] = cx + s * 0.062f * 16 * st * st * st;
+                xy[2 * i + 1] = cy - s * 0.062f * (13 * std::cos(t) - 5 * std::cos(2 * t) - 2 * std::cos(3 * t) - std::cos(4 * t)) - s * 0.1f;
+            }
+            canvas.FillPath(xy, 48, ink);
+        }
+        else if (name == "battle_video")
+        {
+            // A screen with the play mark.
+            RoundPath(canvas, cx - s, cy - s * 0.75f, s * 2, s * 1.5f, s * 0.3f, ink);
+            Poly(canvas, { -0.28f, -0.42f, 0.45f, 0.0f, -0.28f, 0.42f }, cx, cy, s, cut);
+        }
+        else if (name == "options")
+        {
+            // A gear.
+            static const int Teeth = 8;
+            float xy[2 * Teeth * 4];
+            for (int k = 0, n = 0; k < Teeth; k++)
+            {
+                const float a = 6.2831853f * k / Teeth, h = 0.2f;
+                const float rs[4] = { 0.72f, 1.0f, 1.0f, 0.72f }, as[4] = { a - 0.39f + 0.06f, a - h, a + h, a + 0.39f - 0.06f };
+                for (int j = 0; j < 4; j++, n++)
+                {
+                    xy[2 * n] = cx + std::cos(as[j]) * rs[j] * s;
+                    xy[2 * n + 1] = cy + std::sin(as[j]) * rs[j] * s;
+                }
+            }
+            canvas.FillPath(xy, Teeth * 4, ink);
+            Theme::FillCircle(canvas, cx, cy, s * 0.3f, cut);
+        }
+        else if (name == "map")
+        {
+            // A map pin.
+            float xy[2 * 40];
+            int n = 0;
+            for (int i = 0; i <= 32; i++, n++)
+            {
+                const float a = 2.4f + (6.2831853f - 1.6f) * i / 32 + 0.0f;
+                xy[2 * n] = cx + std::cos(a + 0.0f) * s * 0.68f;
+                xy[2 * n + 1] = cy - s * 0.3f + std::sin(a) * s * 0.68f;
+            }
+            xy[2 * n] = cx;
+            xy[2 * n + 1] = cy + s;
+            n++;
+            canvas.FillPath(xy, n, ink);
+            Theme::FillCircle(canvas, cx, cy - s * 0.3f, s * 0.26f, cut);
+        }
+        else if (name == "save")
+        {
+            // A notebook with a pen line.
+            RoundPath(canvas, cx - s * 0.8f, cy - s, s * 1.6f, s * 2, s * 0.22f, ink);
+            for (int i = 0; i < 3; i++)
+                RoundPath(canvas, cx - s * 0.45f, cy - s * 0.5f + i * s * 0.42f, s * 0.9f, w, w / 2, cut);
+        }
+        else if (name == "fight")
+        {
+            // A lightning bolt.
+            Poly(canvas, { 0.2f, -1.0f, -0.62f, 0.12f, -0.06f, 0.12f, -0.26f, 1.0f, 0.62f, -0.18f, 0.06f, -0.18f, 0.3f, -1.0f },
+                 cx, cy, s, ink);
+        }
+        else if (name == "run")
+        {
+            // Two chevrons pointing away.
+            for (int k = 0; k < 2; k++)
+            {
+                const float o = k == 0 ? -0.42f : 0.38f;
+                Poly(canvas, { o - 0.5f, -0.78f, o - 0.08f, -0.78f, o + 0.42f, 0.0f, o - 0.08f, 0.78f, o - 0.5f, 0.78f, o, 0.0f },
+                     cx, cy, s, ink);
+            }
+        }
+        else if (name == "quick_link")
+        {
+            Ring(canvas, cx - s * 0.35f, cy, s * 0.6f, w, ink);
+            Ring(canvas, cx + s * 0.35f, cy, s * 0.6f, w, ink);
+        }
+        else if (name == "qr_scanner")
+        {
+            const float q = s * 0.8f;
+            for (int k = 0; k < 3; k++)
+            {
+                const float x = k == 1 ? cx + s * 0.1f : cx - s, y = k == 2 ? cy + s * 0.1f : cy - s;
+                RoundPath(canvas, x, y, q * 1.1f, q * 1.1f, s * 0.12f, ink);
+                RoundPath(canvas, x + q * 0.3f, y + q * 0.3f, q * 0.5f, q * 0.5f, 0, cut);
+            }
+            RoundPath(canvas, cx + s * 0.35f, cy + s * 0.35f, s * 0.6f, s * 0.6f, s * 0.1f, ink);
+        }
+    }
+
+    // One X menu button. Selected: a gold ring (it glides between buttons) and a brighter pill.
+    static void DrawAlolaButton(UI::Canvas &canvas, const XMenuEntry &e, const UI::Rect &r, bool selected, bool enabled)
+    {
+        const std::string name = e.name;
+        const UI::Color base = enabled ? e.color : Mix(e.color, Rgb(0x6E, 0x7A, 0x8C), 210);
+        const float rad = r.h / 2.0f;
+        Theme::DrawAlolaPill(canvas, r, e.color, selected, enabled, 540);
+        // The icon: at the left end, or centred on Minimal's icon buttons.
+        const bool minimal = s_dock && Minimal(), iconOnly = minimal && name != "save";
+        const float s = std::min(r.h * (iconOnly ? 0.33f : 0.3f), 8.0f) * (r.h >= 36 ? 1.35f : 1.0f);
+        const float ix = iconOnly ? r.x + r.w / 2.0f : r.x + rad + 2.0f, iy = r.y + r.h / 2.0f;
+        const UI::Color ink = enabled ? Rgb(255, 255, 255) : Rgb(0xDD, 0xE2, 0xEA);
+        XMenuDrawIcon(canvas, name, ix, iy, s, ink, Mix(base, Rgb(0, 0, 0), 25));
+        // The label, white with an outline in the pill's dark tone; two lines if one is too wide.
+        const int textX = (int)(ix + s + 5);
+        const bool save = name == "save";
+        if (minimal)
+        {
+            // Icons only; Save keeps its Y badge, inside the round right end.
+            if (save)
+            {
+                const int badgeD = r.h - 8;
+                const float bc = r.Right() - rad, br = badgeD / 2.0f;
+                Theme::FillCircle(canvas, bc, iy, br + 1.0f, Rgb(255, 255, 255, 0xE0));
+                Theme::FillCircle(canvas, bc, iy, br, Rgb(0x10, 0x16, 0x22));
+                Theme::TextStyle y;
+                y.size = Theme::TextSize::Small;
+                y.align = UI::Align::Center;
+                y.color = Rgb(255, 255, 255);
+                y.fit = true;
+                y.maxHeight = badgeD - 4;
+                Theme::DrawText(canvas, "Y", UI::Rect{ (int)(bc - br), (int)(iy - br) + 2, badgeD, badgeD - 4 }, y);
+            }
+            return;
+        }
+        // The label keeps clear of the round right end (and of Save's Y badge).
+        const int badgeD = r.h - 8;
+        const UI::Rect box{ textX, r.y, r.Right() - textX - (save ? badgeD + 8 : (int)(rad * 0.55f) + 2), r.h };
+        Theme::TextStyle style;
+        style.size = r.h >= 36 ? Theme::TextSize::Body : Theme::TextSize::Small;
+        style.align = UI::Align::Left;
+        style.color = ink;
+        style.outline = Mix(base, Rgb(0, 0, 0), 150);
+        style.fit = true;
+        const bool small = s_dock && SmallMenu();
+        const std::string one = small ? ShortLabel(e) : s_dock ? DockLabel(e) : (e.line2[0] ? std::string(e.line1) + " " + e.line2 : std::string(e.line1));
+        const int line = Theme::LineHeight(style.size);
+        if (small || Theme::MeasureText(one, style.size) <= box.w || e.line2[0] == '\0')
+        {
+            // One line, never taller than the pill less a margin.
+            const int h = std::min<int>(line, r.h - 8);
+            style.maxHeight = h;
+            Theme::DrawText(canvas, one, UI::Rect{ box.x, r.y + (r.h - h) / 2, box.w, h }, style);
+        }
+        else
+        {
+            // Two compact lines, 3 px clear of the rim top and bottom (owner: Poke Pelago stuck out).
+            std::string l1 = e.line1, l2 = e.line2;
+            if (name == "festival_plaza" && s_dock) l1 = "Fest.";
+            const int h = std::min<int>(line, (r.h - 6) / 2);
+            const int t = r.y + (r.h - 2 * h) / 2;
+            style.maxHeight = h;
+            Theme::DrawText(canvas, l1, UI::Rect{ box.x, t, box.w, h }, style);
+            Theme::DrawText(canvas, l2, UI::Rect{ box.x, t + h, box.w, h }, style);
+        }
+        if (save)
+        {
+            // Save's Y badge, wholly inside the pill's round right end (owner: the Y stuck out).
+            const float bc = r.Right() - rad, br = badgeD / 2.0f;
+            Theme::FillCircle(canvas, bc, iy, br + 1.0f, Rgb(255, 255, 255, 0xE0));
+            Theme::FillCircle(canvas, bc, iy, br, Rgb(0x10, 0x16, 0x22));
+            Theme::TextStyle y;
+            y.size = Theme::TextSize::Small;
+            y.align = UI::Align::Center;
+            y.color = Rgb(255, 255, 255);
+            y.fit = true;
+            y.maxHeight = badgeD - 4;
+            Theme::DrawText(canvas, "Y", UI::Rect{ (int)(bc - br), (int)(iy - br) + 2, badgeD, badgeD - 4 }, y);
+        }
+    }
+
     static void DrawCell(UI::Canvas &canvas, const XMenuEntry &e, const UI::Rect &r, bool selected, bool enabled,
                          bool dim)
     {
@@ -594,52 +967,7 @@ namespace OneScreen
             color = Mix(color, Disabled, 200);
         if (Theme::Modern(canvas))
         {
-            // Stars Deluxe: a glass tile with the entry's colour as a bar on its left edge.
-            // The selected tile fills with sun gold and takes dark text; a tile that cannot
-            // be opened is dimmer and keeps its label readable.
-            const int radius = 10;
-            if (selected)
-            {
-                // Tagged: the gold tile glides to the new choice.
-                canvas.Tag(540, 110);
-                canvas.FillRoundRect(r, radius, Theme::SunGold);
-                canvas.FillRoundRect(UI::Rect{ r.x + 6, r.y + 7, 5, r.h - 14 }, 2, Mix(e.color, Rgb(0, 0, 0), 60));
-            }
-            else
-            {
-                canvas.FillRoundRect(r, radius, enabled ? Theme::SurfaceRaised : Rgb(0x1B, 0x2C, 0x47, 0x80));
-                canvas.StrokeRoundRect(r, radius, Theme::SurfaceEdge, 1);
-                canvas.FillRoundRect(UI::Rect{ r.x + 6, r.y + 7, 5, r.h - 14 }, 2, color);
-            }
-            Theme::TextStyle style;
-            style.align = UI::Align::Center;
-            style.color = selected ? Theme::ListText : enabled ? Rgb(255, 255, 255) : Rgb(0x9A, 0xA6, 0xB8);
-            if (s_dock)
-            {
-                // One line, the short name.
-                style.size = Theme::TextSize::Small;
-                style.align = UI::Align::Left;
-                Theme::DrawText(canvas, DockLabel(e), UI::Rect{ r.x + 15, r.y + (r.h - 15) / 2 - 1, r.w - 17, 16 }, style);
-                if (std::string(e.name) == "save")
-                    Theme::DrawButtonPrompt(canvas, r.Right() - 26, r.y + (r.h - Theme::PromptHeight) / 2, Theme::Button::Y, "");
-                return;
-            }
-            const bool two = e.line2[0] != '\0';
-            const UI::Rect box = UI::Inset(r, 14, 3, 6, 4);
-            const std::string line1 = Theme::Upper(e.line1), line2 = Theme::Upper(e.line2);
-            style.size = Theme::MeasureText(line1, Theme::TextSize::Body) <= box.w
-                         && Theme::MeasureText(line2, Theme::TextSize::Body) <= box.w ? Theme::TextSize::Body : Theme::TextSize::Small;
-            const int line = Theme::LineHeight(style.size);
-            if (!two)
-                Theme::DrawText(canvas, line1, box, style);
-            else
-            {
-                const int top = box.y + (box.h - 2 * line) / 2;
-                Theme::DrawText(canvas, line1, UI::Rect{ box.x, top, box.w, line }, style);
-                Theme::DrawText(canvas, line2, UI::Rect{ box.x, top + line, box.w, line }, style);
-            }
-            if (std::string(e.name) == "save")
-                Theme::DrawButtonPrompt(canvas, r.x + 16, r.y + (r.h - Theme::PromptHeight) / 2, Theme::Button::Y, "");
+            DrawAlolaButton(canvas, e, r, selected, enabled);
             return;
         }
         DrawPill(canvas, r, color);
@@ -698,12 +1026,31 @@ namespace OneScreen
                                { Theme::Button::Y, "Save" }, { Theme::Button::L, "" }, { Theme::Button::R, "Page" } };
         // The dock has no room (or need) for Y (on the Save tile) and the page keys.
         const int count = s_dock ? 2 : 5;
+        if (s_dock && Minimal())
+        {
+            // Minimal: the chosen entry's name at the left, bare A and B badges at the right.
+            const int bW = Theme::PromptWidth(Theme::Button::B, ""), aW = Theme::PromptWidth(Theme::Button::A, "");
+            int x = footer.Right() - bW;
+            Theme::DrawButtonPrompt(canvas, x, footer.y, Theme::Button::B, "");
+            x -= aW + 4;
+            Theme::DrawButtonPrompt(canvas, x, footer.y, Theme::Button::A, "");
+            if (valid)
+            {
+                Theme::TextStyle t;
+                t.size = Theme::TextSize::Small;
+                t.color = Rgb(255, 255, 255);
+                t.outline = Rgb(0x05, 0x0C, 0x18, 0xC0);
+                t.fit = true;
+                Theme::DrawText(canvas, DockLabel(entries[view.cursor]), UI::Rect{ footer.x + 2, footer.y + 2, x - 6 - footer.x, Theme::PromptHeight - 4 }, t);
+            }
+            return;
+        }
         int width = 0;
         for (int i = 0; i < count; i++)
-            width += Theme::PromptWidth(chips[i].button, chips[i].label) + 4;
+            width += Theme::PromptWidth(chips[i].button, chips[i].label) + (s_dock ? 7 : 4);
         int x = footer.x + std::max<int>(0, (footer.w - width + 4) / 2);
         for (int i = 0; i < count; i++)
-            x += Theme::DrawButtonPrompt(canvas, x, footer.y, chips[i].button, chips[i].label) + (chips[i].button == Theme::Button::L ? 2 : 4);
+            x += Theme::DrawButtonPrompt(canvas, x, footer.y, chips[i].button, chips[i].label) + (chips[i].button == Theme::Button::L ? 2 : s_dock ? 7 : 4);
     }
 
     void DrawXMenu(UI::Canvas &canvas, const XMenuView &view)
@@ -714,7 +1061,7 @@ namespace OneScreen
         if (s_dock)
         {
             // Above Map and Save: a thin line across the dock.
-            canvas.FillRect(UI::Rect{ DockX + 8, DockBottomY() - DockPageGap / 2 - 1, XMenuDockArea.w - 32, 1 },
+            canvas.FillRect(UI::Rect{ DockX + 8, DockBottomY() - DockPageGap / 2 - 1, Geo().w - 32, 1 },
                             Theme::SurfaceEdge);
         }
         else
@@ -745,8 +1092,14 @@ namespace OneScreen
 
         const UI::Rect last = XMenuCellRect(XMenuFind("save"));
         if (s_dock)
-            DrawFooter(canvas, UI::Rect{ DockX, last.Bottom() + 5, XMenuDockArea.w - 16, FooterH }, view);
+            DrawFooter(canvas, UI::Rect{ DockX, last.Bottom() + 5, Geo().w - 16, FooterH }, view);
         else
         DrawFooter(canvas, UI::Rect{ GridX, last.Bottom() + FooterGap, ColX(3) + CellW - GridX, FooterH }, view);
     }
+#undef DockX
+#undef DockCellW
+#undef DockCellH
+#undef DockGap
+#undef DockColGap
+#undef DockBottomH
 }

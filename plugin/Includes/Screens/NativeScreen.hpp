@@ -26,7 +26,7 @@ namespace OneScreen
     // circle pad into the D-pad bits before a screen sees a key.
     namespace ScreenKey
     {
-        const u32 A = 1u << 0, B = 1u << 1, Start = 1u << 3;
+        const u32 A = 1u << 0, B = 1u << 1, Select = 1u << 2, Start = 1u << 3;
         const u32 Right = 1u << 4, Left = 1u << 5, Up = 1u << 6, Down = 1u << 7;
         const u32 R = 1u << 8, L = 1u << 9;
         const u32 CPadRight = 1u << 28, CPadLeft = 1u << 29, CPadUp = 1u << 30, CPadDown = 1u << 31;
