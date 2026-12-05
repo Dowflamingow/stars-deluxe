@@ -63327,6 +63327,266 @@ index 98d4f30..8dabcbd 100644
  }
  
  void Keyboard::PressKey(int key_code) {
+diff --git a/src/video_core/custom_textures/custom_tex_manager.cpp b/src/video_core/custom_textures/custom_tex_manager.cpp
+index 93a4ecf..badf128 100644
+--- a/src/video_core/custom_textures/custom_tex_manager.cpp
++++ b/src/video_core/custom_textures/custom_tex_manager.cpp
+@@ -2,6 +2,8 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ 
++#include <algorithm>
++#include <array>
+ #include <json.hpp>
+ #include "common/file_util.h"
+ #include "common/literals.h"
+@@ -287,6 +289,143 @@ void CustomTexManager::DumpTexture(const SurfaceParams& params, u32 level, std::
+     dumped_textures.insert(data_hash);
+ }
+ 
++namespace {
++
++// Stars Deluxe: the crystal shiny Onix (owner, 5 Dec). Each pass picks pixels by saturation and
++// value (0..1, alpha > 0) and maps their brightness (2nd..98th percentile) onto a 3-stop ramp,
++// as the texture tools' makepack.py "recolor" does (tools/maps/onix-crystal.json).
++struct RecolorPass {
++    float stops[3][3];
++    float sat_lo, sat_hi, val_lo, val_hi;
++};
++struct RecolorRule {
++    u64 hash;
++    u32 width, height;
++    std::array<RecolorPass, 2> passes;
++    u32 count;
++};
++
++constexpr RecolorPass CrystalBody{{{45, 120, 172}, {128, 196, 228}, {214, 244, 253}}, 0.f, 1.f, 0.12f, 1.f};
++constexpr RecolorPass CrystalLids{{{50, 120, 170}, {110, 180, 220}, {190, 230, 248}}, 0.f, 0.2f, 0.15f, 0.78f};
++constexpr RecolorPass CrystalWhites{{{168, 180, 194}, {212, 221, 231}, {238, 243, 249}}, 0.f, 0.12f, 0.8f, 1.f};
++
++constexpr std::array<RecolorRule, 4> BuiltinRecolors{{
++    {0x271BC2A5C76CAC0DULL, 128, 256, {CrystalBody, CrystalBody}, 1},
++    {0x5059265ACB61C95BULL, 256, 256, {CrystalBody, CrystalBody}, 1},
++    {0x5AED3E1084346C52ULL, 256, 256, {CrystalBody, CrystalBody}, 1},
++    {0x3B191845B7A7F871ULL, 128, 128, {CrystalLids, CrystalWhites}, 2},
++}};
++
++void ApplyRecolor(std::vector<float>& rgb, std::span<const u8> rgba, const RecolorPass& pass) {
++    const std::size_t count = rgba.size() / 4;
++    std::vector<u32> picked;
++    std::vector<float> luma;
++    for (std::size_t i = 0; i < count; i++) {
++        if (rgba[i * 4 + 3] == 0) {
++            continue;
++        }
++        const float r = rgb[i * 3], g = rgb[i * 3 + 1], b = rgb[i * 3 + 2];
++        const float mx = std::max({r, g, b}) / 255.f, mn = std::min({r, g, b}) / 255.f;
++        const float sat = mx > 0.f ? (mx - mn) / mx : 0.f;
++        if (sat < pass.sat_lo || sat > pass.sat_hi || mx < pass.val_lo || mx > pass.val_hi) {
++            continue;
++        }
++        picked.push_back(static_cast<u32>(i));
++        luma.push_back(r * 0.299f + g * 0.587f + b * 0.114f);
++    }
++    if (picked.empty()) {
++        return;
++    }
++    std::vector<float> sorted = luma;
++    std::sort(sorted.begin(), sorted.end());
++    const auto percentile = [&](float p) {
++        const float at = p / 100.f * static_cast<float>(sorted.size() - 1);
++        const std::size_t i = static_cast<std::size_t>(at);
++        const float f = at - static_cast<float>(i);
++        return i + 1 < sorted.size() ? sorted[i] + (sorted[i + 1] - sorted[i]) * f : sorted[i];
++    };
++    const float lo = percentile(2.f), hi = percentile(98.f);
++    for (std::size_t k = 0; k < picked.size(); k++) {
++        const float t = std::clamp((luma[k] - lo) / std::max(hi - lo, 1.f), 0.f, 1.f) * 2.f;
++        for (int c = 0; c < 3; c++) {
++            const float v = t < 1.f ? pass.stops[0][c] + (pass.stops[1][c] - pass.stops[0][c]) * t
++                                    : pass.stops[1][c] + (pass.stops[2][c] - pass.stops[1][c]) * (t - 1.f);
++            rgb[picked[k] * 3 + c] = v;
++        }
++    }
++}
++
++} // Anonymous namespace
++
++bool CustomTexManager::MayHaveBuiltinRecolor(const SurfaceParams& params) {
++    if (params.pixel_format != PixelFormat::RGB8) {
++        return false;
++    }
++    for (const RecolorRule& rule : BuiltinRecolors) {
++        if (rule.width == params.width && rule.height == params.height) {
++            return true;
++        }
++    }
++    return false;
++}
++
++Material* CustomTexManager::GetBuiltinRecolor(const SurfaceParams& params,
++                                              std::span<u8> upload_data, u64 new_hash) {
++    if (const auto it = builtin_materials.find(new_hash); it != builtin_materials.end()) {
++        return it->second.get();
++    }
++    const RecolorRule* rule = nullptr;
++    for (const RecolorRule& r : BuiltinRecolors) {
++        if (r.hash == new_hash && r.width == params.width && r.height == params.height) {
++            rule = &r;
++        }
++    }
++    if (!rule) {
++        return nullptr;
++    }
++    const u32 width = params.width, height = params.height;
++    std::vector<u8> rgba(width * height * 4);
++    DecodeTexture(params, params.addr, params.end, upload_data, rgba, true);
++    std::vector<float> rgb(width * height * 3);
++    for (std::size_t i = 0; i < static_cast<std::size_t>(width) * height; i++) {
++        for (int c = 0; c < 3; c++) {
++            rgb[i * 3 + c] = rgba[i * 4 + c];
++        }
++    }
++    for (u32 p = 0; p < rule->count; p++) {
++        ApplyRecolor(rgb, rgba, rule->passes[p]);
++    }
++    for (std::size_t i = 0; i < static_cast<std::size_t>(width) * height; i++) {
++        for (int c = 0; c < 3; c++) {
++            rgba[i * 4 + c] = static_cast<u8>(std::clamp(rgb[i * 3 + c], 0.f, 255.f));
++        }
++    }
++    auto texture = std::make_unique<CustomTexture>(image_interface);
++    texture->path = fmt::format("builtin:{:016X}", new_hash);
++    texture->width = width;
++    texture->height = height;
++    texture->hashes = {new_hash};
++    texture->format = CustomPixelFormat::RGBA8;
++    texture->file_format = CustomFileFormat::PNG;
++    texture->type = MapType::Color;
++    texture->data = std::move(rgba);
++    auto material = std::make_unique<Material>();
++    material->width = width;
++    material->height = height;
++    material->hash = new_hash;
++    material->format = CustomPixelFormat::RGBA8;
++    material->size = texture->data.size();
++    material->textures = {};
++    material->AddMapTexture(texture.get());
++    material->state = DecodeState::Decoded;
++    LOG_INFO(Render, "Stars Deluxe: recoloured texture {:016X} ({}x{}) built in", new_hash, width,
++             height);
++    builtin_textures.push_back(std::move(texture));
++    Material* const out = material.get();
++    builtin_materials.emplace(new_hash, std::move(material));
++    return out;
++}
++
+ Material* CustomTexManager::GetMaterial(u64 data_hash) {
+     const auto it = material_map.find(data_hash);
+     if (it == material_map.end()) {
+diff --git a/src/video_core/custom_textures/custom_tex_manager.h b/src/video_core/custom_textures/custom_tex_manager.h
+index ba8a6b5..1ad8f07 100644
+--- a/src/video_core/custom_textures/custom_tex_manager.h
++++ b/src/video_core/custom_textures/custom_tex_manager.h
+@@ -59,6 +59,15 @@ public:
+     /// Decodes the textures in material to a consumable format and uploads it.
+     bool Decode(Material* material, std::function<bool()>&& upload);
+ 
++    /// Stars Deluxe: built-in recolours. A rule is a texture hash and a colour recipe (no image
++    /// data ships): the game's own texture is decoded, recoloured in memory and uploaded as a
++    /// custom texture. Cheap pre-check on size and format before hashing.
++    static bool MayHaveBuiltinRecolor(const SurfaceParams& params);
++
++    /// The recoloured material for this texture (made once, kept), or nullptr without a rule.
++    Material* GetBuiltinRecolor(const SurfaceParams& params, std::span<u8> upload_data,
++                                u64 new_hash);
++
+     /// True when mipmap uploads should be skipped (legacy packs only)
+     bool SkipMipmaps() const noexcept {
+         return skip_mipmap;
+@@ -87,6 +96,8 @@ private:
+     std::unordered_map<std::string, std::vector<u64>> path_to_hash_map;
+     std::vector<std::unique_ptr<CustomTexture>> custom_textures;
+     std::list<AsyncUpload> async_uploads;
++    std::unordered_map<u64, std::unique_ptr<Material>> builtin_materials;
++    std::vector<std::unique_ptr<CustomTexture>> builtin_textures;
+     std::unique_ptr<Common::ThreadWorker> workers;
+     bool textures_loaded{false};
+     bool async_custom_loading{true};
+diff --git a/src/video_core/rasterizer_cache/rasterizer_cache.h b/src/video_core/rasterizer_cache/rasterizer_cache.h
+index d90c638..fbd5772 100644
+--- a/src/video_core/rasterizer_cache/rasterizer_cache.h
++++ b/src/video_core/rasterizer_cache/rasterizer_cache.h
+@@ -1023,7 +1023,8 @@ void RasterizerCache<T>::ValidateSurface(SurfaceId surface_id, PAddr addr, u32 s
+         }
+ 
+         FlushRegion(params.addr, params.size);
+-        if (!use_custom_textures || !UploadCustomSurface(surface_id, interval)) {
++        if ((!use_custom_textures || !UploadCustomSurface(surface_id, interval)) &&
++            !UploadBuiltinRecolor(surface_id, interval)) {
+             UploadSurface(surface, interval);
+         }
+         notify_validated(params.GetInterval());
+@@ -1135,6 +1136,45 @@ bool RasterizerCache<T>::UploadCustomSurface(SurfaceId surface_id, SurfaceInterv
+     return custom_tex_manager.Decode(material, std::move(upload));
+ }
+ 
++template <class T>
++bool RasterizerCache<T>::UploadBuiltinRecolor(SurfaceId surface_id, SurfaceInterval interval) {
++    Surface& surface = slot_surfaces[surface_id];
++    if (True(surface.flags & SurfaceFlagBits::RenderTarget)) {
++        return false;
++    }
++    const SurfaceParams load_info = surface.FromInterval(interval);
++    const u32 level = surface.LevelOf(load_info.addr);
++    if (level != 0) {
++        return surface.IsCustom(); // its mipmaps come from the recoloured base level
++    }
++    if (!CustomTexManager::MayHaveBuiltinRecolor(load_info)) {
++        return false;
++    }
++    MemoryRef source_ptr = memory.GetPhysicalRef(load_info.addr);
++    if (!source_ptr) [[unlikely]] {
++        return false;
++    }
++    const auto upload_data = source_ptr.GetWriteBytes(load_info.end - load_info.addr);
++    const u64 hash =
++        Common::ComputeHash64<Common::HashAlgo64::CityHash>(upload_data.data(), upload_data.size());
++    Material* material = custom_tex_manager.GetBuiltinRecolor(load_info, upload_data, hash);
++    if (!material) {
++        return false;
++    }
++    surface.flags |= SurfaceFlagBits::Custom;
++    if (!slot_surfaces[surface_id].IsCustom()) {
++        const SurfaceBase old_surface{slot_surfaces[surface_id]};
++        const SurfaceId old_id =
++            slot_surfaces.swap_and_insert(surface_id, runtime, old_surface, material);
++        slot_surfaces[old_id].flags &= ~SurfaceFlagBits::Registered;
++        sentenced.emplace_back(old_id, runtime.GetResourceTick());
++    }
++    Surface& custom = slot_surfaces[surface_id];
++    custom.UploadCustom(material, 0);
++    runtime.GenerateMipmaps(custom);
++    return true;
++}
++
+ template <class T>
+ void RasterizerCache<T>::DownloadSurface(Surface& surface, SurfaceInterval interval) {
+     MICROPROFILE_SCOPE(RasterizerCache_DownloadSurface);
+diff --git a/src/video_core/rasterizer_cache/rasterizer_cache_base.h b/src/video_core/rasterizer_cache/rasterizer_cache_base.h
+index 071235e..cdd76ba 100644
+--- a/src/video_core/rasterizer_cache/rasterizer_cache_base.h
++++ b/src/video_core/rasterizer_cache/rasterizer_cache_base.h
+@@ -185,6 +185,9 @@ private:
+     /// Uploads a custom texture identified with hash to the target surface
+     bool UploadCustomSurface(SurfaceId surface_id, SurfaceInterval interval);
+ 
++    /// Stars Deluxe: uploads a built-in recolour of the surface's texture, if one applies.
++    bool UploadBuiltinRecolor(SurfaceId surface_id, SurfaceInterval interval);
++
+     /// Copies pixel data in interval from the host GPU surface to the guest VRAM
+     void DownloadSurface(Surface& surface, SurfaceInterval interval);
+ 
 diff --git a/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp b/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp
 index fbcf5ce..5045532 100644
 --- a/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp

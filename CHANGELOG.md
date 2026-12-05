@@ -6,6 +6,19 @@ All notable changes to Stars Deluxe, one section per release
 
 ## [Unreleased]
 
+## [0.1.0-beta.6]
+
+A crystal shiny Onix. Installs over 0.1.0-beta.5 and earlier; your saves stay.
+
+### Added
+- Shiny Onix is crystal now: pale ice-blue faceted plates with deep cyan-blue edges and near-white
+  highlights, crystal-blue eyelids and grey-white eyes with black pupils (owner's pick, from
+  crystal Onix pictures). Only the shiny Onix changes; a normal Onix stays grey, and Steelix and
+  every other Pokémon are untouched. Nothing extra to install, and "Use custom textures" doesn't
+  need to be on: the emulator recolours the game's own Onix textures in memory as they load (the
+  release carries only the colour recipe, no game files). A texture pack that replaces the same
+  textures still wins.
+
 ## [0.1.0-beta.5]
 
 Tester fixes: button presses that got lost, the X menu blinking when moving between buttons, the
