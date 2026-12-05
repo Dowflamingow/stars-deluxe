@@ -97,6 +97,37 @@ namespace OneScreen
     static u64 NowMs(void) { return svcGetSystemTick() / TicksPerMs; }
 
     static bool s_tapsRan = false;   // MenuTaps ran this frame (the menu branch)
+
+    // Quick reset: on until the game is back in the field (or B, a new game, 60 s).
+    static bool s_quick = false;
+    static u64 s_quickUntil = 0, s_quickPush = 0;
+    void TitleScreenQuickReset(bool on)
+    {
+        s_quick = on;
+        s_quickUntil = NowMs() + 60000;
+        s_quickPush = 0;
+    }
+
+    // One frame of a quick reset; true while it runs (the title stays hidden meanwhile).
+    static bool QuickResetStep(const std::string &scene, u32 held)
+    {
+        if (!s_quick)
+            return false;
+        const u64 now = NowMs();
+        if ((held & Key::B) || now > s_quickUntil || scene == "LangSelect"
+            || (!scene.empty() && scene != "TitleMenu"))
+        {
+            s_quick = false;      // back in the game (or cancelled): normal from here
+            return false;
+        }
+        if (now - s_quickPush >= (scene.empty() ? 450u : 700u))
+        {
+            // The opening and the game's title move on with Start; Continue (the first row) with A.
+            ButtonsPress(scene.empty() ? Key::Start : Key::A, 4);
+            s_quickPush = now;
+        }
+        return true;
+    }
     static void TitleScreenUpdateInner(const std::string &scene);
 
     void TitleScreenUpdate(const std::string &scene)
@@ -112,6 +143,12 @@ namespace OneScreen
         const u32 held = ButtonsGameHeld();
         const u32 pressed = held & ~s_prevHeld;
         s_prevHeld = held;
+        if (QuickResetStep(scene, held & ~(Key::Start | Key::A)))
+        {
+            s_active = s_leaving = false;
+            s_show = s_showMenu = s_showLeaving = s_showCard = false;
+            return;
+        }
 
         if (!scene.empty())
         {

@@ -416,6 +416,11 @@ namespace OneScreen
             else if (v == "minimal") s.battleSize = BattleSize::Minimal;
             else return "bad battle_size '" + value + "' (use medium, small, extra_small or minimal)";
         }
+        else if (k == "quick_reset")
+        {
+            if (!ParseBool(value, s.quickReset))
+                return "bad quick_reset '" + value + "' (use on or off)";
+        }
         else if (k == "shiny_odds")
         {
             // "4096", "1/4096" or "charm" (1365).
@@ -425,6 +430,13 @@ namespace OneScreen
             if (n < 256 || n > 16384)
                 return "bad shiny_odds '" + value + "' (use 256 to 16384, e.g. 4096, 1024, charm)";
             s.shinyOdds = n;
+        }
+        else if (k == "rotom_style")
+        {
+            const std::string v = Squash(value);
+            if (v == "vector" || v == "hd") s.rotomPixel = false;
+            else if (v == "pixel") s.rotomPixel = true;
+            else return "bad rotom_style '" + value + "' (use vector or pixel)";
         }
         else if (k == "menu_size")
         {
@@ -559,10 +571,16 @@ namespace OneScreen
             "; X menu size: medium (default: buttons with icons and names), small (smaller buttons,\n"
             "; short names) or minimal (icon buttons only). X menu > Options > Menu Size saves it here.\n"
             "menu_size = medium\n"
+            "; Rotom beside the text box when Rotom talks: vector (default, smooth HD art) or pixel\n"
+            "; (a pixel sprite). X menu > Options > Rotom saves it here.\n"
+            "rotom_style = vector\n"
             "; Shiny odds, 1 in this many per roll: 4096 is the game's own; 8192 rarer, 2048, 1365\n"
             "; (the Shiny Charm's), 1024 or 512 more often. The Shiny Charm and SOS chains still add\n"
             "; their extra rolls. The Select menu's \"Shiny odds\" entry changes it and saves it here.\n"
             "shiny_odds = 4096\n"
+            "; Quick reset: after a soft reset (L + R + Start) the game goes straight back to your\n"
+            "; save (opening, title and Continue pressed for you; hold B to stop it): on or off.\n"
+            "quick_reset = on\n"
             "\n"
             "[battle]\n"
             "; Native battle menu look: classic, bar or rail. The plugin menu's\n"

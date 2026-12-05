@@ -2,6 +2,8 @@
 #include <CTRPluginFramework.hpp>
 #include <string>
 
+#include "UI/Raster.hpp"
+
 namespace OneScreen
 {
     // Stars Deluxe: the field's dialogue box, redrawn by the host in HD. The game's own
@@ -42,7 +44,26 @@ namespace OneScreen
     bool BoxDetailsOnScreen(const CTRPluginFramework::Screen &screen);
     // A Pokedex entry's description, category, height and weight, in HD.
     // Our own title screen (host-drawn) over the opening and the game's title.
+    void DialogueLineTest(const std::string &text);
+    // Rotom beside a message box (the field's dialogue and Rotom's own chats, owner 5 Dec: "fix
+    // random chats, that's kinda the whole point"): the art from Options > Rotom (vector or
+    // pixel), its feet on the box's top edge at its left end, `lift` px up, eyes shut on `blink`.
+    // It reaches 60 px above boxY and 56 px left of boxX + 12.
+    void DrawRotomBeside(UI::Canvas &canvas, s32 boxX, s32 boxY, s32 lift, bool blink);
+    // Rotom's gentle motion while it talks (owner: a slow float, a hop on a new line, a blink or
+    // two while the text prints; nothing big). One Step per frame; true when the look changed.
+    struct RotomMotion
+    {
+        u32 t = 0, hopAt = 0, typedAt = 0, blinkAt = 0, lastHop = 0;
+        s32 lift = 0;
+        bool blink = false;
+        bool Step(bool typed, bool freshLine);
+    };
+    void DialogueRotomTest(int style);                   // test only: `rotomtest 0|1|2` (icon, 1x, 2x pixel)   // test only: `linetest TEXT` / `linetest off`
     void TitleScreenUpdate(const std::string &scene);
+    // Quick reset (owner, 4 Dec: soft resets for shiny hunting took too long): after a soft
+    // reset, skip our title and press through the game's opening, title and Continue. B cancels.
+    void TitleScreenQuickReset(bool on);
     bool TitleScreenShown(void);
     // Test only: the HD message box's speaker tag shows `name` (or the game's again with "off").
     void DialogueSpeakerTest(const std::string &name);

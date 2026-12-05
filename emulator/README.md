@@ -145,8 +145,11 @@ The overlay code is plain Qt, so Windows needs the same patches plus
 `stars-deluxe-windows.patch` (data in `%APPDATA%\Stars Deluxe` instead of Azahar's folder, and
 the release version on the title and in the log via `-DSTARS_VERSION`, and Single Window Mode
 always on, its menu entry removed: off, the game list stayed beside the game as a second window). On Windows the overlay is
-an owned tool window of the main window, so it stays above the game picture, in full screen too,
-and hides with it when minimised. Built with Visual Studio 2022 (Desktop C++ workload; its CMake
+an owned tool window of the main window, so it stays above the game picture and hides with it
+when minimised. In full screen the window keeps a one-pixel border (Qt's `setHasBorderInFullScreen`,
+through the private `Qt6::GuiPrivate`): a borderless full-screen OpenGL/Vulkan window can be put
+into direct flip by Windows, and the overlay over it then disappeared until the game lost focus
+(tester, beta.3; depends on the GPU driver and monitor setup). Built with Visual Studio 2022 (Desktop C++ workload; its CMake
 and Ninja), Qt downloaded by Azahar's own CMake. Check out with `core.autocrlf=false`, or the
 patches won't apply:
 

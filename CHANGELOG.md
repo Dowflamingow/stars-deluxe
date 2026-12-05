@@ -6,6 +6,31 @@ All notable changes to Stars Deluxe, one section per release
 
 ## [Unreleased]
 
+## [0.1.0-beta.4]
+
+A tester build: quick reset for shiny hunting, Rotom beside the text box, texture packs that work,
+and a Windows full-screen fix from the community. Installs over 0.1.0-beta.3 and earlier; your saves
+stay.
+
+### Added
+- Quick reset for shiny hunting: a soft reset (L + R + Start) goes straight back to your save:
+  the game's opening, title and Continue are pressed for you, under the "Starting..." cover (35 s
+  back in the field on the Mac). Hold B to stop at the title. Select menu > "Quick reset now" does
+  the soft reset for you; "Quick reset: on / off" (or `quick_reset`) turns it off.
+- Rotom beside the text box whenever Rotom talks, in the story and in its random chats (its
+  questions and Roto Loto): a small Rotom Dex that floats gently, hops when it starts a new line
+  and blinks while the text prints. Options > Rotom picks the smooth vector art or a pixel
+  sprite (`rotom_style`); the Options list now scrolls to fit the new row.
+
+### Fixed
+- Windows: in full screen the HD interface could disappear (the game's own screens showed) until
+  the window lost focus, on some GPUs and monitor setups. The full-screen window now keeps a
+  one-pixel border so Windows keeps drawing the overlay over it. (HXW / Waysel07; tested by
+  Howlitch.)
+- Custom texture packs (Azahar's Load Custom Textures) no longer draw every replaced texture black
+  on Vulkan while a texture filter is on (xBRZ is our default): the filtered copy the game draws
+  from is now filled too.
+
 ## [0.1.0-beta.3]
 
 A tester build: the UI overhaul (a modern Alola look for the menus, the X menu and battles), both

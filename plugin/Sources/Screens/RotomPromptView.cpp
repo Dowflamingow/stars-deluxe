@@ -309,6 +309,15 @@ namespace OneScreen
         return UI::Rect{ (UI::ScreenW - RotomBoxW) / 2, UI::ScreenH - 8 - h, RotomBoxW, h };
     }
 
+    UI::Rect RotomTextBox(const RotomView &view)
+    {
+        if (view.mode == RotomMode::None || view.mode == RotomMode::Ready)
+            return UI::Rect{ 0, 0, 0, 0 };
+        if (s_compact)
+            return CompactBox(view);
+        return RotomArea(view);
+    }
+
     UI::Rect RotomAnswerRect(const RotomView &view, int i)
     {
         if (s_compact)

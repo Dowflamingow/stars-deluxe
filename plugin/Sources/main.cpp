@@ -73,6 +73,7 @@ namespace CTRPluginFramework
 
     static const char *LogPath = "/usum-onescreen.log";
     static const char *SettingsPath = "/usum-onescreen.ini";
+    static const char *QuickResetPath = "/usum-quickreset.txt";   // see TitleScreenQuickReset
 
     // Runs before the game starts. Keep it short: nothing else is set up yet.
     void PatchProcess(FwkSettings &settings)
@@ -332,12 +333,23 @@ namespace CTRPluginFramework
         std::string text;
         SaveSetting("display", "menu_size", name, text);
     }
+    // X menu > Options > Rotom: the pop-up's vector or pixel art, kept and saved.
+    static void OptionsRotomStyle(bool pixel)
+    {
+        OneScreen::Settings settings = OneScreen::GetSettings();
+        settings.rotomPixel = pixel;
+        OneScreen::SetSettings(settings);
+        WriteLog(std::string("rotom style: ") + (pixel ? "pixel" : "vector"), false);
+        std::string text;
+        SaveSetting("display", "rotom_style", pixel ? "pixel" : "vector", text);
+    }
     static struct InstallOptionsHandler
     {
         InstallOptionsHandler()
         {
             OneScreen::g_optionsSetBattleSize = OptionsBattleSize;
             OneScreen::g_optionsSetMenuSize = OptionsMenuSize;
+            OneScreen::g_optionsSetRotomStyle = OptionsRotomStyle;
         }
     } s_installOptionsHandler;
 
@@ -1187,6 +1199,10 @@ namespace CTRPluginFramework
             OneScreen::CursorSetTouching(false);
         else if (line.compare(0, 12, "speakertest ") == 0)
             OneScreen::DialogueSpeakerTest(line.substr(12));
+        else if (line.compare(0, 9, "linetest ") == 0)
+            OneScreen::DialogueLineTest(line.substr(9));
+        else if (std::sscanf(line.c_str(), "rotomtest %u", &a) == 1)
+            OneScreen::DialogueRotomTest((int)a);
         else if (std::sscanf(line.c_str(), "codepatch %x %x", &a, &b) == 2)
         {
             // Test only: write one code word and drop the JIT's compiled copies.
@@ -1599,6 +1615,29 @@ namespace CTRPluginFramework
                     WriteLog(Utils::Format("cosmoem: 0x4AE3F4 reads %08lX, left alone", (unsigned long)word), false);
                 s_lunalaApplied = true;
             }
+            // Quick reset: L + R held (the start of the game's soft reset) leaves a note with the time on
+            // the SD card; the plugin that starts after the reset finds it (TitleScreenQuickReset).
+            {
+                static u64 s_noteAt = 0;
+                // L + R is enough: the game resets the moment Start joins them, before this loop sees
+                // it. A note left by L + R alone (the panel key) expires in a minute unused.
+                const u32 combo = Key::L | Key::R;
+                if (OneScreen::GetSettings().quickReset && (OneScreen::ButtonsGameHeld() & combo) == combo
+                    && osGetTime() - s_noteAt > 2000)
+                {
+                    s_noteAt = osGetTime();
+                    File note;
+                    const int opened = File::Open(note, QuickResetPath, File::WRITE | File::CREATE | File::TRUNCATE | File::SYNC);
+                    if (opened == File::SUCCESS)
+                    {
+                        const std::string t = std::to_string(s_noteAt);
+                        note.Write(t.c_str(), t.size());
+                        note.Close();
+                    }
+                    if (opened != File::SUCCESS)
+                        WriteLog("quick reset: note NOT written", false);
+                }
+            }
             // Stars Deluxe (owner, 4 Dec): shiny odds from the settings, the old lock gone (ShinyOdds).
             OneScreen::ShinyOddsSet(OneScreen::GetSettings().shinyOdds);
             {
@@ -1724,10 +1763,13 @@ namespace CTRPluginFramework
     static MenuEntry *s_speedEntry = nullptr;
 
     static MenuEntry *s_shinyEntry = nullptr;
+    static MenuEntry *s_quickEntry = nullptr;
     static void RefreshMenuNames(void)
     {
         if (s_shinyEntry != nullptr)
             s_shinyEntry->Name() = Utils::Format("Shiny odds: 1/%u", OneScreen::GetSettings().shinyOdds);
+        if (s_quickEntry != nullptr)
+            s_quickEntry->Name() = std::string("Quick reset: ") + (OneScreen::GetSettings().quickReset ? "on" : "off");
         const auto &settings = OneScreen::GetSettings();
         if (s_textEntry)
             s_textEntry->Name() = std::string("Instant text: ") + (settings.instantText ? "on" : "off");
@@ -1827,6 +1869,17 @@ namespace CTRPluginFramework
         RefreshMenuNames();
     }
 
+    static void ToggleQuickReset(MenuEntry *entry)
+    {
+        (void)entry;
+        OneScreen::Settings settings = OneScreen::GetSettings();
+        settings.quickReset = !settings.quickReset;
+        OneScreen::SetSettings(settings);
+        std::string text;
+        SaveSetting("display", "quick_reset", settings.quickReset ? "on" : "off", text);
+        if (s_quickEntry != nullptr)
+            s_quickEntry->Name() = std::string("Quick reset: ") + (settings.quickReset ? "on" : "off");
+    }
     static const unsigned ShinyChoices[6] = { 8192, 4096, 2048, 1365, 1024, 512 };
     static void CycleShinyOdds(MenuEntry *entry)
     {
@@ -1951,6 +2004,14 @@ namespace CTRPluginFramework
         s_textEntry = new MenuEntry("Instant text", nullptr, ToggleInstantText,
             "Toggle instant typing. Page ends still need a press. Saved to usum-onescreen.ini.");
         menu += s_textEntry;
+        menu += new MenuEntry("Quick reset now", nullptr, [](MenuEntry *) {
+                                  // The game's own soft reset (L + R + Start), held for a moment.
+                                  OneScreen::ButtonsPress(Key::L | Key::R | Key::Start, 30);
+                              },
+                              "Soft reset straight back to your save (the opening, title and Continue are pressed for you). Hold B to stop at the title.");
+        s_quickEntry = new MenuEntry("Quick reset", nullptr, ToggleQuickReset,
+                                     "On: L + R + Start resets straight back to your save. Off: the normal title.");
+        menu += s_quickEntry;
         s_shinyEntry = new MenuEntry("Shiny odds", nullptr, CycleShinyOdds,
                                      "Shiny odds per roll: 1/8192, 1/4096 (the game's), 1/2048, 1/1365 (the Shiny Charm's), 1/1024, 1/512. The Shiny Charm and SOS chains still add their rolls.");
         menu += s_shinyEntry;
@@ -2064,6 +2125,23 @@ namespace CTRPluginFramework
         std::string widescreenReport;
         OneScreen::StartWidescreen(widescreenReport);
         WriteLog(widescreenReport, false);
+
+        // A soft reset a moment ago (its note is under a minute old): straight back to the save.
+        if (File::Exists(QuickResetPath) == 1)
+        {
+            File note;
+            std::string t(24, '\0');
+            if (File::Open(note, QuickResetPath, File::READ) == File::SUCCESS)
+            {
+                note.Read(&t[0], (u32)std::min<u64>(note.GetSize(), 23));
+                note.Close();
+            }
+            File::Remove(QuickResetPath);
+            const u64 at = std::strtoull(t.c_str(), nullptr, 10);
+            const bool quick = OneScreen::GetSettings().quickReset && at != 0 && osGetTime() >= at && osGetTime() - at < 60000;
+            OneScreen::TitleScreenQuickReset(quick);
+            WriteLog(quick ? "quick reset: on (back to Continue)" : "quick reset: note too old, normal title", false);
+        }
 
         std::string shinyReport;
         OneScreen::StartShinyOdds(shinyReport);

@@ -66,6 +66,7 @@ namespace OneScreen
     // the game). The game's rows and its save are untouched.
     extern void (*g_optionsSetBattleSize)(BattleSize size);
     extern void (*g_optionsSetMenuSize)(MenuSize size);
+    extern void (*g_optionsSetRotomStyle)(bool pixel);   // Options > Rotom: vector (false) or pixel
 
     class OptionsScreen : public NativeScreen
     {

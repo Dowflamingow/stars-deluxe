@@ -15,6 +15,7 @@
 #include "Scene.hpp"
 #include "Screens/Map.hpp"
 #include "Screens/RotomPromptView.hpp"
+#include "Screens/Dialogue.hpp"
 #include "UI/Record.hpp"
 #include "UI/Device.hpp"
 #include "UI/Assets.hpp"
@@ -139,7 +140,32 @@ namespace OneScreen
         const UI::Surface fb = SurfaceFromScreen(screen);
         const u32 version = s_viewVersion;
         RotomSetCompact(UI::Record::HostActive());
-        const UI::Rect area = RotomArea(view);
+        UI::Rect area = RotomArea(view);
+        // Rotom itself beside the box while it talks (owner, 5 Dec: the random chats are "kinda
+        // the whole point"), with the same gentle motion as in the field's dialogue: the layer
+        // reaches up and left for it. The HD look only (the native look keeps the game's box).
+        const UI::Rect textBox = RotomTextBox(view);
+        const bool buddy = !badge && UI::Record::HostActive() && !textBox.Empty();
+        static RotomMotion s_motion;
+        static std::string s_motionText;
+        bool moved = false;
+        if (buddy)
+        {
+            std::string text;
+            for (int i = 0; i < view.lines; i++)
+                text += view.text[i];
+            const bool fresh = text != s_motionText;
+            s_motionText = text;
+            moved = s_motion.Step(fresh, fresh);
+            const s32 left = std::max<s32>(0, textBox.x + 12 - 58), top = textBox.y + 7 - 52 - 8;
+            const s32 right = area.Right(), bottom = area.Bottom();
+            area.x = std::min(area.x, left);
+            area.y = std::min(area.y, top);
+            area.w = right - area.x;
+            area.h = bottom - area.y;
+        }
+        else
+            s_motionText.clear();
         if (area.Empty())
         {
             s_layer.Hide();
@@ -147,7 +173,7 @@ namespace OneScreen
         }
         // Also once the game's font and icons have loaded.
         const bool gameFont = UI::Theme::UsingGameFont();
-        bool redraw = version != s_drawnVersion || gameFont != s_drawnGameFont;
+        bool redraw = version != s_drawnVersion || gameFont != s_drawnGameFont || moved;
         // The badge and the boxes have different areas, so a switch between
         // them always sets up again (onto the other buffer).
         if (!s_layer.Matches(fb) || area.x != s_drawnArea.x || area.y != s_drawnArea.y || area.w != s_drawnArea.w
@@ -163,6 +189,12 @@ namespace OneScreen
         {
             UI::Canvas canvas = s_layer.Begin();
             DrawRotomPrompt(canvas, view);
+            if (buddy)
+            {
+                canvas.Group(70);
+                DrawRotomBeside(canvas, textBox.x, textBox.y, s_motion.lift, s_motion.blink);
+                canvas.Group(0);
+            }
             s_drawnVersion = version;
             s_drawnGameFont = gameFont;
         }

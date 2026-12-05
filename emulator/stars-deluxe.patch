@@ -63082,3 +63082,27 @@ index 6bde807..cbb91b9 100644
      ResultVal<Kernel::Handle> GetMemoryChangedHandle(Kernel::KernelSystem& kernel);
      void OnMemoryChanged(Kernel::Process& process, Kernel::KernelSystem& kernel);
  
+diff --git a/src/video_core/renderer_vulkan/vk_texture_runtime.cpp b/src/video_core/renderer_vulkan/vk_texture_runtime.cpp
+index de747c2..648be45 100644
+--- a/src/video_core/renderer_vulkan/vk_texture_runtime.cpp
++++ b/src/video_core/renderer_vulkan/vk_texture_runtime.cpp
+@@ -1021,6 +1021,19 @@ void Surface::UploadCustom(const VideoCore::Material* material, u32 level) {
+     };
+ 
+     upload(Type::Base, color);
++    // Stars Deluxe: with a texture filter on (res_scale != 1) the surface samples its Scaled image,
++    // which the custom upload never filled, so every custom texture drew black (5 Dec, a texture
++    // pack on the Mac). Fill it like the OpenGL renderer does: the same pixels (it has the
++    // material's size), or a blit for compressed formats.
++    if (res_scale != 1 && handles[Type::Scaled]) {
++        if (!VideoCore::IsCustomFormatCompressed(custom_format)) {
++            upload(Type::Scaled, color);
++        } else {
++            BlitScale(VideoCore::TextureBlit{.src_level = level, .dst_level = level,
++                                             .src_rect = rect, .dst_rect = rect},
++                      true);
++        }
++    }
+     if (auto* texture = material->textures[u32(MapType::Normal)]) {
+         upload(Type::Custom, texture);
+     }

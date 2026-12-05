@@ -120,6 +120,8 @@ namespace OneScreen
     // so the field stays in view. Set by RotomPrompt.cpp; off in the native look.
     void RotomSetCompact(bool compact);
     UI::Rect RotomArea(const RotomView &view);
+    // The text box itself (compact layout: the field dialogue's place; empty for the badge).
+    UI::Rect RotomTextBox(const RotomView &view);
     // Answer `i`'s pill inside RotomArea(view).
     UI::Rect RotomAnswerRect(const RotomView &view, int i);
 

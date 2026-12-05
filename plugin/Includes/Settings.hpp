@@ -92,6 +92,8 @@ namespace OneScreen
         PartyBarMode partyBar = PartyBarMode::Menu;      // Stars Deluxe: only while choosing a command
         BattleSize   battleSize = BattleSize::Medium;
         MenuSize     menuSize = MenuSize::Medium;
+        bool         rotomPixel = false;            // Rotom pop-up: false the vector art, true the pixel sprite (owner, 5 Dec)
+        bool         quickReset = true;             // soft reset straight back to Continue (TitleScreen)
         unsigned     shinyOdds = 4096;              // shiny odds per roll: 1 in this (ShinyOdds.hpp)
         bool         instantText = false;
         BattleSpeed  battleMessages = BattleSpeed::Normal;

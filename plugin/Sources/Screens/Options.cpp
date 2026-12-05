@@ -32,11 +32,26 @@ namespace OneScreen
     void (*g_optionsSetMenuSize)(MenuSize size) = nullptr;
     static const char *const MenuSizeLabel = "Menu Size";
     static int MenuSizeValue(void) { return (int)GetSettings().menuSize; }
-    // Our own rows after the game's: 1 Battle Size, 2 Menu Size.
-    static constexpr int ExtraRows = 2;
-    static int ExtraValue(int extra) { return extra == 2 ? MenuSizeValue() : BattleSizeValue(); }
-    static int ExtraCount(int extra) { return extra == 2 ? MenuSizeCount : BattleSizeCount; }
-    static const char *ExtraName(int extra, int v) { return extra == 2 ? MenuSizeValues[v] : BattleSizeValues[v]; }
+    // The Rotom row (owner, 5 Dec): the pop-up's vector art or pixel sprite.
+    void (*g_optionsSetRotomStyle)(bool pixel) = nullptr;
+    static const char *const RotomLabel = "Rotom";
+    static const char *const RotomValues[2] = { "Vector", "Pixel" };
+    static int RotomValue(void) { return GetSettings().rotomPixel ? 1 : 0; }
+    // Our own rows after the game's: 1 Battle Size, 2 Menu Size, 3 Rotom.
+    static constexpr int ExtraRows = 3;
+    static int ExtraValue(int extra) { return extra == 3 ? RotomValue() : extra == 2 ? MenuSizeValue() : BattleSizeValue(); }
+    static int ExtraCount(int extra) { return extra == 3 ? 2 : extra == 2 ? MenuSizeCount : BattleSizeCount; }
+    static const char *ExtraName(int extra, int v) { return extra == 3 ? RotomValues[v] : extra == 2 ? MenuSizeValues[v] : BattleSizeValues[v]; }
+    static const char *ExtraLabel(int extra) { return extra == 3 ? RotomLabel : extra == 2 ? MenuSizeLabel : BattleSizeLabel; }
+    // The list scrolls (owner, 5 Dec: "make that like scrollable"): seven rows show; the window
+    // keeps the cursor's row in view with one row below it where there is one.
+    static constexpr int TotalRows = OptionRows + ExtraRows, VisibleRows = 7;
+    static int TopRow(int cur)
+    {
+        int top = cur - (VisibleRows - 2);
+        if (top > TotalRows - VisibleRows) top = TotalRows - VisibleRows;
+        return top < 0 ? 0 : top;
+    }
 
     const OptionRow &OptionRowAt(int row)
     {
@@ -324,7 +339,7 @@ namespace OneScreen
             if (key == ScreenKey::Up)
             {
                 m_extra--;
-                log.push_back(m_extra == 0 ? "options: back on the game's rows (Party/Box)" : "options: row Battle Size");
+                log.push_back(m_extra == 0 ? std::string("options: back on the game's rows (Party/Box)") : std::string("options: row ") + ExtraLabel(m_extra));
                 return nullptr;
             }
             if (key == ScreenKey::Down)
@@ -332,7 +347,7 @@ namespace OneScreen
                 if (m_extra < ExtraRows)
                 {
                     m_extra++;
-                    log.push_back("options: row Menu Size");
+                    log.push_back(std::string("options: row ") + ExtraLabel(m_extra));
                 }
                 return nullptr;     // the last row: nothing below
             }
@@ -345,7 +360,9 @@ namespace OneScreen
                     g_optionsSetBattleSize((BattleSize)next);
                 if (m_extra == 2 && g_optionsSetMenuSize != nullptr)
                     g_optionsSetMenuSize((MenuSize)next);
-                log.push_back(std::string("options: ") + (m_extra == 2 ? MenuSizeLabel : BattleSizeLabel) + " " + ExtraName(m_extra, next));
+                if (m_extra == 3 && g_optionsSetRotomStyle != nullptr)
+                    g_optionsSetRotomStyle(next == 1);
+                log.push_back(std::string("options: ") + ExtraLabel(m_extra) + " " + ExtraName(m_extra, next));
                 return nullptr;
             }
             if (key != ScreenKey::A)
@@ -397,11 +414,14 @@ namespace OneScreen
         if (!TakesTaps())
             return 0;
         const UI::Rect area = OptionsArea;
-        const s32 pitch = 23, rowH = 21, split = 168;   // seven rows: the game's five and our two
-        const s32 row = (y - (area.y + 6)) / pitch;
-        if (y < area.y + 6 || row < 0 || row > OptionRows + ExtraRows - 1 || (y - (area.y + 6)) % pitch >= rowH)
+        const s32 pitch = 23, rowH = 21, split = 168;   // seven rows in view of the game's five and our three
+        const int cur0 = m_extra ? OptionRows + m_extra - 1 : (m_shown.row < 0 ? 0 : m_shown.row);
+        const int top = TopRow(cur0);
+        const s32 slot = (y - (area.y + 6)) / pitch;
+        const s32 row = top + slot;
+        if (y < area.y + 6 || slot < 0 || slot >= VisibleRows || row > TotalRows - 1 || (y - (area.y + 6)) % pitch >= rowH)
             return 0;
-        const UI::Rect r = { area.x + 6, area.y + 6 + row * pitch, area.w - 12, rowH };
+        const UI::Rect r = { area.x + 6, area.y + 6 + slot * pitch, area.w - 12, rowH };
         if (x < r.x || x >= r.Right())
             return 0;
         u32 key = 0;
@@ -446,6 +466,7 @@ namespace OneScreen
             key = key * 31 + (u8)c;
         key = key * 7 + (u32)m_extra * 3u + (u32)BattleSizeValue();
         key = key * 5 + (u32)MenuSizeValue();
+        key = key * 3 + (u32)RotomValue();
         return key;
     }
 
@@ -476,12 +497,23 @@ namespace OneScreen
         const bool hd = Modern(canvas);
         const UI::Color strip = hd ? UI::Rgb(0x0E, 0x1B, 0x2E, 0xB0) : UI::Rgb(0xD6, 0xFF, 0xFF);
         const UI::Color divider = hd ? UI::Rgb(0x34, 0x4A, 0x6C) : UI::Rgb(0x64, 0x77, 0x77);
-        for (int row = 0; row < OptionRows + ExtraRows; row++)
+        const int cur = m_extra ? OptionRows + m_extra - 1 : (m_shown.row < 0 ? 0 : m_shown.row);
+        const int top = TopRow(cur);
+        // The scroll bar: a slim track at the right, its thumb the part in view.
         {
-            const UI::Rect r = { area.x + 6, area.y + 6 + row * pitch, area.w - 12, rowH };
+            const s32 trackY = area.y + 6, trackH = VisibleRows * pitch - (pitch - rowH);
+            const UI::Rect track = { area.Right() - 5, trackY, 3, trackH };
+            canvas.Group(79);
+            canvas.FillRoundRect(track, 1, UI::Rgb(0xFF, 0xFF, 0xFF, 0x30));
+            const s32 thumbH = trackH * VisibleRows / TotalRows, thumbY = trackY + (trackH - thumbH) * top / (TotalRows - VisibleRows);
+            canvas.FillRoundRect(UI::Rect{ track.x, thumbY, 3, thumbH }, 1, UI::Rgb(0xFF, 0xFF, 0xFF, 0xB0));
+        }
+        for (int row = top; row < top + VisibleRows && row < TotalRows; row++)
+        {
+            const UI::Rect r = { area.x + 6, area.y + 6 + (row - top) * pitch, area.w - 12, rowH };
             if (row >= OptionRows)
             {
-                // Stars Deluxe's own rows: Battle Size, Menu Size.
+                // Stars Deluxe's own rows: Battle Size, Menu Size, Rotom.
                 const int extra = row - OptionRows + 1;
                 const bool on = m_extra == extra && !m_confirming && !m_shown.dialog;
                 canvas.Group((u16)(80 + row));
@@ -491,7 +523,7 @@ namespace OneScreen
                 canvas.VLine(s.x, s.y, s.h, divider);
                 TextStyle text;
                 text.color = hd ? WindowText : OptionText;
-                DrawText(canvas, extra == 2 ? MenuSizeLabel : BattleSizeLabel, UI::Rect{ r.x + RowTextInset + 2, r.y + 1, split - RowTextInset - 6, r.h - 4 }, text);
+                DrawText(canvas, ExtraLabel(extra), UI::Rect{ r.x + RowTextInset + 2, r.y + 1, split - RowTextInset - 6, r.h - 4 }, text);
                 const int v = ExtraValue(extra);
                 text.align = UI::Align::Center;
                 DrawText(canvas, ExtraName(extra, v), UI::Inset(s, 22, 0, 22, 0), text);
@@ -544,13 +576,16 @@ namespace OneScreen
             { "The X menu: Alola buttons with an icon and", "the full name of each screen." },
             { "A smaller X menu: compact buttons with short", "names, for more of the world in view." },
             { "The smallest X menu: icon buttons only; the", "chosen one's name shows under them." } };
+        static const char *const rotomDesc[2][2] = {
+            { "Rotom beside the text box when it talks:", "smooth HD art." },
+            { "Rotom beside the text box when it talks:", "a pixel sprite, like the classic games." } };
         const int sizeNow = ExtraValue(m_extra) < ExtraCount(m_extra) ? ExtraValue(m_extra) : 0;
-        const std::string desc1 = m_extra == 2 ? menuDesc[sizeNow][0] : m_extra ? sizeDesc[sizeNow][0] : m_desc1;
-        const std::string desc2 = m_extra == 2 ? menuDesc[sizeNow][1] : m_extra ? sizeDesc[sizeNow][1] : m_desc2;
+        const std::string desc1 = m_extra == 3 ? rotomDesc[sizeNow][0] : m_extra == 2 ? menuDesc[sizeNow][0] : m_extra ? sizeDesc[sizeNow][0] : m_desc1;
+        const std::string desc2 = m_extra == 3 ? rotomDesc[sizeNow][1] : m_extra == 2 ? menuDesc[sizeNow][1] : m_extra ? sizeDesc[sizeNow][1] : m_desc2;
         if (!m_shown.dialog && !(desc1.empty() && desc2.empty()))
         {
-            const s32 top = area.y + 6 + (OptionRows + ExtraRows) * pitch + 1;
-            const UI::Rect box = { area.x + 6, top, area.w - 12, 2 * LineHeight(TextSize::Small) + 8 };
+            const s32 boxTop = area.y + 6 + VisibleRows * pitch + 1;
+            const UI::Rect box = { area.x + 6, boxTop, area.w - 12, 2 * LineHeight(TextSize::Small) + 8 };
             DrawWindow(canvas, box);
             TextStyle d;
             d.size = TextSize::Small;

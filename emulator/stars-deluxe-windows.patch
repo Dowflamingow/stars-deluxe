@@ -1,8 +1,8 @@
 diff --git a/src/citra_qt/CMakeLists.txt b/src/citra_qt/CMakeLists.txt
-index 26bb807..a400e0c 100644
+index 26bb807..bb22e90 100644
 --- a/src/citra_qt/CMakeLists.txt
 +++ b/src/citra_qt/CMakeLists.txt
-@@ -305,6 +305,10 @@ endif()
+@@ -305,6 +305,15 @@ endif()
  create_target_directory_groups(citra_qt)
  
  target_link_libraries(citra_qt PRIVATE audio_core citra_common citra_core input_common network video_core)
@@ -10,14 +10,30 @@ index 26bb807..a400e0c 100644
 +if (STARS_VERSION)
 +    target_compile_definitions(citra_qt PRIVATE STARS_VERSION="${STARS_VERSION}")
 +endif()
++# Stars Deluxe (Windows): Qt's private QWindowsWindow interface for the full-screen border fix.
++if (WIN32)
++    find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
++    target_link_libraries(citra_qt PRIVATE Qt6::GuiPrivate)
++endif()
  target_link_libraries(citra_qt PRIVATE Boost::boost nihstro-headers Qt6::Widgets Qt6::Multimedia Qt6::Concurrent)
  target_link_libraries(citra_qt PRIVATE ${PLATFORM_LIBRARIES} Threads::Threads)
  
 diff --git a/src/citra_qt/citra_qt.cpp b/src/citra_qt/citra_qt.cpp
-index df18823..f04bdad 100644
+index df18823..6cf7ad9 100644
 --- a/src/citra_qt/citra_qt.cpp
 +++ b/src/citra_qt/citra_qt.cpp
-@@ -1046,6 +1046,12 @@ void GMainWindow::RestoreUIState() {
+@@ -44,6 +44,10 @@
+ #include "citra_qt/applets/swkbd.h"
+ #include "citra_qt/bootmanager.h"
+ #include "citra_qt/stars_overlay.h"
++#ifdef _WIN32
++#include <QWindow>
++#include <QtGui/qpa/qplatformwindow_p.h>
++#endif
+ #include "citra_qt/camera/qt_multimedia_camera.h"
+ #include "citra_qt/camera/still_image_camera.h"
+ #include "citra_qt/citra_qt.h"
+@@ -1046,6 +1050,12 @@ void GMainWindow::RestoreUIState() {
  
      game_list->LoadInterfaceLayout();
  
@@ -30,8 +46,36 @@ index df18823..f04bdad 100644
      ui->action_Single_Window_Mode->setChecked(UISettings::values.single_window_mode.GetValue());
      ToggleWindowMode();
  
+@@ -2788,7 +2798,27 @@ void GMainWindow::ToggleSecondaryFullscreen() {
+     }
+ }
+ 
++// Stars Deluxe (Windows): a borderless window covering the whole monitor that presents with
++// OpenGL or Vulkan is put into direct flip by Windows, and other windows over it are no longer
++// composited until it loses focus: the HD overlay (a tool window over the picture) vanished in
++// full screen and came back on Alt+Tab (tester, beta.3). A one-pixel border keeps the window
++// composited (Qt's documented fix for full-screen OpenGL windows).
++static void StarsKeepComposited(QWidget* widget) {
++#ifdef _WIN32
++    if (!widget)
++        return;
++    widget->winId(); // make sure the native window exists
++    if (QWindow* window = widget->windowHandle())
++        if (auto* native = window->nativeInterface<QNativeInterface::Private::QWindowsWindow>())
++            native->setHasBorderInFullScreen(true);
++#else
++    (void)widget;
++#endif
++}
++
+ void GMainWindow::ShowFullscreen() {
++    StarsKeepComposited(this);
++    StarsKeepComposited(render_window);
+     if (ui->action_Single_Window_Mode->isChecked()) {
+         UISettings::values.geometry = saveGeometry();
+         ui->menubar->hide();
 diff --git a/src/citra_qt/stars_overlay.cpp b/src/citra_qt/stars_overlay.cpp
-index e176e45..bc69b00 100644
+index ba94926..e017c36 100644
 --- a/src/citra_qt/stars_overlay.cpp
 +++ b/src/citra_qt/stars_overlay.cpp
 @@ -517,6 +517,8 @@ StarsOverlay::StarsOverlay(QWidget* main_window, GRenderWindow* render_window_,
