@@ -150,14 +150,25 @@ when minimised. In full screen the window keeps a one-pixel border (Qt's `setHas
 through the private `Qt6::GuiPrivate`): a borderless full-screen OpenGL/Vulkan window can be put
 into direct flip by Windows, and the overlay over it then disappeared until the game lost focus
 (tester, beta.3; depends on the GPU driver and monitor setup). Built with Visual Studio 2022 (Desktop C++ workload; its CMake
-and Ninja), Qt downloaded by Azahar's own CMake. Check out with `core.autocrlf=false`, or the
-patches won't apply:
+and Ninja), Qt downloaded by Azahar's own CMake.
+
+`stars-deluxe-21x9.patch` (Windows only, applied after the Windows patch) adds ultrawide: the
+picture follows the plugin's `[display] aspect` in `usum-onescreen.ini`. `16:9` and `16:10`
+keep their shape. `21:9` (or any value over 2.0) fills the window, and the window's exact shape
+is sent to the plugin as `aspect <w/h>`, so 2560x1080, 3440x1440 and 3840x1600 all fill without
+bars. The docked HD boxes sit at the window's edges. While the game runs, the overlay checks the
+ini's modified time (every 15 frames). When it changes, the new aspect is applied at once. The
+launcher's 21:9 switch uses this. The log line "picture aspect follows the plugin's aspect" is
+also how the launcher tells that a build has it.
+
+Check out with `core.autocrlf=false`, or the patches won't apply:
 
 ```bat
 git -c core.autocrlf=false clone --depth 1 -b 2126.2 --recurse-submodules https://github.com/azahar-emu/azahar.git .local\azahar-src
 cd .local\azahar-src
 git apply ..\..\emulator\stars-deluxe.patch
 git apply ..\..\emulator\stars-deluxe-windows.patch
+git apply ..\..\emulator\stars-deluxe-21x9.patch
 git -C externals\dynarmic apply ..\..\..\..\emulator\dynarmic.patch
 cd ..
 "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"

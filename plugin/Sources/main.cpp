@@ -357,14 +357,27 @@ namespace CTRPluginFramework
         SaveSetting("display", "menu_size", name, text);
     }
     // X menu > Options > Rotom: the pop-up's vector or pixel art, kept and saved.
-    static void OptionsRotomStyle(bool pixel)
+    static void OptionsRotomStyle(int style)
+    {
+        static const char *const names[3] = { "game", "vector", "pixel" };
+        if (style < 0 || style > 2) style = 0;
+        OneScreen::Settings settings = OneScreen::GetSettings();
+        settings.rotomStyle = (u8)style;
+        OneScreen::SetSettings(settings);
+        WriteLog(std::string("rotom style: ") + names[style], false);
+        std::string text;
+        SaveSetting("display", "rotom_style", names[style], text);
+    }
+    // X menu > Options > Crystal Onix: the shiny Onix's crystal look on or off, kept and saved.
+    static void OptionsCrystalOnix(bool on)
     {
         OneScreen::Settings settings = OneScreen::GetSettings();
-        settings.rotomPixel = pixel;
+        settings.crystalOnix = on;
         OneScreen::SetSettings(settings);
-        WriteLog(std::string("rotom style: ") + (pixel ? "pixel" : "vector"), false);
+        OneScreen::UI::Record::SetCrystalOnix(on);
+        WriteLog(std::string("crystal onix: ") + (on ? "on" : "off"), false);
         std::string text;
-        SaveSetting("display", "rotom_style", pixel ? "pixel" : "vector", text);
+        SaveSetting("display", "crystal_onix", on ? "on" : "off", text);
     }
     static struct InstallOptionsHandler
     {
@@ -373,6 +386,7 @@ namespace CTRPluginFramework
             OneScreen::g_optionsSetBattleSize = OptionsBattleSize;
             OneScreen::g_optionsSetMenuSize = OptionsMenuSize;
             OneScreen::g_optionsSetRotomStyle = OptionsRotomStyle;
+            OneScreen::g_optionsSetCrystalOnix = OptionsCrystalOnix;
         }
     } s_installOptionsHandler;
 
@@ -1464,6 +1478,7 @@ namespace CTRPluginFramework
             {
                 const int sp = OneScreen::GameTextSpeed();
                 OneScreen::UI::Record::SetTextSpeed(OneScreen::GetSettings().instantText ? 4 : sp < 0 ? 0 : (u8)(sp + 1));
+                OneScreen::UI::Record::SetCrystalOnix(OneScreen::GetSettings().crystalOnix);
             }
             if (s_speedCheck % 6 == 1)
             {
@@ -1888,8 +1903,16 @@ namespace CTRPluginFramework
 
     static MenuEntry *s_shinyEntry = nullptr;
     static MenuEntry *s_quickEntry = nullptr;
+    static MenuEntry *s_bottomEntry = nullptr;
     static void RefreshMenuNames(void)
     {
+        if (s_bottomEntry != nullptr)
+        {
+            const OneScreen::PanelMode mode = OneScreen::GetPanelMode();
+            s_bottomEntry->Name() = std::string("Bottom screen: ")
+                + (mode == OneScreen::PanelMode::Off ? "off" : mode == OneScreen::PanelMode::Panel ? "small panel" : "full view")
+                + " (L + R)";
+        }
         if (s_shinyEntry != nullptr)
             s_shinyEntry->Name() = Utils::Format("Shiny odds: 1/%u", OneScreen::GetSettings().shinyOdds);
         if (s_quickEntry != nullptr)
@@ -1978,6 +2001,16 @@ namespace CTRPluginFramework
     }
 
     // Until the next boot or reload; the file's `auto` is not rewritten.
+    // The game's bottom screen (the Rotom Dex map, Rotom's face to tap) on the top screen: off,
+    // small panel, full view, the same as L + R (tester, 5 Dec: L + R wasn't easy to find).
+    static void CycleBottomScreen(MenuEntry *entry)
+    {
+        OneScreen::CyclePanelMode();
+        OneScreen::AutoPanelManualOverride();
+        RefreshMenuNames();
+        WriteLog(OneScreen::PanelStatus() + " (menu)", false);
+    }
+
     static void ToggleAutoPanel(MenuEntry *entry)
     {
         OneScreen::AutoPanelSetEnabled(!OneScreen::AutoPanelEnabled());
@@ -2110,6 +2143,11 @@ namespace CTRPluginFramework
         menu += panel;
         panel->Enable();
 
+        s_bottomEntry = new MenuEntry("Bottom screen", nullptr, CycleBottomScreen,
+                                      "Show the game's own bottom screen on the top screen: off, a small panel, or the full "
+                                      "view (L + R does the same anywhere). For the Rotom Dex map, or when the game asks you "
+                                      "to tap Rotom.");
+        menu += s_bottomEntry;
         s_autoEntry = new MenuEntry("Auto panel", nullptr, ToggleAutoPanel,
                                     "Switch between following the scene and staying as set. "
                                     "Lasts until the next boot; set auto in usum-onescreen.ini to keep it.");

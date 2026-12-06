@@ -213,7 +213,12 @@ namespace Record
 
     void SetTextSpeed(uint8_t speed)
     {
-        s_block.textSpeed = speed;
+        s_block.textSpeed = (uint8_t)((s_block.textSpeed & 0x40) | (speed & 0x0F));
+    }
+
+    void SetCrystalOnix(bool on)
+    {
+        s_block.textSpeed = (uint8_t)((s_block.textSpeed & ~0x40) | (on ? 0 : 0x40));
     }
 
     void SetTouchBlock(bool block)

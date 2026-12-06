@@ -132,6 +132,9 @@ namespace UI
         void Init(void);
         bool HostActive(void);
         void SetTextSpeed(uint8_t speed);
+        // Bit 0x40 of the text-speed byte: 1 = the host's built-in recolours (the crystal shiny Onix)
+        // off. Hosts mask the speed with 0x0F.
+        void SetCrystalOnix(bool on);
         void SetTouchBlock(bool block);
         bool HostWatchesCommandFile(void);
         // The host's touch screen spans the picture (flag 8): taps are mapped onto HD layers.

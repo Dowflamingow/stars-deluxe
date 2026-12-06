@@ -431,12 +431,20 @@ namespace OneScreen
                 return "bad shiny_odds '" + value + "' (use 256 to 16384, e.g. 4096, 1024, charm)";
             s.shinyOdds = n;
         }
+        else if (k == "crystal_onix")
+        {
+            const std::string v = Squash(value);
+            if (v == "on" || v == "true" || v == "1") s.crystalOnix = true;
+            else if (v == "off" || v == "false" || v == "0") s.crystalOnix = false;
+            else return "bad crystal_onix '" + value + "' (use on or off)";
+        }
         else if (k == "rotom_style")
         {
             const std::string v = Squash(value);
-            if (v == "vector" || v == "hd") s.rotomPixel = false;
-            else if (v == "pixel") s.rotomPixel = true;
-            else return "bad rotom_style '" + value + "' (use vector or pixel)";
+            if (v == "game" || v == "art" || v == "gameart") s.rotomStyle = 0;
+            else if (v == "vector" || v == "hd") s.rotomStyle = 1;
+            else if (v == "pixel") s.rotomStyle = 2;
+            else return "bad rotom_style '" + value + "' (use game, vector or pixel)";
         }
         else if (k == "menu_size")
         {
@@ -571,9 +579,13 @@ namespace OneScreen
             "; X menu size: medium (default: buttons with icons and names), small (smaller buttons,\n"
             "; short names) or minimal (icon buttons only). X menu > Options > Menu Size saves it here.\n"
             "menu_size = medium\n"
-            "; Rotom beside the text box when Rotom talks: vector (default, smooth HD art) or pixel\n"
-            "; (a pixel sprite). X menu > Options > Rotom saves it here.\n"
-            "rotom_style = vector\n"
+            "; Rotom beside the text box when Rotom talks: game (default: the Rotom Dex art from your\n"
+            "; game's Pokedex), vector (smooth HD drawing) or pixel (a pixel sprite). X menu > Options >\n"
+            "; Rotom saves it here.\n"
+            "rotom_style = game\n"
+            "; Shiny Onix as a crystal Onix (on, default) or the game's own shiny colours (off). X menu >\n"
+            "; Options > Crystal Onix saves it here; it applies from the next Onix you meet.\n"
+            "crystal_onix = on\n"
             "; Shiny odds, 1 in this many per roll: 4096 is the game's own; 8192 rarer, 2048, 1365\n"
             "; (the Shiny Charm's), 1024 or 512 more often. The Shiny Charm and SOS chains still add\n"
             "; their extra rolls. The Select menu's \"Shiny odds\" entry changes it and saves it here.\n"

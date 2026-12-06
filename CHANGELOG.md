@@ -6,6 +6,50 @@ All notable changes to Stars Deluxe, one section per release
 
 ## [Unreleased]
 
+## [0.1.0-beta.7]
+
+Rotom in the game's own art, clickable battle prompts, a Crystal Onix toggle, the HD interface in
+window capture (OBS, Discord) and fixes. Installs over 0.1.0-beta.6 and earlier; your saves stay.
+
+### Added
+- Battle, mouse and touch: every button prompt in the battle menus can be clicked or tapped
+  ("B Back", "A Use", L / R...), the Fight menu has a "B Back" of its own beside the moves, and a
+  click or tap closes the level-up stats (testers: there was no way to click back out, and the
+  level-up panel needed a key).
+- Select menu > "Bottom screen: off / small panel / full view (L + R)": shows the game's own
+  bottom screen (the Rotom Dex map, Rotom's face when the game asks you to tap it) without having
+  to know the L + R combo (testers).
+- Options > Crystal Onix (On / Off): the crystal shiny Onix can be turned off for the game's own
+  shiny colours (owner: "we will make it an optional toggle"). Saved as `crystal_onix` in
+  usum-onescreen.ini; it applies from the next Onix you meet.
+- Windows: 21:9 ultrawide. With `aspect = 21:9` in usum-onescreen.ini (`[display]`) the picture
+  fills an ultrawide window (2560x1080, 3440x1440, 3840x1600: no bars) and the docked HD boxes sit
+  at its edges; it switches live while the game runs. (HXW / Waysel07)
+
+### Changed
+- Rotom beside the text box is now the game's own Rotom Dex art (Rotom leaping out of the Pokédex,
+  from the Pokédex's title screen), loaded from your game when it starts: nothing is shipped by us.
+  It floats and hops as before. Options > Rotom: Game art (default), Vector or Pixel
+  (`rotom_style = game | vector | pixel`); if the art can't be read, the drawn Rotom shows instead.
+
+### Fixed
+- Mac: window capture (OBS "Window Capture", Discord streams) now includes the HD interface. It was
+  its own see-through window over the game, so captures showed the game's original screens; it is
+  now drawn in a layer inside the game window (owner).
+- Windows: window capture (Discord streams, OBS "Window Capture") now includes the HD interface.
+  It was its own transparent window over the game, so captures showed the game's original screens;
+  it is now drawn in a transparent child window inside the game window. This needed a valid
+  Windows manifest: Azahar's was embedded where Windows never reads it, so the app ran in Windows 7
+  compatibility. (HXW / Waysel07)
+- Windows: "Use virtual SD card" is greyed in Configure > Storage (it always stays on).
+- PC and Mac: the virtual SD card stays on. With "Use virtual SD card" turned off, a game installed
+  as a CIA (it lives on the SD card) stopped with a fatal error at the title (tester, Windows).
+- Android: after the app closes while starting, the log of that session is kept as
+  `log/azahar_log.crash.txt` (and goes into Export logs); restarting used to push it out before a
+  tester could send it.
+- Android: phones with a Mali-G720 GPU (e.g. Poco X7 Pro) start on OpenGL ES instead of closing at
+  start on Vulkan (Vulkan stays one setting away), like Mali-G615 and G68 phones.
+
 ## [0.1.0-beta.6]
 
 A crystal shiny Onix. Installs over 0.1.0-beta.5 and earlier; your saves stay.

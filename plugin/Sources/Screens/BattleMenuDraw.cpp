@@ -626,6 +626,15 @@ namespace Screens
                 Theme::DrawCategoryGlyph(canvas, gx, gy, 3.0f, row.category, Rgb(255, 255, 255), Shade(base, 20));
             canvas.Group(0);
         }
+        // Back, in the free corner left of the bottom pill: there was no way to click or tap back
+        // out of the moves (testers, 5 Dec); the game's B does the same.
+        {
+            const PillGeo g = MoveGeo();
+            const Rect down = PillRect(2, g), left = PillRect(3, g);
+            const s32 bw = Theme::PromptWidth(Theme::Button::B, "Back");
+            const s32 bx = std::max<s32>(218, std::min(left.x, down.x - bw - 4));
+            Theme::DrawButtonPrompt(canvas, bx, down.y + (down.h - Theme::PromptHeight) / 2, Theme::Button::B, "Back");
+        }
         // Mega / Z, Info: one small line above the diamond's top label.
         const Rect top = PillRect(0, MoveGeo());
         const BattlePower power = menu.PowerSelected() != BattlePower::None ? menu.PowerSelected() : snap.power;

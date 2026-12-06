@@ -57,6 +57,7 @@ jobs:
           cd .local/azahar-src
           git apply ../../emulator/stars-deluxe.patch
           git apply ../../emulator/stars-deluxe-windows.patch
+          git apply ../../emulator/stars-deluxe-21x9.patch
           git -C externals/dynarmic apply ../../../../emulator/dynarmic.patch
       - name: Build (Visual Studio 2022, Ninja)
         shell: cmd

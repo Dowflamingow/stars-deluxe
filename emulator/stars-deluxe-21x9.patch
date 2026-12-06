@@ -1,0 +1,194 @@
+diff --git a/src/citra_qt/stars_overlay.cpp b/src/citra_qt/stars_overlay.cpp
+index f4b1fe1..fd47610 100644
+--- a/src/citra_qt/stars_overlay.cpp
++++ b/src/citra_qt/stars_overlay.cpp
+@@ -10,6 +10,7 @@
+ #include "citra_qt/util/stars_mac.h"
+ #endif
+ #include <algorithm>
++#include <cstdio>
+ #include <atomic>
+ #include <cmath>
+ #include <cstring>
+@@ -20,6 +21,7 @@
+ #include <QCryptographicHash>
+ #include <QDir>
+ #include <QFile>
++#include <QFileInfo>
+ #include <QSettings>
+ #include <QFontDatabase>
+ #include <QFontMetricsF>
+@@ -714,7 +716,78 @@ StarsOverlay::~StarsOverlay() {
+ #endif
+ }
+ 
++// The picture's shape follows the plugin's [display] aspect (usum-onescreen.ini), read at each
++// game start like the plugin itself reads it: the plugin widens the 3D camera and the game's 2D
++// layout to that aspect, and the emulator must show the picture at the same shape or it is
++// squeezed. 21:9 fills an ultrawide monitor; 16:9 is the default; off is the stock 5:3 screen.
++// Any other value leaves the emulator's own aspect setting alone. Wider than 2:1 (21:9 and
++// ultrawide floats) the picture fills the window instead (Stretch) and the plugin is sent the
++// window's exact shape (see ReadBlock): "21:9" monitors are 2.37-2.39 wide (2560x1080,
++// 3440x1440), so a true 21:9 picture left bars at the sides. Returns true in that case.
++static bool FollowPluginAspect(QString* value_out = nullptr) {
++    const std::string path =
++        FileUtil::GetUserPath(FileUtil::UserPath::SDMCDir) + "usum-onescreen.ini";
++    QFile file(QString::fromStdString(path));
++    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
++        return false;
++    bool display = false;
++    QString value;
++    while (!file.atEnd()) {
++        const QString line = QString::fromUtf8(file.readLine()).trimmed();
++        if (line.startsWith(QLatin1Char('[')))
++            display = line.compare(QStringLiteral("[display]"), Qt::CaseInsensitive) == 0;
++        else if (display && !line.startsWith(QLatin1Char(';')) && !line.startsWith(QLatin1Char('#'))) {
++            const qsizetype eq = line.indexOf(QLatin1Char('='));
++            if (eq > 0 && line.left(eq).trimmed().compare(QStringLiteral("aspect"), Qt::CaseInsensitive) == 0)
++                value = line.mid(eq + 1).trimmed().toLower();
++        }
++    }
++    if (value_out)
++        *value_out = value;
++    if (value.isEmpty())
++        return false;
++    float aspect = -1.0f;
++    if (value == QStringLiteral("off"))
++        aspect = 0.0f;
++    else if (value == QStringLiteral("16:9"))
++        aspect = 16.0f / 9.0f;
++    else if (value == QStringLiteral("21:9"))
++        aspect = 21.0f / 9.0f;
++    else {
++        bool ok = false;
++        aspect = value.toFloat(&ok);
++        if (!ok)
++            return false;
++    }
++    const auto close_to = [aspect](float want) { return std::abs(aspect - want) < 0.02f; };
++    const bool fill = aspect > 2.0f;
++    Settings::AspectRatio ratio;
++    if (fill)
++        ratio = Settings::AspectRatio::Stretch;
++    else if (aspect == 0.0f)
++        ratio = Settings::AspectRatio::Default;
++    else if (close_to(16.0f / 9.0f))
++        ratio = Settings::AspectRatio::R16_9;
++    else if (close_to(16.0f / 10.0f))
++        ratio = Settings::AspectRatio::R16_10;
++    else
++        return false;
++    if (Settings::values.aspect_ratio.GetValue() != ratio) {
++        Settings::values.aspect_ratio = ratio;
++        LOG_INFO(Frontend, "Stars Deluxe: picture aspect follows the plugin's aspect = {}",
++                 value.toStdString());
++    }
++    return fill;
++}
++
+ void StarsOverlay::Start() {
++    fill_aspect = FollowPluginAspect();
++    sent_aspect = 0.0f;
++    {
++        const QFileInfo ini(QString::fromStdString(
++            FileUtil::GetUserPath(FileUtil::UserPath::SDMCDir) + "usum-onescreen.ini"));
++        ini_mtime = ini.exists() ? ini.lastModified().toMSecsSinceEpoch() : 0;
++    }
+     found = 0;
+     applied_panel = 0xFF;
+     layers.clear();
+@@ -865,6 +938,18 @@ bool StarsOverlay::ReadBlock(std::vector<u8>& block) {
+             single_top_h = t.bottom - t.top;
+         }
+     }
++    if (fill_aspect && new_panel == 0) {
++        const auto& t = layout.top_screen;
++        if (t.right > t.left && t.bottom > t.top) {
++            const float a = static_cast<float>(t.right - t.left) / static_cast<float>(t.bottom - t.top);
++            if (a > 2.0f && std::abs(a - sent_aspect) > 0.004f) {
++                char command[32];
++                std::snprintf(command, sizeof(command), "aspect %.4f", a);
++                if (SendPluginCommand(command))
++                    sent_aspect = a;
++            }
++        }
++    }
+     if (new_panel != applied_panel) {
+         applied_panel = new_panel;
+         const u32 w = single_top_w, h = single_top_h, x0 = single_top_x, y0 = single_top_y;
+@@ -1017,6 +1102,28 @@ void StarsOverlay::Tick() {
+     if (++calls_until_shot_check >= 15) {
+         calls_until_shot_check = 0;
+         const std::string sdmc = FileUtil::GetUserPath(FileUtil::UserPath::SDMCDir);
++        // Live aspect (the Stars Deluxe launcher's 21:9 switch, or the ini edited by hand): when
++        // usum-onescreen.ini changes while the game runs, follow its [display] aspect at once. A
++        // fill aspect is sent to the plugin as the window's shape (ReadBlock); any other value as
++        // written. The plugin re-lays out its 2D and the next camera projections.
++        {
++            const QFileInfo ini(QString::fromStdString(sdmc + "usum-onescreen.ini"));
++            const qint64 m = ini.exists() ? ini.lastModified().toMSecsSinceEpoch() : 0;
++            if (m != ini_mtime) {
++                ini_mtime = m;
++                QString value;
++                const bool fill = FollowPluginAspect(&value);
++                if (!value.isEmpty()) {
++                    fill_aspect = fill;
++                    sent_aspect = 0.0f;
++                    if (!fill)
++                        SendPluginCommand(("aspect " + value.toStdString()).c_str());
++                    if (system.IsPoweredOn())
++                        system.GPU().Renderer().UpdateCurrentFramebufferLayout(false);
++                    update();
++                }
++            }
++        }
+         if (FileUtil::Exists(sdmc + "usum-overlay.req")) {
+             FileUtil::Delete(sdmc + "usum-overlay.req");
+             // STARS_SHOT_WIDTH (e.g. 1920): the overlay at that width and the picture at 6x, for
+@@ -1496,17 +1603,28 @@ void StarsOverlay::PaintOverlay(QPainter& p) {
+             return a->level < b->level;
+         return ((latest_order - a->order) & 0xFFFF) > ((latest_order - b->order) & 0xFFFF);
+     });
++    // The layers are laid out on the 400x240 screen and were placed for 16:9, where that sits
++    // ~13 units from each edge. On a wider picture the boxes docked at a side (battle HUD,
++    // command list, party row) move out by the extra width so they stay at the edges; centred
++    // and full-screen layers stay centred.
++    const float spare =
++        std::max(0.0f, static_cast<float>(top_rect.width() / scale - 400.0) / 2.0f - 400.0f / 30.0f);
+     for (Layer* layer : shown) {
+         const float pr = progress[layer];
++        const float cx = layer->x + layer->w / 2.0f, cy = layer->y + layer->h / 2.0f;
++        const bool docked = layer->w < 300;
++        const float side = !docked ? 0.0f : (cx < 150.0f ? -1.0f : (cx > 250.0f ? 1.0f : 0.0f));
++        const float shift = side * spare;
+         if (pr >= 1.0f) {
++            p.save();
++            p.translate(shift, 0);
+             DrawLayer(p, *layer, now);
++            p.restore();
+             continue;
+         }
+-        const float cx = layer->x + layer->w / 2.0f, cy = layer->y + layer->h / 2.0f;
+-        const bool docked = layer->w < 300;
+-        const float side = !docked ? 0.0f : (cx < 150.0f ? -1.0f : (cx > 250.0f ? 1.0f : 0.0f));
+         const float grow = side != 0.0f ? 1.0f : 0.97f + 0.03f * pr;
+         p.save();
++        p.translate(shift, 0);
+         p.setOpacity(p.opacity() * pr);
+         if (side != 0.0f)
+             p.translate(side * (1.0f - pr) * 28.0f, 0);
+diff --git a/src/citra_qt/stars_overlay.h b/src/citra_qt/stars_overlay.h
+index 51e70ee..99ee533 100644
+--- a/src/citra_qt/stars_overlay.h
++++ b/src/citra_qt/stars_overlay.h
+@@ -156,6 +156,10 @@ private:
+     float display_scale = 1.0f;
+     // The top screen's rectangle in this widget (logical pixels).
+     QRectF top_rect;
++    // [display] aspect wider than 2:1: the picture fills the window and the plugin follows it.
++    bool fill_aspect = false;
++    float sent_aspect = 0.0f;
++    qint64 ini_mtime = 0;   // usum-onescreen.ini, for live aspect changes
+     std::unique_ptr<StarsGameFont> game_font;
+     // The title scene (Record::OpArt, ArtTitle): drawn over the whole top screen.
+     std::unique_ptr<StarsTitle> title;

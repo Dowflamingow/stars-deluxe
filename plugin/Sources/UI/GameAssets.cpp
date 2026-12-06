@@ -121,8 +121,8 @@ namespace UI
     {
         // An ALYT keeps its SARC after a header of variable size.
         for (size_t at = 0; at + 0x20 <= size; at += 4)
-            if (std::memcmp(data + at, "SARC", 4) == 0)
-                return SarcAt(data, size, at, name, out);
+            if (std::memcmp(data + at, "SARC", 4) == 0 && SarcAt(data, size, at, name, out))
+                return true;   // a pack can hold several archives: keep looking
         return false;
     }
 
@@ -773,6 +773,220 @@ namespace UI
         { GameIcon::Female,     "a/1/3/9", 10, "timg/Icon_Gender_F.bflim" },
     };
 
+    // An LZ11 stream through a 4 KB window (LZ11 copies reach back at most 4096 bytes):
+    // emit(position, byte) for each output byte, up to `stop` bytes. For a big pack of which only
+    // one part is wanted, without holding the whole decompressed pack.
+    template <typename Emit>
+    static bool Lz11Stream(const u8 *src, size_t size, u32 stop, Emit emit)
+    {
+        if (size < 4 || src[0] != 0x11)
+            return false;
+        u32 outSize = src[1] | (src[2] << 8) | (src[3] << 16);
+        size_t p = 4;
+        if (outSize == 0)
+        {
+            if (size < 8)
+                return false;
+            outSize = Get32(src + 4);
+            p = 8;
+        }
+        if (stop < outSize)
+            outSize = stop;
+        static u8 ring[0x1000];
+        u32 o = 0;
+        while (o < outSize)
+        {
+            if (p >= size)
+                return false;
+            const u8 flags = src[p++];
+            for (u32 bit = 0; bit < 8 && o < outSize; bit++)
+            {
+                if (!(flags & (0x80 >> bit)))
+                {
+                    if (p >= size)
+                        return false;
+                    const u8 c = src[p++];
+                    ring[o & 0xFFF] = c;
+                    if (!emit(o, c))
+                        return true;
+                    o++;
+                    continue;
+                }
+                if (p + 1 >= size)
+                    return false;
+                const u32 b0 = src[p], kind = b0 >> 4;
+                u32 length, disp;
+                if (kind == 0)
+                {
+                    if (p + 2 >= size)
+                        return false;
+                    length = (((b0 & 0xF) << 4) | (src[p + 1] >> 4)) + 0x11;
+                    disp = (((src[p + 1] & 0xF) << 8) | src[p + 2]) + 1;
+                    p += 3;
+                }
+                else if (kind == 1)
+                {
+                    if (p + 3 >= size)
+                        return false;
+                    length = (((b0 & 0xF) << 12) | (src[p + 1] << 4) | (src[p + 2] >> 4)) + 0x111;
+                    disp = (((src[p + 2] & 0xF) << 8) | src[p + 3]) + 1;
+                    p += 4;
+                }
+                else
+                {
+                    length = kind + 1;
+                    disp = (((b0 & 0xF) << 8) | src[p + 1]) + 1;
+                    p += 2;
+                }
+                if (disp > o)
+                    return false;
+                for (u32 i = 0; i < length && o < outSize; i++, o++)
+                {
+                    const u8 c = ring[(o - disp) & 0xFFF];
+                    ring[o & 0xFFF] = c;
+                    if (!emit(o, c))
+                        return true;
+                }
+            }
+        }
+        return true;
+    }
+
+    // Turns an image `degrees` anticlockwise (bilinear, premultiplied so edges don't darken) on a
+    // canvas big enough to hold it, then trims the empty border.
+    static void RotateImage(Image &img, float degrees)
+    {
+        if (img.w <= 0 || img.h <= 0)
+            return;
+        const float a = degrees * 3.14159265f / 180.0f, c = std::cos(a), s = std::sin(a);
+        const s32 n = (s32)std::ceil(img.w * std::fabs(c) + img.h * std::fabs(s)) + 2;
+        std::vector<u8> out((size_t)n * n * 4, 0);
+        const float cx = (img.w - 1) * 0.5f, cy = (img.h - 1) * 0.5f, o = (n - 1) * 0.5f;
+        const auto px = [&img](s32 x, s32 y, int k) -> float {
+            if (x < 0 || y < 0 || x >= img.w || y >= img.h)
+                return 0.0f;
+            const u8 *p = &img.rgba[((size_t)y * img.w + x) * 4];
+            return k == 3 ? (float)p[3] : p[k] * (p[3] / 255.0f);   // premultiplied colour
+        };
+        s32 minX = n, minY = n, maxX = -1, maxY = -1;
+        for (s32 y = 0; y < n; y++)
+            for (s32 x = 0; x < n; x++)
+            {
+                const float dx = x - o, dy = y - o;
+                const float sx = dx * c - dy * s + cx, sy = dx * s + dy * c + cy;
+                const s32 x0 = (s32)std::floor(sx), y0 = (s32)std::floor(sy);
+                const float fx = sx - x0, fy = sy - y0;
+                float v[4];
+                for (int k = 0; k < 4; k++)
+                    v[k] = (px(x0, y0, k) * (1 - fx) + px(x0 + 1, y0, k) * fx) * (1 - fy)
+                         + (px(x0, y0 + 1, k) * (1 - fx) + px(x0 + 1, y0 + 1, k) * fx) * fy;
+                if (v[3] < 4.0f)
+                    continue;
+                u8 *d = &out[((size_t)y * n + x) * 4];
+                for (int k = 0; k < 3; k++)
+                    d[k] = (u8)std::min(255.0f, v[k] * 255.0f / v[3] + 0.5f);
+                d[3] = (u8)std::min(255.0f, v[3] + 0.5f);
+                minX = std::min(minX, x); maxX = std::max(maxX, x);
+                minY = std::min(minY, y); maxY = std::max(maxY, y);
+            }
+        if (maxX < minX)
+            return;
+        Image trimmed;
+        trimmed.w = maxX - minX + 1;
+        trimmed.h = maxY - minY + 1;
+        trimmed.rgba.resize((size_t)trimmed.w * trimmed.h * 4);
+        for (s32 y = 0; y < trimmed.h; y++)
+            std::memcpy(&trimmed.rgba[(size_t)y * trimmed.w * 4], &out[((size_t)(y + minY) * n + minX) * 4], (size_t)trimmed.w * 4);
+        img = std::move(trimmed);
+    }
+
+    // The Rotom Dex art of the Pokedex's title (owner, 5 Dec: Rotom beside the text box as the game
+    // draws him, loaded from the player's own game): timg/Picturebook_Top_Title_rotom.bflim, in one
+    // of the layout archives of a "BL" pack (a/1/2/4 entry 0, 447 KB packed, 2.3 MB unpacked).
+    // Pass 1 finds the part of the pack that holds the name, pass 2 unpacks only that part.
+    static bool LoadRotomArt(const RomfsRead &read, Image &out, std::string &error)
+    {
+        static const char *const Garc = "a/1/2/4";
+        static const char *const Name = "timg/Picturebook_Top_Title_rotom.bflim";
+        uint64_t garc, garcSize, offset;
+        u32 size;
+        if (!RomfsFind(read, Garc, garc, garcSize, error) || !GarcEntry(read, garc, 0, offset, size, error))
+            return false;
+        if (size < 16 || size > 2u << 20)
+        {
+            error = "unexpected entry size";
+            return false;
+        }
+        std::vector<u8> raw(size);
+        if (!read(offset, raw.data(), size) || raw[0] != 0x11)
+        {
+            error = "can't read the entry";
+            return false;
+        }
+        const size_t nameLen = std::strlen(Name);
+        u8 head[64] = {};
+        u32 found = ~0u, matched = 0;
+        Lz11Stream(raw.data(), raw.size(), ~0u, [&](u32 at, u8 c) {
+            if (at < sizeof(head))
+                head[at] = c;
+            matched = c == (u8)Name[matched] ? matched + 1 : (c == (u8)Name[0] ? 1 : 0);
+            if (matched == nameLen)
+            {
+                found = at;
+                return false;
+            }
+            return true;
+        });
+        if (found == ~0u || std::memcmp(head, "BL", 2) != 0)
+        {
+            error = found == ~0u ? "name not in the pack" : "not a BL pack";
+            return false;
+        }
+        const u32 count = Get16(head + 2);
+        if (count == 0 || 4 + (count + 1) * 4 > sizeof(head))
+        {
+            error = "bad BL header";
+            return false;
+        }
+        u32 start = 0, end = 0;
+        for (u32 i = 0; i < count; i++)
+        {
+            const u32 s = Get32(head + 4 + i * 4), e = Get32(head + 8 + i * 4);
+            if (found >= s && found < e)
+            {
+                start = s;
+                end = e;
+            }
+        }
+        if (end <= start || end - start > 1u << 20)
+        {
+            error = "no part of the pack holds it";
+            return false;
+        }
+        std::vector<u8> part(end - start);
+        Lz11Stream(raw.data(), raw.size(), end, [&](u32 at, u8 c) {
+            if (at >= start)
+                part[at - start] = c;
+            return true;
+        });
+        raw.clear();
+        raw.shrink_to_fit();
+        ArchiveFile file;
+        if (!SarcFind(part.data(), part.size(), Name, file))
+        {
+            error = "not found in its archive";
+            return false;
+        }
+        if (!DecodeFlim(part.data() + file.offset, file.size, out, error))
+            return false;
+        // Rotom leaps diagonally in the title art; standing up, crest up, eyes level, the Pokedex
+        // under him (owner, 5 Dec). The texture is stored transposed and comes out of DecodeFlim a
+        // quarter turn anticlockwise of how the game shows it, so 25 degrees clockwise from here is
+        // the 65 degrees anticlockwise from the game's picture.
+        RotateImage(out, -25.0f);
+        return true;
+    }
+
     // A GARC entry's bytes, decompressed if it is LZ11.
     static bool ReadGarcEntry(const RomfsRead &read, const char *garcPath, u32 entry, std::vector<u8> &out,
                               std::string &error)
@@ -862,6 +1076,17 @@ namespace UI
             }
             status.push_back("icons: " + std::to_string(ok) + " of " + std::to_string(sizeof(IconSources) / sizeof(IconSources[0]))
                              + (failed.empty() ? "" : ", missing " + failed));
+        }
+
+        // Rotom beside the text box: the game's own Rotom Dex art.
+        error.clear();
+        if (LoadRotomArt(read, out.rotomArt, error))
+            status.push_back("rotom art: " + std::to_string(out.rotomArt.w) + "x" + std::to_string(out.rotomArt.h)
+                             + " from a/1/2/4");
+        else
+        {
+            out.rotomArt = Image();
+            status.push_back("rotom art: not loaded (" + error + "), drawn Rotom instead");
         }
 
         // Ball icons: items 1-16 (Master Ball .. Cherish Ball) are entries 0-15.

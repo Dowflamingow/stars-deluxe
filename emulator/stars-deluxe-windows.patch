@@ -1,3 +1,49 @@
+diff --git a/dist/stars-deluxe.manifest b/dist/stars-deluxe.manifest
+new file mode 100644
+index 0000000..9f250bf
+--- /dev/null
++++ b/dist/stars-deluxe.manifest
+@@ -0,0 +1,30 @@
++<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
++<!-- Stars Deluxe (Windows): the process manifest. Azahar's own (azahar.manifest) is embedded as
++     resource 0, which Windows never reads for an exe (it reads 1), and is not valid XML as it
++     stands (an undeclared ws2: prefix), so Azahar ran without one: in Windows 7 compatibility,
++     where a layered child window cannot be created (the HD overlay inside the game window, for
++     window capture). This one declares the supported Windows versions, the DPI awareness Qt sets
++     at start anyway (per monitor v2) and asInvoker; nothing else changes. -->
++<assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1" xmlns:asmv3="urn:schemas-microsoft-com:asm.v3">
++  <asmv3:application>
++    <asmv3:windowsSettings>
++      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
++      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>
++    </asmv3:windowsSettings>
++  </asmv3:application>
++  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
++    <application>
++      <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>
++      <supportedOS Id="{1f676c76-80e1-4239-95bb-83d0f6d0da78}"/>
++      <supportedOS Id="{4a2f28e3-53b9-4441-ba9c-d69d4a4a6e38}"/>
++      <supportedOS Id="{35138b9a-5d96-4fbd-8e2d-a2440225f93a}"/>
++    </application>
++  </compatibility>
++  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
++    <security>
++      <requestedPrivileges>
++        <requestedExecutionLevel level="asInvoker" uiAccess="false"/>
++      </requestedPrivileges>
++    </security>
++  </trustInfo>
++</assembly>
+diff --git a/src/citra_meta/citra.rc b/src/citra_meta/citra.rc
+index 04be4ca..b4540e1 100644
+--- a/src/citra_meta/citra.rc
++++ b/src/citra_meta/citra.rc
+@@ -16,4 +16,4 @@ IDI_ICON1               ICON                    "../../dist/azahar.ico"
+ // RT_MANIFEST
+ //
+ 
+-0                       RT_MANIFEST             "../../dist/azahar.manifest"
++1                       RT_MANIFEST             "../../dist/stars-deluxe.manifest"
 diff --git a/src/citra_qt/CMakeLists.txt b/src/citra_qt/CMakeLists.txt
 index 26bb807..bb22e90 100644
 --- a/src/citra_qt/CMakeLists.txt
@@ -19,7 +65,7 @@ index 26bb807..bb22e90 100644
  target_link_libraries(citra_qt PRIVATE ${PLATFORM_LIBRARIES} Threads::Threads)
  
 diff --git a/src/citra_qt/citra_qt.cpp b/src/citra_qt/citra_qt.cpp
-index df18823..6cf7ad9 100644
+index 448d6a8..17201c0 100644
 --- a/src/citra_qt/citra_qt.cpp
 +++ b/src/citra_qt/citra_qt.cpp
 @@ -44,6 +44,10 @@
@@ -33,7 +79,7 @@ index df18823..6cf7ad9 100644
  #include "citra_qt/camera/qt_multimedia_camera.h"
  #include "citra_qt/camera/still_image_camera.h"
  #include "citra_qt/citra_qt.h"
-@@ -1046,6 +1050,12 @@ void GMainWindow::RestoreUIState() {
+@@ -1054,6 +1058,16 @@ void GMainWindow::RestoreUIState() {
  
      game_list->LoadInterfaceLayout();
  
@@ -42,11 +88,15 @@ index df18823..6cf7ad9 100644
 +    // tool window of the main window, is no longer kept above the picture. A setting saved off
 +    // by an earlier run is put back on, and the menu entry is removed.
 +    UISettings::values.single_window_mode = true;
++    // Stars Deluxe: the game and its update are installed on the virtual SD card; with "Use
++    // virtual SD card" off the update is not found (tester, beta.5). Always on, like the single
++    // window (Configure > Storage shows it ticked and greyed).
++    Settings::values.use_virtual_sd = true;
 +    ui->menu_View->removeAction(ui->action_Single_Window_Mode);
      ui->action_Single_Window_Mode->setChecked(UISettings::values.single_window_mode.GetValue());
      ToggleWindowMode();
  
-@@ -2788,7 +2798,27 @@ void GMainWindow::ToggleSecondaryFullscreen() {
+@@ -2796,7 +2810,27 @@ void GMainWindow::ToggleSecondaryFullscreen() {
      }
  }
  
@@ -74,11 +124,200 @@ index df18823..6cf7ad9 100644
      if (ui->action_Single_Window_Mode->isChecked()) {
          UISettings::values.geometry = saveGeometry();
          ui->menubar->hide();
+diff --git a/src/citra_qt/configuration/configure_storage.cpp b/src/citra_qt/configuration/configure_storage.cpp
+index 437b775..38b7920 100644
+--- a/src/citra_qt/configuration/configure_storage.cpp
++++ b/src/citra_qt/configuration/configure_storage.cpp
+@@ -76,6 +76,8 @@ void ConfigureStorage::SetConfiguration() {
+     ui->open_sdmc_dir->setEnabled(!sdmc_path.isEmpty());
+ 
+     ui->toggle_virtual_sd->setChecked(Settings::values.use_virtual_sd.GetValue());
++    // Stars Deluxe: the game lives on the virtual SD card; always on (citra_qt.cpp).
++    ui->toggle_virtual_sd->setEnabled(false);
+     ui->toggle_custom_storage->setChecked(Settings::values.use_custom_storage.GetValue());
+     ui->toggle_compress_cia->setChecked(Settings::values.compress_cia_installs.GetValue());
+     ui->async_fs_operations->setChecked(Settings::values.async_fs_operations.GetValue());
 diff --git a/src/citra_qt/stars_overlay.cpp b/src/citra_qt/stars_overlay.cpp
-index ba94926..e017c36 100644
+index 699277a..f4b1fe1 100644
 --- a/src/citra_qt/stars_overlay.cpp
 +++ b/src/citra_qt/stars_overlay.cpp
-@@ -517,6 +517,8 @@ StarsOverlay::StarsOverlay(QWidget* main_window, GRenderWindow* render_window_,
+@@ -29,6 +29,10 @@
+ #include <QWindow>
+ #include "citra_qt/bootmanager.h"
+ #include "citra_qt/stars_overlay.h"
++#ifdef _WIN32
++#include <windows.h>
++#undef DrawText // windows.h maps it to DrawTextW; StarsOverlay::DrawText is ours
++#endif
+ #include "common/file_util.h"
+ #include "common/logging/log.h"
+ #include "common/settings.h"
+@@ -506,6 +510,164 @@ static void InstallBundledPlugin() {
+ }
+ 
+ // --- The window ----------------------------------------------------------------------------------
++#ifdef _WIN32
++// Windows: window capture (Discord's and OBS's "window" source, Windows.Graphics.Capture) takes
++// one top-level window and its child windows. The overlay as its own tool window was left out,
++// so streams and clips showed the game's original screens (tester, beta.5). It is drawn instead
++// into a layered child window over the game picture (layered child windows: Windows 8 and later,
++// declared in Azahar's manifest), with per-pixel alpha (UpdateLayeredWindow). The Qt window stays
++// as a 1x1 invisible window: it only receives update() and paints into the child. Clicks go
++// through (HTTRANSPARENT) to the game picture below.
++struct StarsOverlay::LayeredChild {
++    HWND hwnd = nullptr;
++    HWND parent = nullptr;
++    HDC dc = nullptr;
++    HBITMAP dib = nullptr;
++    HGDIOBJ old = nullptr;
++    void* bits = nullptr;
++    int w = 0, h = 0;
++    QRect placed;
++    bool shown = false;
++    DWORD error = 0;
++    const char* step = "";
++
++    static LRESULT CALLBACK Proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
++        if (msg == WM_NCHITTEST)
++            return HTTRANSPARENT;
++        if (msg == WM_MOUSEACTIVATE)
++            return MA_NOACTIVATE;
++        return DefWindowProcW(hwnd, msg, wp, lp);
++    }
++    bool Create(HWND parent_) {
++        static const wchar_t* cls = L"StarsDeluxeOverlay";
++        static bool registered = false;
++        if (!registered) {
++            WNDCLASSEXW wc{};
++            wc.cbSize = sizeof(wc);
++            wc.lpfnWndProc = Proc;
++            wc.hInstance = GetModuleHandleW(nullptr);
++            wc.lpszClassName = cls;
++            registered = RegisterClassExW(&wc) != 0;
++            if (!registered) {
++                error = GetLastError(), step = "RegisterClassEx";
++                return false;
++            }
++        }
++        parent = parent_;
++        hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE, cls, L"",
++                               WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 1, 1, parent, nullptr,
++                               GetModuleHandleW(nullptr), nullptr);
++        if (!hwnd) {
++            error = GetLastError(), step = "CreateWindowEx";
++            return false;
++        }
++        dc = CreateCompatibleDC(nullptr);
++        if (!dc)
++            error = GetLastError(), step = "CreateCompatibleDC";
++        return dc != nullptr;
++    }
++    bool Ensure(int width, int height) {
++        if (dib && width == w && height == h)
++            return true;
++        if (dib) {
++            SelectObject(dc, old);
++            DeleteObject(dib);
++            dib = nullptr;
++        }
++        BITMAPINFO bi{};
++        bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
++        bi.bmiHeader.biWidth = width;
++        bi.bmiHeader.biHeight = -height; // top-down, like QImage
++        bi.bmiHeader.biPlanes = 1;
++        bi.bmiHeader.biBitCount = 32;
++        bi.bmiHeader.biCompression = BI_RGB;
++        dib = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
++        if (!dib)
++            return false;
++        old = SelectObject(dc, dib);
++        w = width;
++        h = height;
++        return true;
++    }
++    void Hide() {
++        if (hwnd && shown)
++            ShowWindow(hwnd, SW_HIDE);
++        shown = false;
++    }
++    ~LayeredChild() {
++        if (dib) {
++            SelectObject(dc, old);
++            DeleteObject(dib);
++        }
++        if (dc)
++            DeleteDC(dc);
++        if (hwnd)
++            DestroyWindow(hwnd);
++    }
++};
++
++// Over the render window, in the main window's client pixels; kept on top of its siblings (the
++// render window's native surface is re-created on a renderer change or a restart).
++void StarsOverlay::PlaceLayeredChild() {
++    QWidget* main = parentWidget() ? parentWidget()->window() : nullptr;
++    if (!main || !render_window || !render_window->isVisible()) {
++        if (layered)
++            layered->Hide();
++        return;
++    }
++    if (!layered) {
++        static bool failed = false;
++        if (failed)
++            return;
++        auto child = std::make_unique<LayeredChild>();
++        if (!child->Create(reinterpret_cast<HWND>(main->winId()))) {
++            failed = true;
++            LOG_ERROR(Frontend, "Stars Deluxe: no layered child window ({} failed, error {}); overlay as a tool window",
++                      child->step, child->error);
++            return;
++        }
++        layered = std::move(child);
++        setWindowOpacity(0.0);
++        LOG_INFO(Frontend, "Stars Deluxe: overlay drawn in a child window of the main window");
++    }
++    const qreal dpr = main->devicePixelRatioF();
++    const QPoint at = render_window->mapTo(main, QPoint(0, 0));
++    const QRect px(qRound(at.x() * dpr), qRound(at.y() * dpr), qRound(render_window->width() * dpr),
++                   qRound(render_window->height() * dpr));
++    const bool on_top = GetWindow(layered->hwnd, GW_HWNDPREV) == nullptr;
++    if (px != layered->placed || !layered->shown || !on_top) {
++        const bool resized = px.size() != layered->placed.size();
++        SetWindowPos(layered->hwnd, HWND_TOP, px.x(), px.y(), px.width(), px.height(),
++                     SWP_NOACTIVATE | SWP_SHOWWINDOW);
++        layered->placed = px;
++        layered->shown = true;
++        if (resized)
++            update();
++    }
++}
++
++void StarsOverlay::PushLayered() {
++    if (!layered || !layered->shown)
++        return;
++    const QRect px = layered->placed;
++    if (px.width() <= 0 || px.height() <= 0 || !layered->Ensure(px.width(), px.height()))
++        return;
++    const qreal dpr = render_window->width() > 0 ? px.width() / static_cast<qreal>(render_window->width()) : 1.0;
++    QImage image(static_cast<uchar*>(layered->bits), px.width(), px.height(), px.width() * 4,
++                 QImage::Format_ARGB32_Premultiplied);
++    image.setDevicePixelRatio(dpr);
++    image.fill(Qt::transparent);
++    {
++        QPainter p(&image);
++        PaintOverlay(p);
++    }
++    POINT src{0, 0};
++    SIZE size{px.width(), px.height()};
++    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
++    UpdateLayeredWindow(layered->hwnd, nullptr, nullptr, &size, layered->dc, &src, 0, &blend, ULW_ALPHA);
++}
++#endif
++
+ StarsOverlay::StarsOverlay(QWidget* main_window, GRenderWindow* render_window_, Core::System& system_)
+     : QWidget(main_window, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowTransparentForInput |
+                                Qt::WindowDoesNotAcceptFocus | Qt::NoDropShadowWindowHint),
+@@ -518,6 +680,8 @@ StarsOverlay::StarsOverlay(QWidget* main_window, GRenderWindow* render_window_,
  #ifdef __APPLE__
      // Which build a tester runs, near the top of every log (Azahar's own line names the commit).
      LOG_INFO(Frontend, "Stars Deluxe {}", StarsMac::AppVersion());
@@ -87,7 +326,7 @@ index ba94926..e017c36 100644
  #endif
      InstallBundledPlugin();
      if (render_window) {
-@@ -528,6 +530,8 @@ StarsOverlay::StarsOverlay(QWidget* main_window, GRenderWindow* render_window_,
+@@ -529,6 +693,8 @@ StarsOverlay::StarsOverlay(QWidget* main_window, GRenderWindow* render_window_,
      title = std::make_unique<StarsTitle>();
  #ifdef __APPLE__
      title->version = QString::fromStdString(StarsMac::AppVersion());
@@ -96,6 +335,67 @@ index ba94926..e017c36 100644
  #endif
      music = std::make_unique<StarsTitleMusic>(this);
      clock.start();
+@@ -585,6 +751,10 @@ void StarsOverlay::Stop() {
+     if (mac_layer)
+         StarsMac::HideLayerView(mac_layer);
+ #endif
++#ifdef _WIN32
++    if (layered)
++        layered->Hide();
++#endif
+ }
+ 
+ std::vector<u8> StarsOverlay::ReadMemory(u32 address, u32 size) {
+@@ -735,9 +905,16 @@ void StarsOverlay::AttachToMainWindow() {
+ }
+ 
+ void StarsOverlay::PlaceOverTopScreen() {
++#ifdef _WIN32
++    PlaceLayeredChild();
++#endif
+     if (!render_window || !render_window->isVisible())
+         return;
+-    const QRect global(render_window->mapToGlobal(QPoint(0, 0)), render_window->size());
++    QRect global(render_window->mapToGlobal(QPoint(0, 0)), render_window->size());
++#ifdef _WIN32
++    if (layered)
++        global.setSize(QSize(1, 1)); // only an update() sink; the child window shows the overlay
++#endif
+     if (geometry() != global)
+         setGeometry(global);
+     const auto& layout = render_window->GetFramebufferLayout();
+@@ -1228,6 +1405,12 @@ QImage StarsOverlay::Decode(u32 address, int width, int height, int stride, int
+ 
+ // --- Drawing -------------------------------------------------------------------------------------
+ void StarsOverlay::paintEvent(QPaintEvent*) {
++#ifdef _WIN32
++    if (layered) {
++        PushLayered();
++        return;
++    }
++#endif
+     QPainter p(this);
+     PaintOverlay(p);
+ }
+diff --git a/src/citra_qt/stars_overlay.h b/src/citra_qt/stars_overlay.h
+index 9c076c5..51e70ee 100644
+--- a/src/citra_qt/stars_overlay.h
++++ b/src/citra_qt/stars_overlay.h
+@@ -62,6 +62,14 @@ private:
+     bool PlaceMacLayer();
+     void PushMacLayer();
+ #endif
++#ifdef _WIN32
++    // Windows: the overlay is drawn into a transparent child window of the main window (see
++    // stars_overlay.cpp, StarsLayeredChild), so window capture (Discord, OBS) includes it.
++    struct LayeredChild;
++    std::unique_ptr<LayeredChild> layered;
++    void PlaceLayeredChild();
++    void PushLayered();
++#endif
+ 
+ private:
+     struct Tween {
 diff --git a/src/common/common_paths.h b/src/common/common_paths.h
 index 6495f2a..0875bc0 100644
 --- a/src/common/common_paths.h

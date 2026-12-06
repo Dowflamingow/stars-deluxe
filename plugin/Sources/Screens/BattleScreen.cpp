@@ -338,6 +338,12 @@ namespace OneScreen
     // toward its bottom-right corner: the tap is scaled back first.
     static bool s_battleTakesTaps = false;
     bool BattleScreenTakesTaps(void) { return s_battleTakesTaps; }
+    // The button prompts the menu drew last ("B Back", "A Use"...), for taps and clicks (testers,
+    // 5 Dec: some showed "B Back" but couldn't be clicked). Layer coordinates, before scaling.
+    static Mutex s_promptLock;
+    static std::vector<UI::Theme::PromptHit> s_battlePrompts;
+    // The HD level-up card is up: a tap or click dismisses it, as A does (testers, 5 Dec).
+    static volatile bool s_levelCardUp = false;
     static u32 BattleTapKeys(bool inBattle, Screens::BattlePage page, bool bar, bool description, const UI::Rect &area,
                              Screens::BattleMenu &menu, const Screens::BattleSnapshot &snap)
     {
@@ -349,7 +355,8 @@ namespace OneScreen
         const bool party = flag && inBattle && bar && page == Screens::BattlePage::Party;
         const bool bag = flag && inBattle && bar && page == Screens::BattlePage::Bag;
         const bool target = flag && inBattle && bar && page == Screens::BattlePage::Target;
-        s_battleTakesTaps = diamond || party || bag || target;
+        const bool level = flag && inBattle && s_levelCardUp;
+        s_battleTakesTaps = diamond || party || bag || target || level;
         CursorHideTouch(2, flag && inBattle);
         u32 keys = 0;
         if (s_pendingA > 0 && --s_pendingA == 0 && diamond)
@@ -358,8 +365,13 @@ namespace OneScreen
         const bool touching = CaptureRealTouch(tx, ty);
         const bool began = touching && !s_was;
         s_was = touching;
-        if (!(diamond || party || bag || target) || !began || s_pendingA > 0)
+        if (!(diamond || party || bag || target || level) || !began || s_pendingA > 0)
             return keys;
+        if (level && !(diamond || party || bag || target))
+        {
+            OneScreen::ButtonsPress(Key::A, 4);   // the game's own level-up panel: A closes it
+            return keys;
+        }
         float ox, oy;
         TouchToLayer(tx, ty, ox, oy);
         if (BattleScale() < 1.0f)
@@ -368,6 +380,20 @@ namespace OneScreen
             const float py = (float)area.y + area.h / 2 < 120 ? (float)area.y : (float)area.Bottom();
             ox = px + (ox - px) / BattleScale();
             oy = py + (oy - py) / BattleScale();
+        }
+        {
+            // A drawn button prompt first: B Back, A Use, L / R...
+            UI::Theme::Button button;
+            s_promptLock.Lock();
+            const bool onPrompt = UI::Theme::HitPrompt(s_battlePrompts, (s32)ox, (s32)oy, button);
+            s_promptLock.Unlock();
+            if (onPrompt)
+            {
+                using UI::Theme::Button;
+                return keys | (button == Button::A ? Screens::BattleKeys::A : button == Button::B ? Screens::BattleKeys::B
+                               : button == Button::L ? Screens::BattleKeys::L : button == Button::R ? Screens::BattleKeys::R
+                               : button == Button::X ? (1u << 10) : button == Button::Y ? (1u << 11) : 0u);
+            }
         }
         if (party)
             return keys | menu.TapParty((s32)ox, (s32)oy, snap);
@@ -1081,6 +1107,7 @@ namespace OneScreen
                 for (int i = 0; i < 6; i++) { want.total[i] = total[i]; want.add[i] = add[i]; }
             }
             if (!want.valid) s_lvWas = false;
+            s_levelCardUp = want.valid;
             bool changed = want.valid != s_drawLevel.valid || want.name != s_drawLevel.name || want.level != s_drawLevel.level;
             for (int i = 0; i < 6 && !changed; i++)
                 changed = want.total[i] != s_drawLevel.total[i] || want.add[i] != s_drawLevel.add[i];
@@ -1976,7 +2003,13 @@ namespace OneScreen
                 {
                     UI::Canvas canvas = s_layer.Begin();
                     ScaleBattleLayer(canvas, area);
+                    std::vector<UI::Theme::PromptHit> hits;
+                    UI::Theme::CapturePrompts(&hits);
                     s_drawMenu.Draw(canvas, s_drawSnap);
+                    UI::Theme::CapturePrompts(nullptr);
+                    s_promptLock.Lock();
+                    s_battlePrompts = hits;
+                    s_promptLock.Unlock();
                     s_dirty = false;
                 }
             }

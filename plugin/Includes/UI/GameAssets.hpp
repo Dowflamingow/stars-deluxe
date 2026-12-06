@@ -207,6 +207,7 @@ namespace UI
     {
         GameFont font;
         Image icons[(int)GameIcon::Count];
+        Image rotomArt;                        // the Pokedex title's Rotom Dex art (owner, 5 Dec), if found
         std::vector<Image> balls;              // by ball item ID 1-16 (0 empty)
         std::vector<std::string> typeNames;    // the game's names, by type ID
         std::vector<MoveInfo> moves;           // by move ID
@@ -225,7 +226,7 @@ namespace UI
     // Reads everything from a RomFS image (ARCHIVE_ROMFS's view of it) into
     // `out`, for language `lang` (0-9, the game's language byte; text
     // only). Each part that fails is logged and left empty. Runs on the
-    // plugin thread; takes ~0.5 MB at most while it decompresses.
+    // plugin thread; takes ~0.8 MB at most while it decompresses (the Rotom art's pack part).
     void LoadGameAssets(const RomfsRead &read, u32 lang, GameAssets &out, std::vector<std::string> &log);
 
     // The loaded set the theme draws with, or nullptr (fallback look).

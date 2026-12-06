@@ -157,7 +157,7 @@ namespace OneScreen
             const bool fresh = text != s_motionText;
             s_motionText = text;
             moved = s_motion.Step(fresh, fresh);
-            const s32 left = std::max<s32>(0, textBox.x + 12 - 58), top = textBox.y + 7 - 52 - 8;
+            const s32 left = std::max<s32>(0, textBox.x + 12 - 58), top = textBox.y + 7 - 58 - 8;
             const s32 right = area.Right(), bottom = area.Bottom();
             area.x = std::min(area.x, left);
             area.y = std::min(area.y, top);

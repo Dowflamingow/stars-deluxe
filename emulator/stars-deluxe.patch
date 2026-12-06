@@ -44114,7 +44114,7 @@ index 327717e..2e821a0 100644
          Log.info("Device Model - ${Build.MODEL}")
          if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R) {
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index b72ed24..74bcc73 100644
+index b72ed24..1f75bbc 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 @@ -98,6 +98,21 @@ object NativeLibrary {
@@ -44139,12 +44139,15 @@ index b72ed24..74bcc73 100644
      external fun onTouchEvent(xAxis: Float, yAxis: Float, pressed: Boolean): Boolean
  
      /**
-@@ -675,6 +690,12 @@ object NativeLibrary {
+@@ -675,6 +690,15 @@ object NativeLibrary {
       */
      external fun logDeviceInfo()
  
 +    /** Stars Deluxe: device facts the native config needs for its defaults (before it loads). */
 +    external fun setStarsDeviceHints(xclipseGpu: Boolean, lightGpu: Boolean, riskyVulkan: Boolean)
++
++    /** Stars Deluxe: the emulator's built-in recolours (the crystal shiny Onix) on or off. */
++    external fun setBuiltinRecolors(enabled: Boolean)
 +
 +    /** Stars Deluxe: whether the game's bottom (touch) screen is on a second display. */
 +    external fun setStarsSecondScreen(secondScreen: Boolean)
@@ -44152,7 +44155,7 @@ index b72ed24..74bcc73 100644
      enum class CompressStatus(val value: Int) {
          SUCCESS(0),
          COMPRESS_UNSUPPORTED(1),
-@@ -791,6 +812,13 @@ object NativeLibrary {
+@@ -791,6 +815,13 @@ object NativeLibrary {
          val pathSegment = uri.lastPathSegment ?: return ""
          val virtualPath = pathSegment.substringAfter(":")
  
@@ -44166,7 +44169,7 @@ index b72ed24..74bcc73 100644
          if (pathSegment.startsWith("primary:")) { // Path is located in primary storage
              val primaryStoragePath = Environment.getExternalStorageDirectory().absolutePath
              android.util.Log.v(
-@@ -799,7 +827,9 @@ object NativeLibrary {
+@@ -799,7 +830,9 @@ object NativeLibrary {
              )
              return primaryStoragePath + dirSep + virtualPath
          } else if (uriString // Path is likely located in the /Download folder
@@ -45232,10 +45235,10 @@ index 06c5ff2..6881d49 100644
              }
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsLogs.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsLogs.kt
 new file mode 100644
-index 0000000..2ea9211
+index 0000000..32491a0
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsLogs.kt
-@@ -0,0 +1,59 @@
+@@ -0,0 +1,81 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +// Stars Deluxe: "Export logs" in the in-game menu. Puts the files a bug report needs into one zip
 +// in the user folder's reports/ (StarsDeluxe/reports/report-<time>.zip), so a
@@ -45260,8 +45263,30 @@ index 0000000..2ea9211
 +        "/sdmc/usum-onescreen.ini",
 +        "/log/azahar_log.txt",
 +        "/log/azahar_log.old.txt",
++        "/log/azahar_log.crash.txt",
 +        "/config/config.ini"
 +    )
++
++    /**
++     * The last start closed the app: keep that session's log (azahar_log.old.txt now, as this
++     * process started a new azahar_log.txt) as azahar_log.crash.txt, before the next start
++     * rotates it away (a tester's Vulkan crash log was lost twice, 5 Dec). Best effort.
++     */
++    fun keepCrashLog(context: Context) {
++        try {
++            val tree = CitraApplication.documentsTree
++            val dir = tree.folderUriHelper("/log") ?: return
++            val old = FileUtil.listFiles(dir).firstOrNull { it.filename == "azahar_log.old.txt" } ?: return
++            val bytes = context.contentResolver.openInputStream(old.uri)?.use { it.readBytes() } ?: return
++            if (FileUtil.listFiles(dir).none { it.filename == "azahar_log.crash.txt" } &&
++                !tree.createFile("/log", "azahar_log.crash.txt")
++            ) return
++            context.contentResolver.openOutputStream(tree.getUri("/log/azahar_log.crash.txt"), "wt")
++                ?.use { it.write(bytes) }
++        } catch (e: Exception) {
++            org.citra.citra_emu.utils.Log.warning("[Stars Deluxe] could not keep the crash log: ${e.message}")
++        }
++    }
 +
 +    /** Writes the report and returns its path in the user folder, or null and why. */
 +    fun export(context: Context): Pair<String?, String> {
@@ -45297,10 +45322,10 @@ index 0000000..2ea9211
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsOverlayView.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsOverlayView.kt
 new file mode 100644
-index 0000000..a720fc1
+index 0000000..cca24ee
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsOverlayView.kt
-@@ -0,0 +1,1273 @@
+@@ -0,0 +1,1280 @@
 +// Copyright Citra Emulator Project / Azahar Emulator Project
 +// Licensed under GPLv2 or any later version
 +// Refer to the license.txt file included.
@@ -45410,6 +45435,7 @@ index 0000000..a720fc1
 +    private var revealLeft = Int.MAX_VALUE     // while drawing one layer
 +    private var revealing = false              // some text is still typing: keep animating
 +    private var revealPerSecond = 55L          // from the game's Text Speed (block byte 30)
++    private var builtinRecolors = true         // block byte 30 bit 0x40 clear: crystal shiny Onix on
 +    private var tweening = false               // some tagged element is still moving
 +    private var panel = 0
 +    private var touching = false
@@ -45595,7 +45621,13 @@ index 0000000..a720fc1
 +        val newPanel = block[24].toInt() and 0xFF
 +        // The type-on speed follows the game's Text Speed (byte 30: 1 Slow, 2 Normal, 3 Fast,
 +        // 4 instant text; 0 unknown): it kept one speed and lagged behind the game's Fast.
-+        revealPerSecond = when (block[30].toInt() and 0xFF) { 1 -> 30L; 2 -> 60L; 3 -> 120L; 4 -> 100000L; else -> 55L }
++        revealPerSecond = when (block[30].toInt() and 0x0F) { 1 -> 30L; 2 -> 60L; 3 -> 120L; 4 -> 100000L; else -> 55L }
++        // Bit 0x40: the plugin's Crystal Onix option is off (the emulator's built-in recolours).
++        val recolors = block[30].toInt() and 0x40 == 0
++        if (recolors != builtinRecolors) {
++            builtinRecolors = recolors
++            NativeLibrary.setBuiltinRecolors(recolors)
++        }
 +        gameTouchBlocked = block[31].toInt() != 0
 +        val newTouching = block[25].toInt() != 0
 +        val newX = b.getShort(26).toInt()
@@ -47552,7 +47584,7 @@ index 0000000..5196f66
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
-index c16b95e..6aa24cf 100644
+index c16b95e..44bb1da 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
 @@ -4,6 +4,8 @@
@@ -47597,7 +47629,7 @@ index c16b95e..6aa24cf 100644
          const val KEY_SETUP_CURRENT_PAGE = "SetupCurrentPage"
      }
  
-@@ -193,6 +209,106 @@ class MainActivity :
+@@ -193,6 +209,107 @@ class MainActivity :
                      homeViewModel.isPickingUserDir.collect { checkUserPermissions() }
                  }
              }
@@ -47650,6 +47682,7 @@ index c16b95e..6aa24cf 100644
 +                            val prefs = PreferenceManager.getDefaultSharedPreferences(applicationContext)
 +                            if (setupDone) starsApplyLightDefaults()
 +                            val crashedLastTime = prefs.getBoolean(STARS_AUTOSTART_PENDING, false)
++                            if (crashedLastTime) org.citra.citra_emu.overlay.StarsLogs.keepCrashLog(applicationContext)
 +                            // Closed while starting on Vulkan: switch to OpenGL ES once, say so, and
 +                            // start again (a phone's Vulkan driver closed the game at start: Mali-G68
 +                            // testers, 4 Dec). A crash on OpenGL ES too stays on this screen below.
@@ -47704,7 +47737,7 @@ index c16b95e..6aa24cf 100644
          }
  
          setInsets()
-@@ -455,6 +571,77 @@ class MainActivity :
+@@ -455,6 +572,77 @@ class MainActivity :
                  .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                  .build()
          )
@@ -47848,10 +47881,10 @@ index 872ae52..7c88c1d 100644
 +    }
  }
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/GraphicsUtil.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/GraphicsUtil.kt
-index a920fcb..ac9f6df 100644
+index a920fcb..3b23f04 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/utils/GraphicsUtil.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/GraphicsUtil.kt
-@@ -13,6 +13,60 @@ object GraphicsUtil {
+@@ -13,6 +13,63 @@ object GraphicsUtil {
  
      private lateinit var openGLRendererStringInternal: String
  
@@ -47891,8 +47924,11 @@ index a920fcb..ac9f6df 100644
 +        return false
 +    }
 +
-+    // Mali-G615 (Poco X6 Pro tester, 5 Dec): the same start crash on Vulkan.
-+    fun riskyVulkan(renderer: String): Boolean = renderer.lowercase().let { it.contains("mali-g68") || it.contains("mali-g615") }
++    // Mali-G615 (Poco X6 Pro tester, 5 Dec) and Mali-G720 (Poco X7 Pro tester, 5 Dec): the same
++    // start crash on Vulkan.
++    fun riskyVulkan(renderer: String): Boolean = renderer.lowercase().let {
++        it.contains("mali-g68") || it.contains("mali-g615") || it.contains("mali-g720")
++    }
 +
 +    fun lightGpu(renderer: String): Boolean {
 +        val r = renderer.lowercase()
@@ -48116,7 +48152,7 @@ index f405d32..d30b1f3 100644
  private:
      std::unique_ptr<INIReader> android_config;
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index fd52ce0..96fff51 100644
+index fd52ce0..9ac8b22 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
 @@ -3,6 +3,9 @@
@@ -48141,7 +48177,15 @@ index fd52ce0..96fff51 100644
  #include "core/core.h"
  #include "core/frontend/applets/default_applets.h"
  #include "core/frontend/camera/factory.h"
-@@ -419,8 +427,192 @@ void InitializeGpuDriver(const std::string& hook_lib_dir, const std::string& cus
+@@ -69,6 +77,7 @@
+ #include "jni/input_manager.h"
+ #include "jni/ndk_motion.h"
+ #include "multiplayer.h"
++#include "video_core/custom_textures/custom_tex_manager.h"
+ #include "video_core/debug_utils/debug_utils.h"
+ #include "video_core/gpu.h"
+ #include "video_core/renderer_base.h"
+@@ -419,8 +428,192 @@ void InitializeGpuDriver(const std::string& hook_lib_dir, const std::string& cus
  #endif
  }
  
@@ -48334,7 +48378,7 @@ index fd52ce0..96fff51 100644
  void Java_org_citra_citra_1emu_NativeLibrary_surfaceChanged(JNIEnv* env,
                                                              [[maybe_unused]] jobject obj,
                                                              jobject surf) {
-@@ -1238,6 +1430,27 @@ void Java_org_citra_citra_1emu_NativeLibrary_loadState([[maybe_unused]] JNIEnv*
+@@ -1238,6 +1431,33 @@ void Java_org_citra_citra_1emu_NativeLibrary_loadState([[maybe_unused]] JNIEnv*
      Core::System::GetInstance().SendSignal(Core::System::Signal::Load, slot);
  }
  
@@ -48357,6 +48401,12 @@ index fd52ce0..96fff51 100644
 +        LOG_INFO(Frontend, "Stars Deluxe: Xclipse GPU, texture filter defaults to none");
 +    if (light == JNI_TRUE)
 +        LOG_INFO(Frontend, "Stars Deluxe: lighter GPU, defaults 2x and no texture filter");
++}
++
++void Java_org_citra_citra_1emu_NativeLibrary_setBuiltinRecolors([[maybe_unused]] JNIEnv* env,
++                                                                [[maybe_unused]] jobject obj,
++                                                                jboolean enabled) {
++    VideoCore::SetBuiltinRecolorsEnabled(enabled == JNI_TRUE);
 +}
 +
  void Java_org_citra_citra_1emu_NativeLibrary_logDeviceInfo([[maybe_unused]] JNIEnv* env,
@@ -59942,6 +59992,24 @@ index 1179d0c..05b9f90 100644
      GRenderWindow* secondary_window;
  
      GameListPlaceholder* game_list_placeholder;
+diff --git a/src/citra_qt/configuration/config.cpp b/src/citra_qt/configuration/config.cpp
+index 6f2b59b..c7981c4 100644
+--- a/src/citra_qt/configuration/config.cpp
++++ b/src/citra_qt/configuration/config.cpp
+@@ -492,6 +492,13 @@ void QtConfig::ReadDataStorageValues() {
+     qt_config->beginGroup(QStringLiteral("Data Storage"));
+ 
+     ReadBasicSetting(Settings::values.use_virtual_sd);
++    // Stars Deluxe: the game, its v1.2 update (installed as CIAs), the plugin's settings and its
++    // log all live on the emulated SD card; with it off the game stopped with a fatal error at the
++    // title (tester, Windows, 6 Dec). Always on.
++    if (!Settings::values.use_virtual_sd.GetValue()) {
++        LOG_WARNING(Config, "Stars Deluxe: the virtual SD card was off; turned it back on");
++        Settings::values.use_virtual_sd = true;
++    }
+     ReadBasicSetting(Settings::values.use_custom_storage);
+     ReadBasicSetting(Settings::values.compress_cia_installs);
+     ReadBasicSetting(Settings::values.async_fs_operations);
 diff --git a/src/citra_qt/configuration/configure_dialog.cpp b/src/citra_qt/configuration/configure_dialog.cpp
 index 633f24b..fe124ac 100644
 --- a/src/citra_qt/configuration/configure_dialog.cpp
@@ -59995,10 +60063,10 @@ index 7aeb4bf..afdc18f 100644
      <enum>QAction::AboutRole</enum>
 diff --git a/src/citra_qt/stars_overlay.cpp b/src/citra_qt/stars_overlay.cpp
 new file mode 100644
-index 0000000..ba94926
+index 0000000..699277a
 --- /dev/null
 +++ b/src/citra_qt/stars_overlay.cpp
-@@ -0,0 +1,1730 @@
+@@ -0,0 +1,1830 @@
 +// Copyright Citra Emulator Project / Azahar Emulator Project
 +// Licensed under GPLv2 or any later version
 +// Refer to the license.txt file included.
@@ -60038,6 +60106,7 @@ index 0000000..ba94926
 +#include "core/hle/kernel/process.h"
 +#include "core/loader/loader.h"
 +#include "core/memory.h"
++#include "video_core/custom_textures/custom_tex_manager.h"
 +#include "citra_qt/stars_title.h"
 +#include "citra_qt/stars_title_music.h"
 +#include "video_core/gpu.h"
@@ -60541,7 +60610,12 @@ index 0000000..ba94926
 +    }
 +}
 +
-+StarsOverlay::~StarsOverlay() = default;
++StarsOverlay::~StarsOverlay() {
++#ifdef __APPLE__
++    if (mac_layer)
++        StarsMac::DestroyLayerView(mac_layer);
++#endif
++}
 +
 +void StarsOverlay::Start() {
 +    found = 0;
@@ -60576,6 +60650,10 @@ index 0000000..ba94926
 +    music->Stop();
 +    layers.clear();
 +    hide();
++#ifdef __APPLE__
++    if (mac_layer)
++        StarsMac::HideLayerView(mac_layer);
++#endif
 +}
 +
 +std::vector<u8> StarsOverlay::ReadMemory(u32 address, u32 size) {
@@ -60737,6 +60815,93 @@ index 0000000..ba94926
 +    top_rect = QRectF(t.left / dpr, t.top / dpr, (t.right - t.left) / dpr, (t.bottom - t.top) / dpr);
 +}
 +
++void StarsOverlay::Redraw() {
++#ifdef __APPLE__
++    if (mac_layer) {
++        // At most one new picture per 16 ms (the window's own drawing waits for the display).
++        if (!mac_push_pending) {
++            mac_push_pending = true;
++            const qint64 wait = std::max<qint64>(0, 16 - (clock.elapsed() - mac_pushed_at));
++            QTimer::singleShot(static_cast<int>(wait), this, [this] {
++                mac_push_pending = false;
++                PushMacLayer();
++            });
++        }
++        return;
++    }
++#endif
++    update();
++}
++
++void StarsOverlay::ShowOverlay() {
++#ifdef __APPLE__
++    if (PlaceMacLayer()) {
++        PlaceOverTopScreen();
++        return;
++    }
++#endif
++    if (!isVisible())
++        show();
++    PlaceOverTopScreen();
++    AttachToMainWindow();
++}
++
++#ifdef __APPLE__
++// Over the render window, in the main window's points; made on first use. False: the overlay
++// shows as its own child window instead (as before).
++bool StarsOverlay::PlaceMacLayer() {
++    if (mac_layer_failed)
++        return false;
++    QWidget* main = parentWidget() ? parentWidget()->window() : nullptr;
++    if (!main || !render_window)
++        return false;
++    if (!mac_layer) {
++        mac_layer = StarsMac::CreateLayerView();
++        if (!mac_layer) {
++            mac_layer_failed = true;
++            LOG_ERROR(Frontend, "Stars Deluxe: no overlay layer in the main window; overlay as a child window");
++            return false;
++        }
++        if (isVisible())
++            hide();
++        LOG_INFO(Frontend, "Stars Deluxe: overlay drawn in a layer inside the main window");
++    }
++    if (!render_window->isVisible()) {
++        StarsMac::HideLayerView(mac_layer);
++        return true;
++    }
++    const QRect at(render_window->mapTo(main, QPoint(0, 0)), render_window->size());
++    const bool resized = at.size() != mac_placed.size();
++    StarsMac::PlaceLayerView(mac_layer, main->winId(), at.x(), at.y(), at.width(), at.height());
++    mac_placed = at;
++    if (resized)
++        Redraw();
++    return true;
++}
++
++void StarsOverlay::PushMacLayer() {
++    if (!mac_layer || mac_placed.isEmpty() || !render_window)
++        return;
++    mac_pushed_at = clock.elapsed();
++    const qreal dpr = render_window->devicePixelRatioF();
++    // A new picture each time, handed over to Core Animation (freed when it lets go of it).
++    auto* image = new QImage((QSizeF(mac_placed.size()) * dpr).toSize(), QImage::Format_ARGB32_Premultiplied);
++    if (image->isNull()) {
++        delete image;
++        return;
++    }
++    image->setDevicePixelRatio(dpr);
++    image->fill(Qt::transparent);
++    {
++        QPainter p(image);
++        PaintOverlay(p);
++    }
++    StarsMac::SetLayerImage(mac_layer, image->constBits(), image->width(), image->height(),
++                            static_cast<int>(image->bytesPerLine()), dpr, image,
++                            [](void* owner) { delete static_cast<QImage*>(owner); });
++}
++#endif
++
 +void StarsOverlay::Tick() {
 +    // Test hook (tools/psd.py overlay-shot): usum-overlay.req on the SD card asks for what this
 +    // window draws over the top screen, saved as usum-overlay.png, since a screenshot of the
@@ -60754,7 +60919,11 @@ index 0000000..ba94926
 +            QImage shot((top_rect.size() * ratio).toSize(), QImage::Format_ARGB32_Premultiplied);
 +            shot.setDevicePixelRatio(ratio);
 +            shot.fill(Qt::transparent);
-+            render(&shot, QPoint(), QRegion(top_rect.toRect()), QWidget::DrawChildren);
++            {
++                QPainter sp(&shot);
++                sp.translate(-top_rect.topLeft());
++                PaintOverlay(sp);
++            }
 +            shot.save(QString::fromStdString(sdmc + "usum-overlay.png"));
 +            // Also the emulated picture as laid out (no overlay), for a full composite of what
 +            // the player sees (tools/psd.py overlay writes NAME-full.png from both).
@@ -60781,21 +60950,14 @@ index 0000000..ba94926
 +        for (auto& l : layers)
 +            any |= l.shown, l.shown = false;
 +        if (any)
-+            update();
++            Redraw();
 +        UpdateBootCover(false);
-+        if (boot_cover) {
-+            if (!isVisible())
-+                show();
-+            PlaceOverTopScreen();
-+            AttachToMainWindow();
-+        }
++        if (boot_cover)
++            ShowOverlay();
 +        UpdateTitleMusic();
 +        return;
 +    }
-+    if (!isVisible())
-+        show();
-+    PlaceOverTopScreen();
-+    AttachToMainWindow();
++    ShowOverlay();
 +    Poll(block);
 +    UpdateBootCover(true);
 +    UpdateTitleMusic();
@@ -60839,7 +61001,7 @@ index 0000000..ba94926
 +        boot_cover = cover;
 +        if (!cover)
 +            cover_ended_at = now;
-+        update();
++        Redraw();
 +    }
 +}
 +
@@ -60872,7 +61034,9 @@ index 0000000..ba94926
 +    const qint64 now = clock.elapsed();
 +    bool changed = false;
 +    const int new_panel = b[24];
-+    reveal_per_second = RevealPerSecondFor(b[30]);
++    reveal_per_second = RevealPerSecondFor(b[30] & 0x0F);
++    // Bit 0x40: the plugin's Crystal Onix option is off (the emulator's built-in recolours).
++    VideoCore::SetBuiltinRecolorsEnabled((b[30] & 0x40) == 0);
 +    const bool new_touching = b[25] != 0;
 +    const int new_x = S16(b, 26), new_y = S16(b, 28);
 +    if (new_panel != panel || new_touching != touching || new_x != cursor_x || new_y != cursor_y) {
@@ -60983,11 +61147,11 @@ index 0000000..ba94926
 +        }
 +    }
 +    if (changed || revealing || tweening)
-+        update();
++        Redraw();
 +    else {
 +        for (const auto& l : layers)
 +            if (!l.commands.empty() && (now - l.changed_at < 700 || now - l.page_at < PAGE_MS)) {
-+                update();
++                Redraw();
 +                break;
 +            }
 +    }
@@ -61134,6 +61298,10 @@ index 0000000..ba94926
 +// --- Drawing -------------------------------------------------------------------------------------
 +void StarsOverlay::paintEvent(QPaintEvent*) {
 +    QPainter p(this);
++    PaintOverlay(p);
++}
++
++void StarsOverlay::PaintOverlay(QPainter& p) {
 +    p.setRenderHint(QPainter::Antialiasing);
 +    const qint64 now = clock.elapsed();
 +    DrawPanelFrame(p, now);
@@ -61166,7 +61334,7 @@ index 0000000..ba94926
 +                     // takes over.
 +                     (title_flags & ART_BOOT) ? 0.0f
 +                                              : std::clamp((now - cover_ended_at) / 500.0f, 0.0f, 1.0f));
-+        QTimer::singleShot(0, this, qOverload<>(&QWidget::update));
++        QTimer::singleShot(0, this, [this] { Redraw(); });
 +    }
 +    std::vector<Layer*> shown;
 +    u32 unused_flags = 0;
@@ -61177,7 +61345,7 @@ index 0000000..ba94926
 +    if (shown.empty() || top_rect.height() <= 0)
 +        return;
 +    const float scale = static_cast<float>(top_rect.height() / 240.0);
-+    display_scale = scale * static_cast<float>(devicePixelRatioF());
++    display_scale = scale * static_cast<float>(p.device()->devicePixelRatioF());
 +    revealing = tweening = false;
 +    std::map<Layer*, float> progress;
 +    for (Layer* layer : shown) {
@@ -61238,7 +61406,7 @@ index 0000000..ba94926
 +    }
 +    p.restore();
 +    if (tweening || revealing)
-+        QTimer::singleShot(0, this, qOverload<>(&QWidget::update));
++        QTimer::singleShot(0, this, [this] { Redraw(); });
 +}
 +
 +void StarsOverlay::DrawPanelFrame(QPainter& p, qint64 now) {
@@ -61731,10 +61899,10 @@ index 0000000..ba94926
 +}
 diff --git a/src/citra_qt/stars_overlay.h b/src/citra_qt/stars_overlay.h
 new file mode 100644
-index 0000000..9bbd4a5
+index 0000000..9c076c5
 --- /dev/null
 +++ b/src/citra_qt/stars_overlay.h
-@@ -0,0 +1,147 @@
+@@ -0,0 +1,162 @@
 +// Copyright Citra Emulator Project / Azahar Emulator Project
 +// Licensed under GPLv2 or any later version
 +// Refer to the license.txt file included.
@@ -61784,6 +61952,21 @@ index 0000000..9bbd4a5
 +
 +protected:
 +    void paintEvent(QPaintEvent* event) override;
++
++private:
++    void PaintOverlay(QPainter& p);
++    void Redraw();      // update(), or on the Mac a new picture for the in-window layer
++    void ShowOverlay(); // shown and placed over the game picture
++#ifdef __APPLE__
++    // Mac: the overlay is drawn into a layer inside the main window (stars_mac.mm), so window
++    // capture (OBS, Discord) includes it; this widget then stays hidden and only paints.
++    void* mac_layer = nullptr;
++    bool mac_layer_failed = false, mac_push_pending = false;
++    qint64 mac_pushed_at = -1000;
++    QRect mac_placed;
++    bool PlaceMacLayer();
++    void PushMacLayer();
++#endif
 +
 +private:
 +    struct Tween {
@@ -62893,10 +63076,10 @@ index e3b49c7..dfa3928 100644
  void UserDataMigrator::ShowMigrationPrompt(QMainWindow* main_window) {
 diff --git a/src/citra_qt/util/stars_mac.h b/src/citra_qt/util/stars_mac.h
 new file mode 100644
-index 0000000..1b147c7
+index 0000000..62801b0
 --- /dev/null
 +++ b/src/citra_qt/util/stars_mac.h
-@@ -0,0 +1,21 @@
+@@ -0,0 +1,34 @@
 +// Copyright 2026 Stars Deluxe
 +// Licensed under GPLv2 or any later version
 +
@@ -62913,6 +63096,19 @@ index 0000000..1b147c7
 +// and returns true when it attached it just now.
 +bool AttachAbove(WId overlay_view, WId main_view);
 +
++// The HD overlay as a layer inside the main window (window capture: OBS's and Discord's "window"
++// sources record one window, so the overlay as its own child window was left out). A view with
++// no hit testing (clicks reach the game picture below), kept the topmost subview of main_view.
++// CreateLayerView: nullptr if it can't be made. PlaceLayerView: in main_view's points, top-left
++// origin. SetLayerImage: BGRA premultiplied (QImage::Format_ARGB32_Premultiplied), shown at
++// `scale` pixels per point; `release(owner)` is called once the picture is no longer used.
++void* CreateLayerView();
++void PlaceLayerView(void* view, WId main_view, double x, double y, double w, double h);
++void HideLayerView(void* view);
++void SetLayerImage(void* view, const void* bits, int width, int height, int bytes_per_line,
++                   double scale, void* owner, void (*release)(void* owner));
++void DestroyLayerView(void* view);
++
 +// The app bundle's CFBundleShortVersionString (tools/package-mac.sh sets it to the release
 +// version), or "" when there is none.
 +std::string AppVersion();
@@ -62920,15 +63116,31 @@ index 0000000..1b147c7
 +} // namespace StarsMac
 diff --git a/src/citra_qt/util/stars_mac.mm b/src/citra_qt/util/stars_mac.mm
 new file mode 100644
-index 0000000..079497c
+index 0000000..39b4efa
 --- /dev/null
 +++ b/src/citra_qt/util/stars_mac.mm
-@@ -0,0 +1,31 @@
+@@ -0,0 +1,133 @@
 +// Copyright 2026 Stars Deluxe
 +// Licensed under GPLv2 or any later version
 +
 +#import <AppKit/AppKit.h>
++#import <QuartzCore/QuartzCore.h>
 +#include "citra_qt/util/stars_mac.h"
++
++// The overlay's view: a layer-hosting view that never takes clicks (they go to the game picture).
++@interface StarsOverlayLayerView : NSView
++@end
++@implementation StarsOverlayLayerView
++- (NSView*)hitTest:(NSPoint)point {
++    return nil;
++}
++- (BOOL)acceptsFirstResponder {
++    return NO;
++}
++- (BOOL)isFlipped {
++    return YES;
++}
++@end
 +
 +namespace StarsMac {
 +
@@ -62947,6 +63159,92 @@ index 0000000..079497c
 +        return true;
 +    }
 +    return false;
++}
++
++void* CreateLayerView() {
++    StarsOverlayLayerView* view = [[StarsOverlayLayerView alloc] initWithFrame:NSMakeRect(0, 0, 1, 1)];
++    if (view == nil)
++        return nullptr;
++    CALayer* layer = [CALayer layer];
++    // No implicit animations: every picture and move shows at once.
++    layer.actions = @{@"contents" : [NSNull null], @"bounds" : [NSNull null], @"position" : [NSNull null],
++                      @"frame" : [NSNull null], @"contentsScale" : [NSNull null], @"hidden" : [NSNull null]};
++    layer.contentsGravity = kCAGravityResize;
++    layer.opaque = NO;
++    view.layer = layer;     // layer-hosting: the layer first, then wantsLayer
++    view.wantsLayer = YES;
++    view.hidden = YES;
++    return view;            // owned (+1) until DestroyLayerView
++}
++
++void PlaceLayerView(void* view_, WId main_view, double x, double y, double w, double h) {
++    NSView* view = static_cast<NSView*>(view_);
++    NSView* main = reinterpret_cast<NSView*>(main_view);
++    if (view == nil || main == nil)
++        return;
++    // Topmost: the game picture's view is re-created on a renderer change or a restart.
++    if (view.superview != main || main.subviews.lastObject != view)
++        [main addSubview:view positioned:NSWindowAbove relativeTo:nil];
++    const NSRect frame = NSMakeRect(x, main.isFlipped ? y : main.bounds.size.height - y - h, w, h);
++    if (!NSEqualRects(view.frame, frame))
++        view.frame = frame;
++    if (view.hidden)
++        view.hidden = NO;
++}
++
++void HideLayerView(void* view_) {
++    NSView* view = static_cast<NSView*>(view_);
++    if (view != nil && !view.hidden)
++        view.hidden = YES;
++}
++
++namespace {
++struct Owner {
++    void* owner;
++    void (*release)(void*);
++};
++void ReleaseOwner(void* info, const void*, size_t) {
++    Owner* o = static_cast<Owner*>(info);
++    o->release(o->owner);
++    delete o;
++}
++} // namespace
++
++void SetLayerImage(void* view_, const void* bits, int width, int height, int bytes_per_line,
++                   double scale, void* owner, void (*release)(void* owner)) {
++    NSView* view = static_cast<NSView*>(view_);
++    Owner* o = new Owner{owner, release};
++    CGDataProviderRef provider = CGDataProviderCreateWithData(
++        o, bits, static_cast<size_t>(bytes_per_line) * height, ReleaseOwner);
++    if (provider == nullptr) {
++        ReleaseOwner(o, bits, 0);
++        return;
++    }
++    // The window's colour space, as Qt's own window drawing is tagged: the same colours as before.
++    CGColorSpaceRef space = view.window.colorSpace.CGColorSpace;
++    CGColorSpaceRef srgb = space ? nullptr : CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
++    CGImageRef image = CGImageCreate(width, height, 8, 32, bytes_per_line, space ? space : srgb,
++                                     kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst,
++                                     provider, nullptr, false, kCGRenderingIntentDefault);
++    CGDataProviderRelease(provider);
++    if (srgb)
++        CGColorSpaceRelease(srgb);
++    if (image == nullptr)
++        return;
++    [CATransaction begin];
++    [CATransaction setDisableActions:YES];
++    view.layer.contentsScale = scale;
++    view.layer.contents = (id)image;
++    [CATransaction commit];
++    CGImageRelease(image);
++}
++
++void DestroyLayerView(void* view_) {
++    NSView* view = static_cast<NSView*>(view_);
++    if (view == nil)
++        return;
++    [view removeFromSuperview];
++    [view release];
 +}
 +
 +std::string AppVersion() {
@@ -63328,19 +63626,20 @@ index 98d4f30..8dabcbd 100644
  
  void Keyboard::PressKey(int key_code) {
 diff --git a/src/video_core/custom_textures/custom_tex_manager.cpp b/src/video_core/custom_textures/custom_tex_manager.cpp
-index 93a4ecf..badf128 100644
+index 93a4ecf..11916dc 100644
 --- a/src/video_core/custom_textures/custom_tex_manager.cpp
 +++ b/src/video_core/custom_textures/custom_tex_manager.cpp
-@@ -2,6 +2,8 @@
+@@ -2,6 +2,9 @@
  // Licensed under GPLv2 or any later version
  // Refer to the license.txt file included.
  
 +#include <algorithm>
 +#include <array>
++#include <atomic>
  #include <json.hpp>
  #include "common/file_util.h"
  #include "common/literals.h"
-@@ -287,6 +289,143 @@ void CustomTexManager::DumpTexture(const SurfaceParams& params, u32 level, std::
+@@ -287,6 +290,158 @@ void CustomTexManager::DumpTexture(const SurfaceParams& params, u32 level, std::
      dumped_textures.insert(data_hash);
  }
  
@@ -63412,7 +63711,22 @@ index 93a4ecf..badf128 100644
 +
 +} // Anonymous namespace
 +
++static std::atomic<bool> g_builtin_recolors{true};
++
++void SetBuiltinRecolorsEnabled(bool enabled) {
++    if (g_builtin_recolors.exchange(enabled) != enabled) {
++        LOG_INFO(Render, "Stars Deluxe: built-in recolours {}", enabled ? "on" : "off");
++    }
++}
++
++bool BuiltinRecolorsEnabled() {
++    return g_builtin_recolors.load(std::memory_order_relaxed);
++}
++
 +bool CustomTexManager::MayHaveBuiltinRecolor(const SurfaceParams& params) {
++    if (!BuiltinRecolorsEnabled()) {
++        return false;
++    }
 +    if (params.pixel_format != PixelFormat::RGB8) {
 +        return false;
 +    }
@@ -63485,10 +63799,22 @@ index 93a4ecf..badf128 100644
      const auto it = material_map.find(data_hash);
      if (it == material_map.end()) {
 diff --git a/src/video_core/custom_textures/custom_tex_manager.h b/src/video_core/custom_textures/custom_tex_manager.h
-index ba8a6b5..1ad8f07 100644
+index ba8a6b5..266aef6 100644
 --- a/src/video_core/custom_textures/custom_tex_manager.h
 +++ b/src/video_core/custom_textures/custom_tex_manager.h
-@@ -59,6 +59,15 @@ public:
+@@ -24,6 +24,11 @@ namespace VideoCore {
+ 
+ class SurfaceParams;
+ 
++/// Stars Deluxe: the built-in recolours (the crystal shiny Onix) on or off. The plugin's option
++/// (crystal_onix), passed on by the host each frame. Applies to textures loaded after a change.
++void SetBuiltinRecolorsEnabled(bool enabled);
++bool BuiltinRecolorsEnabled();
++
+ struct AsyncUpload {
+     const Material* material;
+     std::function<bool()> func;
+@@ -59,6 +64,15 @@ public:
      /// Decodes the textures in material to a consumable format and uploads it.
      bool Decode(Material* material, std::function<bool()>&& upload);
  
@@ -63504,7 +63830,7 @@ index ba8a6b5..1ad8f07 100644
      /// True when mipmap uploads should be skipped (legacy packs only)
      bool SkipMipmaps() const noexcept {
          return skip_mipmap;
-@@ -87,6 +96,8 @@ private:
+@@ -87,6 +101,8 @@ private:
      std::unordered_map<std::string, std::vector<u64>> path_to_hash_map;
      std::vector<std::unique_ptr<CustomTexture>> custom_textures;
      std::list<AsyncUpload> async_uploads;

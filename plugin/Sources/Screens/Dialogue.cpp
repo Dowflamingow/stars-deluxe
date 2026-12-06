@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "UI/IconService.hpp"
+#include "UI/GameAssets.hpp"
 #include <cstring>
 #include "Widescreen.hpp"
 #include "Screens/BattleScreen.hpp"
@@ -312,7 +313,7 @@ namespace OneScreen
         for (float tx : { 31.9f, 34.0f, 36.1f })
             canvas.Line(X(tx), Y(35.5f), X(tx), Y(37.4f), std::max(0.5f, 0.45f * s), UI::Rgb(0xB8, 0xC8, 0xDA));
     }
-    void DialogueRotomTest(int style) { s_rotomStyle = style > 6 ? -1 : style; }
+    void DialogueRotomTest(int style) { s_rotomStyle = style > 7 ? -1 : style; }
 
     bool RotomMotion::Step(bool typed, bool freshLine)
     {
@@ -336,9 +337,44 @@ namespace OneScreen
         return changed;
     }
 
+    // The setting's style as a drawing style: 7 the game's art (5 if it didn't load), 5 vector, 6 pixel.
+    static int RotomDrawStyle(void)
+    {
+        if (s_rotomStyle >= 0)
+            return s_rotomStyle;
+        const u8 style = GetSettings().rotomStyle;
+        if (style == 2)
+            return 6;
+        if (style == 1)
+            return 5;
+        const UI::GameAssets *assets = UI::GetGameAssets();
+        return assets != nullptr && assets->rotomArt.w > 0 ? 7 : 5;
+    }
+
     void DrawRotomBeside(UI::Canvas &canvas, s32 boxX, s32 boxY, s32 lift, bool blink)
     {
-        const int style = s_rotomStyle == 5 || s_rotomStyle == 6 ? s_rotomStyle : (GetSettings().rotomPixel ? 6 : 5);
+        const int style = RotomDrawStyle() == 7 || RotomDrawStyle() == 6 ? RotomDrawStyle() : 5;
+        if (style == 7)
+        {
+            // The game's own Rotom Dex art (the Pokedex title's, 128 px), 58 layer units (116 px on
+            // screen: owner's pick, 5 Dec) by the box's corner, a soft shadow on the box's edge. It
+            // floats and hops like the drawn ones; a still picture can't blink.
+            const UI::GameAssets *assets = UI::GetGameAssets();
+            if (assets != nullptr && assets->rotomArt.w > 0)
+            {
+                // Upright (turned at load): wider than tall, sized by height and centred on the
+                // box's corner, the Pokedex at his feet just inside the box's edge.
+                const UI::Image &art = assets->rotomArt;
+                const s32 h = 54, w = art.h > 0 ? h * art.w / art.h : h;
+                const s32 bx = std::max<s32>(0, boxX + 6 - w / 2), by = boxY + 9 - h - lift;
+                UI::Theme::FillCircle(canvas, bx + w / 2.0f, (float)boxY + 8, h * (0.22f - 0.01f * lift),
+                                      UI::Rgb(0x05, 0x0C, 0x18, 0x50));
+                const UI::ImageView view{ art.rgba.data(), art.w, art.h, art.w * 4 };
+                canvas.DrawImage(view, UI::Rect{ 0, 0, art.w, art.h }, UI::Rect{ bx, by, w, h },
+                                 UI::ImageFilter::Bilinear, UI::Rgb(255, 255, 255));
+                return;
+            }
+        }
         if (style == 6)
         {
             // v7 pixel, one layer unit a pixel (52 x 52), by the box's corner; its right edge
@@ -665,10 +701,10 @@ namespace OneScreen
                         if (rotom)
                         {
                             canvas.Group(70);   // slides in with the box
-                            const int style = s_rotomStyle >= 0 ? s_rotomStyle : (GetSettings().rotomPixel ? 6 : 5);
+                            const int style = RotomDrawStyle();
                             if (style == 0)
                                 DrawRotomBadge(canvas, 27.0f, (float)box.y + 2.0f);   // v2: the game's icon
-                            else if (style == 5 || style == 6)
+                            else if (style == 5 || style == 6 || style == 7)
                                 DrawRotomBeside(canvas, box.x, box.y, s_rotomLift, s_rotomBlink);
                             else if (style == 3)
                             {
