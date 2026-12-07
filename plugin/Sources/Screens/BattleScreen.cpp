@@ -129,6 +129,12 @@ namespace OneScreen
         bool egg = false, shiny = false, hiddenAbility = false;
         u8 gender = 2;
         u8 form = 0;
+        // Illusion (Zorua, Zoroark): the Pokemon it shows as, while the record has one (viewSpecies 0
+        // none). Only the plates use it; the party list shows the real one, as the game's does.
+        u16 viewSpecies = 0;
+        std::string viewName;
+        u8 viewGender = 2, viewForm = 0;
+        bool viewShiny = false;
     };
     static PartyExtra s_extra[6], s_foeExtra, s_foe2Extra;
 
@@ -160,7 +166,33 @@ namespace OneScreen
         extra.hiddenAbility = mon.hiddenAbility;
         extra.gender = mon.gender;
         extra.form = mon.altForm;
+        if (battle.fakeParam != 0)
+        {
+            const Pk7 fake = ReadPokemonParam(battle.fakeParam);
+            if (fake.form != Pk7Form::Invalid && fake.species >= 1 && fake.species <= 807 && !fake.isEgg)
+            {
+                char shown[64];
+                Utf16ToUtf8(fake.nickname, 13, shown, sizeof(shown));
+                extra.viewSpecies = fake.species;
+                extra.viewName = shown;
+                extra.viewGender = fake.gender;
+                extra.viewForm = fake.altForm;
+                extra.viewShiny = fake.shiny;
+            }
+        }
         return extra;
+    }
+
+    // Illusion: the battle record of the Pokemon a disguised one shows as (the same
+    // PokemonParam: the last one in its trainer's party), or null.
+    static const BattleMon *DisguiseRecord(const BattleState &state, const BattleMon &mon)
+    {
+        if (mon.fakeParam == 0) return nullptr;
+        for (const auto &client : state.clients)
+            for (const BattleMon &record : client)
+                if (record.address != 0 && record.pokemonParam == mon.fakeParam)
+                    return &record;
+        return nullptr;
     }
 
     static void ReadPartyExtra(u32 sceneManager, const BattleState &state)
@@ -1408,8 +1440,18 @@ namespace OneScreen
         }
         const auto info = [&](const BattleMon &mon) {
             Screens::BattlerInfo out;
-            out.name = Cached(s_speciesNames, mon.species, LookupSpecies, state);
-            for (u8 i = 0; i < 3; i++) out.types[i] = mon.types[i];
+            // Illusion: the name and types of the Pokemon it shows as, as the game shows them.
+            const BattleMon *shown = DisguiseRecord(state, mon);
+            u16 species = shown ? shown->species : mon.species;
+            if (!shown && mon.fakeParam != 0)
+            {
+                const Pk7 fake = ReadPokemonParam(mon.fakeParam);
+                if (fake.form != Pk7Form::Invalid && fake.species >= 1 && fake.species <= 807)
+                    species = fake.species;
+            }
+            out.name = Cached(s_speciesNames, species, LookupSpecies, state);
+            const bool unknownTypes = !shown && species != mon.species;
+            for (u8 i = 0; i < 3; i++) out.types[i] = unknownTypes ? (u8)18 : (shown ? shown : &mon)->types[i];
             for (u8 i = 0; i < 7; i++) out.stages[i] = mon.stages[i];
             return out;
         };
@@ -1495,6 +1537,28 @@ namespace OneScreen
                 s_plates[i].form = mine ? extra.form : 0;
                 s_plates[i].egg = mine && extra.egg;
                 s_plates[i].stages = Screens::StatStagesText(mons[i]->stages);
+                // Illusion: the plate shows what the game shows, the Pokemon it is disguised as
+                // (name, icon, gender, shiny; a foe's types), until the disguise breaks. It read
+                // the real one (PuggyPup, beta.8: "Larp" and a Zorua icon over a Buneary), which
+                // on a foe's Zoroark gave the trick away.
+                if (mine && extra.viewSpecies != 0 && mons[i]->fakeParam != 0)
+                {
+                    s_plates[i].species = extra.viewSpecies;
+                    s_plates[i].form = extra.viewForm;
+                    s_plates[i].gender = extra.viewGender;
+                    s_plates[i].shiny = extra.viewShiny;
+                    s_plates[i].hiddenAbility = false;
+                    s_plates[i].egg = false;
+                    s_plates[i].name = i == 0 && !extra.viewName.empty() ? extra.viewName
+                                       : Cached(s_speciesNames, extra.viewSpecies, LookupSpecies, state);
+                    if (i == 1 || i == 3)
+                    {
+                        const BattleMon *shown = DisguiseRecord(state, *mons[i]);
+                        s_plates[i].types = shown ? Screens::BattlerTypesText(shown->types) : std::string();
+                        for (int t = 0; t < 3; t++)
+                            s_plates[i].typeIds[t] = shown ? shown->types[t] : (u8)0xFF;
+                    }
+                }
             }
         }
         // The party strip, in battle order (slot 0 is the active one).
@@ -1582,7 +1646,7 @@ namespace OneScreen
             const BattleTargetRef ref = TargetRecord(state.kind, i);
             const BattleMon &target = state.clients[ref.client][ref.record];
             snap.targets[i] = Screens::MakeTargetSlot(state.kind, state.battleFormat, i, target,
-                Cached(s_speciesNames, target.species, LookupSpecies, state), state.choosing < 2 ? state.choosing : 0);
+                info(target).name, state.choosing < 2 ? state.choosing : 0);   // Illusion: the disguise's name
             if (state.kind == BattleKind::Unknown || (state.kind != BattleKind::Royal
                 && (state.partyCount[2] != 0 || state.partyCount[3] != 0))) snap.targets[i].live = false;
         }

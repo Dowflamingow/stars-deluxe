@@ -565,6 +565,10 @@ Fps60JumpRoot:                          @ replaces 0x3AAC34: vldr s17,[sp,#56] (
     ldrb    r1, [r4, #0x1F4]
     cmp     r1, #6
     bne     1f
+    ldr     r1, [r4, #0xE4]             @ only while the jump runs this update (+0xE0, copied to
+    cmp     r1, #0                      @ +0xE4 before the jump object steps; cleared when it ends):
+    beq     1f                          @ the type stays 6 after landing, and halving then left the
+                                        @ player at half speed until a talk reset it (PuggyPup, beta.8)
     vpush   {s2}
     ldr     r1, =0x3F000000             @ 0.5f
     vmov    s2, r1
@@ -621,6 +625,7 @@ namespace OneScreen
     }
     static bool s_patched = false, s_patchFailed = false;
     static bool s_on = false;
+    static bool s_jumpOn = true;     // debug: `fps60mode jump off`
     static u32 s_table = 0;
     static float s_saved[TableEntries];
     static u32 s_switches = 0;
@@ -688,7 +693,7 @@ namespace OneScreen
             return false;
         if (*(const u32 *)BlendStep == BlendStepWord)
             Process::Patch(BlendStep, Branch(BlendStep, Cave + 40));
-        if (*(const u32 *)JumpRoot == JumpRootWord)
+        if (s_jumpOn && *(const u32 *)JumpRoot == JumpRootWord)   // `jump off` stays off when 60 comes back on
             Process::Patch(JumpRoot, Branch(JumpRoot, Cave + 56));
         // The curve table (pointer-to-member pairs, type 4 and 5) in .data: our wrappers.
         static const u32 CurveTableB = 0x006A5C00, CurveTableC = 0x006A5C08;
@@ -727,7 +732,6 @@ namespace OneScreen
     static const u32 JumpFrames = 0x00764084;
     static const u32 JumpWords[3] = { 0xE2846004, 0xE1C400B0, 0xE5950000 };   // at JumpFrames - 8, -0, +4
     static u32 s_jumpPatches = 0;
-    static bool s_jumpOn = true;     // debug: `fps60mode jump off`
     static void PatchJump(void)
     {
         if (!s_jumpOn || !s_patched || !Process::CheckAddress(JumpFrames - 8, MEMPERM_READ) || !Process::CheckAddress(JumpFrames + 7, MEMPERM_READ))

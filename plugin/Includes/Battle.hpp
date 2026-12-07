@@ -11,6 +11,8 @@ namespace OneScreen
     struct BattleMon
     {
         u32 pokemonParam = 0;   // record +0: static candidate, runtime guarded
+        u32 fakeParam = 0;      // record +4: Illusion's disguise, the PokemonParam it shows as (0 none,
+                                // or once the disguise breaks: the game clears it on that hit)
         u32 address = 0;        // the game's record, 0 if absent
         u16 species = 0;
         u8  level = 0;

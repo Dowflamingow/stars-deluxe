@@ -6,6 +6,21 @@ All notable changes to Stars Deluxe, one section per release
 
 ## [Unreleased]
 
+## [0.1.0-beta.9]
+
+Two fixes from testers: full speed again after a ledge hop at 60 fps, and battle plates that keep
+Illusion's disguise. Installs over 0.1.0-beta.8 and earlier; your saves stay.
+
+### Fixed
+- At 60 fps, after hopping down a ledge the player kept walking and running at half speed until
+  a conversation reset it (PuggyPup). beta.8's ledge-jump fix slowed the jump's forward motion
+  for as long as the game kept the old jump on record, which outlasts the landing; it now
+  applies only while the jump is under way.
+- Battle plates: a Pokemon with Illusion (Zorua, Zoroark) showed its real name and icon on the
+  HD plate while the game showed it disguised (PuggyPup: "Larp" and a Zorua icon over a
+  Buneary). The plates, the info page and the target list now show the disguise, as the game
+  does, until it breaks; a foe's Zoroark no longer gives itself away.
+
 ## [0.1.0-beta.8]
 
 Clothing shops in HD, a restyled PC box with clicks and taps, five new shiny looks with their own

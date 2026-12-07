@@ -115,6 +115,9 @@ namespace OneScreen
             return false;
         mon.address = address;
         mon.pokemonParam = Read32(address);
+        mon.fakeParam = Read32(address + 4);
+        if (mon.fakeParam != 0 && !Process::CheckAddress(mon.fakeParam, MEMPERM_READ))
+            mon.fakeParam = 0;
         mon.species = Read16(address + MonSpecies);
         mon.maxHp = Read16(address + MonMaxHp);
         mon.hp = Read16(address + MonHp);
