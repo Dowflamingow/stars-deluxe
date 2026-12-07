@@ -295,3 +295,8 @@ session passed without slowdowns building up. On phones with a GPU below the Tho
 value you set yourself stays. If your device struggles, lower the resolution to 1x or 2x in the app's settings first
 (a Switch running Android went from about 15 to 25-30 fps that way); `fps60 = off` in
 `usum-onescreen.ini` gives the game's original 30 fps everywhere.
+
+## Thank you, beta testers
+
+Thank you to the beta testers in the Stars Deluxe Discord: your reports, clips and logs are
+behind many of the fixes in every release.

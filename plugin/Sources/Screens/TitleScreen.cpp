@@ -92,7 +92,30 @@ namespace OneScreen
             ButtonsPress(hit < cursor ? Key::DPadUp : Key::DPadDown, 3);
     }
 
-    bool TitleMenuTakesTaps(void) { return s_takesTaps; }
+    // Taps on PRESS START (phones): a tap presses Start, as a controller's Start or A does. Off
+    // the HD menu the host held every tap back from the game (its bottom screen is hidden), so on
+    // a phone without the on-screen buttons (some report a built-in controller) nothing got past
+    // the title (PuggyPup, Galaxy S23 Ultra, beta.8). PC and Mac clicks already press A there
+    // ("rotom talk"); this covers every host that maps taps onto the picture.
+    static bool s_startTakes = false;
+    static void StartTaps(bool shown)
+    {
+        static bool s_was = false;
+        static u32 s_after = 0;
+        const bool take = shown && UI::Record::HostTapsOnPicture();
+        if (take) s_after = 12;
+        else if (s_after > 0) s_after--;
+        s_startTakes = take;
+        CursorHideTouch(2048, take || s_after > 0);
+        u32 tx = 0, ty = 0;
+        const bool touching = CaptureRealTouch(tx, ty);
+        const bool began = touching && !s_was;
+        s_was = touching;
+        if (take && began)
+            ButtonsPress(Key::Start, 4);
+    }
+
+    bool TitleMenuTakesTaps(void) { return s_takesTaps || s_startTakes; }
 
     static u64 NowMs(void) { return svcGetSystemTick() / TicksPerMs; }
 
@@ -136,6 +159,7 @@ namespace OneScreen
         TitleScreenUpdateInner(scene);
         if (!s_tapsRan)
             MenuTaps(false, TitleMenu(), 0);   // off the menu: taps go back to whoever takes them
+        StartTaps(s_active && !s_leaving && !s_quick);
     }
 
     static void TitleScreenUpdateInner(const std::string &scene)

@@ -16,6 +16,13 @@ binaries, extracted assets and keys must never be committed.
 Found a bug? Use this repository's Issues (the bug report form), not Azahar's or the
 upstream plugin's trackers: they don't support this modified build.
 
+## Thank you, beta testers
+
+A huge thank-you to the beta testers in the Stars Deluxe Discord. You played the tester builds,
+found the bugs, sent clips, screenshots and logs, and told us what felt off. Many of the fixes and
+much of the polish in every release started with one of your reports. Stars Deluxe is better
+because of you.
+
 ## Licence
 
 The plugin and the tools are under the GNU GPL v3 (`LICENSE`; the plugin builds on USUM One

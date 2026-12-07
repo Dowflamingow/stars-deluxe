@@ -52,6 +52,9 @@ toggles, and fixes from testers. Installs over 0.1.0-beta.7 and earlier; your sa
   hatching instead of the Judge.
 
 ### Fixed
+- Phones: tapping PRESS START on the title did nothing when the on-screen buttons weren't
+  showing, so the game couldn't be started by touch (PuggyPup, Galaxy S23 Ultra). A tap there now
+  starts the game, as Start or A does.
 - PC boxes: the cursor jumped with the circle pad (Box List up onto the last slot, down past the
   party) and a held direction stopped at the edge (hex). The pad and held keys now follow the HD
   layout.
