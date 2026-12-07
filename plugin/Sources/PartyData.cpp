@@ -159,6 +159,43 @@ namespace OneScreen
             Pk7Crypt(calc, Pk7CalcSize, ec);
     }
 
+    template <typename Edit> static bool EditPk7PlainForTest(u8 *core, Edit edit)
+    {
+        const u32 ec = Get32(core, 0);
+        const u32 sv = ShuffleValue(ec);
+        u8 work[Pk7CoreSize], plain[Pk7CoreSize];
+        std::memcpy(work, core, Pk7CoreSize);
+        Pk7Crypt(work + BlockStart, Pk7CoreSize - BlockStart, ec);
+        Unshuffle(work, plain, sv);
+        const bool encrypted = Plausible(plain);
+        if (!encrypted)
+        {
+            Unshuffle(core, plain, sv);
+            if (!Plausible(plain))
+                return false;
+        }
+        edit(plain);
+        if (encrypted)
+            EncodePk7(plain, nullptr);
+        else
+        {
+            Put16(plain, 0x06, Pk7Checksum(plain));
+            u8 shuffled[Pk7CoreSize];
+            std::memcpy(shuffled, plain, BlockStart);
+            for (u32 b = 0; b < 4; b++)
+                std::memcpy(shuffled + BlockStart + BlockPosition[sv * 4 + b] * BlockSize,
+                            plain + BlockStart + b * BlockSize, BlockSize);
+            std::memcpy(plain, shuffled, Pk7CoreSize);
+        }
+        std::memcpy(core, plain, Pk7CoreSize);
+        return true;
+    }
+
+    bool EditPk7ItemForTest(u8 *core, u16 item)
+    {
+        return EditPk7PlainForTest(core, [&](u8 *plain) { Put16(plain, 0x0A, item); });
+    }
+
     bool EditPk7MovesForTest(u8 *core, const u16 *moves, const u8 *pp)
     {
         const u32 ec = Get32(core, 0);

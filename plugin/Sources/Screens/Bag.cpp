@@ -52,6 +52,9 @@ namespace OneScreen
     static const u32 VtPartyList = 0x16D98, PartyListCursor = 0x1C6;
     static const u32 VtMenu = 0x6487C0, MenuCount = 0x158;
     static const u32 MaxItems = 430, MaxCommands = 8;
+    // MyItem's Z-Crystals pocket (35 slots after the header): the game adds its tab only when it
+    // holds something.
+    static const u32 MyItemZPocket = 4 + 0xD68, ZPocketSlots = 35;
 
     static u32 Read32(u32 address)
     {
@@ -115,6 +118,16 @@ namespace OneScreen
         g.tab = Read8(param + ParamTab);
         if (g.tab >= BagTabCount)
             g.tab = -1;
+        g.tabs = BagTabCount - 1;
+        if (g.tab == BagTabZCrystals)
+            g.tabs = BagTabCount;
+        else
+            for (u32 i = 0; i < ZPocketSlots; i++)
+                if (DecodeBagSlot(Read32(myItem + MyItemZPocket + i * 4)).item != 0)
+                {
+                    g.tabs = BagTabCount;
+                    break;
+                }
         g.item = (u16)Read32(param + ParamItem);
 
         const u32 items = Read32(frame + FrameItems);
@@ -682,6 +695,7 @@ namespace OneScreen
         else if (!s_game.YesNo())
             v.mode = BagMode::List;
         v.tab = s_game.tab;
+        v.tabs = s_game.tabs;
         v.wantTab = s_driver.Goal() == BagGoal::Tab ? s_wantTab : -1;
         v.items = s_game.items;
         for (const BagItem &i : s_game.items)
@@ -731,7 +745,7 @@ namespace OneScreen
             v.status = "...";
 
         const BagView &o = s_view;
-        const bool same = o.mode == v.mode && o.tab == v.tab && o.wantTab == v.wantTab && SameItems(o.items, v.items)
+        const bool same = o.mode == v.mode && o.tab == v.tab && o.tabs == v.tabs && o.wantTab == v.wantTab && SameItems(o.items, v.items)
                           && o.names == v.names && o.cursor == v.cursor && o.top == v.top && o.commands == v.commands
                           && o.menuCursor == v.menuCursor && o.menuTitle == v.menuTitle && o.pickQuestion == v.pickQuestion
                           && o.description == v.description && o.assets == v.assets && SameMons(o.party, v.party)
@@ -782,7 +796,8 @@ namespace OneScreen
     static void SwitchTab(int delta, std::vector<std::string> &log)
     {
         const int from = s_wantTab >= 0 ? s_wantTab : s_game.tab;
-        const int to = (from + delta + BagTabCount) % BagTabCount;
+        const int tabs = s_game.tabs > 0 ? s_game.tabs : BagTabCount - 1;
+        const int to = ((from + delta) % tabs + tabs) % tabs;
         s_wantTab = to;
         s_driver.Tab(to);
         log.push_back(std::string("bag: pocket -> ") + BagTabAt(to).name);
@@ -842,7 +857,7 @@ namespace OneScreen
         float fx, fy;
         TouchToLayer(tx, ty, fx, fy);
         return BagHitTest((int)fx, (int)fy, s_game.mode, (int)s_game.commands.size(),
-                          s_party.empty() ? 6 : (int)s_party.size());
+                          s_party.empty() ? 6 : (int)s_party.size(), s_game.tabs > 0 ? s_game.tabs : BagTabCount - 1);
     }
 
     static void HandleInput(u32 sceneManager, std::vector<std::string> &log)

@@ -717,6 +717,8 @@ namespace OneScreen
             s_readbackOk++;
     }
 
+    static volatile bool s_battleCovered = false;
+
     static bool DrawPanel(const Screen &screen)
     {
         if (!screen.IsTop)
@@ -753,7 +755,10 @@ namespace OneScreen
             s_blackBottom = black ? s_blackBottom + 1 : 0;
             std::string l1, l2, nm;
             const bool talk = s_mode == PanelMode::Panel && FieldDialogueLines(l1, l2, nm);
-            u8 shown = s_blackBottom >= 2 || talk ? (u8)PanelMode::Off : (u8)s_mode;
+            // Nor under an HD battle page: the game's screen showed through the move list's
+            // gaps (Spanish tester, beta.8, with the small panel on).
+            const bool covered = s_mode == PanelMode::Panel && s_battleCovered;
+            u8 shown = s_blackBottom >= 2 || talk || covered ? (u8)PanelMode::Off : (u8)s_mode;
             // Full-size game screens that are the whole activity (Pokémon Refresh, the Photo
             // Album, the Town Map, the field map, Festival Plaza): centred (3), not at the right
             // edge like the large pages that sit beside the game's own picture (owner, 29 Nov).
@@ -870,6 +875,11 @@ namespace OneScreen
     PanelMode GetPanelMode(void)
     {
         return s_mode;
+    }
+
+    void PanelSetBattleCovered(bool covered)
+    {
+        s_battleCovered = covered;
     }
 
     void SetPanelMode(PanelMode mode)

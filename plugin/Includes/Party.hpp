@@ -109,6 +109,7 @@ namespace OneScreen
     // Test hook for the `partyedit SLOT SPECIES LEVEL EXP NAME ABILITY` debug command (for example
     // a Lv. 29 Inkay to check its upside-down evolution). Returns a one-line result for the log.
     std::string EditPartyMovesForTest(u32 sceneManager, u32 slot, const u16 *moves, const u8 *pp);
+    std::string EditPartyItemForTest(u32 sceneManager, u32 slot, u16 item); // test: held item
     std::string EditPartyMonForTest(u32 sceneManager, u32 slot, u16 species, u8 level, u32 exp, const char *name, u16 ability);
     std::string DescribeBag(const BagState &bag);
 }

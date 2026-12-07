@@ -8,10 +8,20 @@ All notable changes to Stars Deluxe, one section per release
 
 ## [0.1.0-beta.9]
 
-Two fixes from testers: full speed again after a ledge hop at 60 fps, and battle plates that keep
-Illusion's disguise. Installs over 0.1.0-beta.8 and earlier; your saves stay.
+Fixes from testers: Z-Moves and Mega Evolution in HD battles in every game language, full speed
+again after a ledge hop at 60 fps, battle plates that keep Illusion's disguise, and an HD page for
+the Z-Crystals pocket. Installs over 0.1.0-beta.8 and earlier; your saves stay.
 
 ### Fixed
+- Battles in a game language other than English had no Z-Power or Mega Evolve on the HD Fight
+  page, so neither could be used (Tinin, Spanish: "there is no option to use the z move"). The
+  HD menu found the game's button by its "Z-POWER" / "MEGA EVOLUTION" lettering, which is
+  "PODER Z" / "MEGAEVOLUCIÓN" in Spanish; it now looks at the button's plate and emblem, the same
+  in every language. Checked in English and Spanish: R toggles the power, the Z-Move or Mega
+  Evolution goes through.
+- With the small bottom-screen panel on (Select menu or L + R), the game's own screen showed
+  through the gaps of the HD battle menu. The small panel now stays hidden while an HD battle page
+  is up; the full view (L + R again) still shows.
 - At 60 fps, after hopping down a ledge the player kept walking and running at half speed until
   a conversation reset it (PuggyPup). beta.8's ledge-jump fix slowed the jump's forward motion
   for as long as the game kept the old jump on record, which outlasts the landing; it now
@@ -20,6 +30,10 @@ Illusion's disguise. Installs over 0.1.0-beta.8 and earlier; your saves stay.
   HD plate while the game showed it disguised (PuggyPup: "Larp" and a Zorua icon over a
   Buneary). The plates, the info page and the target list now show the disguise, as the game
   does, until it breaks; a foe's Zoroark no longer gives itself away.
+- Bag: the Z-Crystals pocket had no HD page. Once you own a Z-Crystal the game adds an eighth
+  pocket, and the HD Bag knew only seven, so paging there dropped to the game's own bottom
+  screen (Tinin). It now has its tab (a crystal icon) and page like the others: choose a
+  crystal, Use it on a Pokemon or move it to Free Space.
 
 ## [0.1.0-beta.8]
 

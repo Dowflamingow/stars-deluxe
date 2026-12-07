@@ -6,26 +6,42 @@ enum class BattlePower : uint8_t { None, Mega, Z };
 struct BattlePowerPixel { uint8_t r, g, b; };
 struct BattlePowerPoint { int x, y; };
 inline constexpr BattlePowerPoint BattlePowerPoints[2][8] = {
-    {{5,148},{19,148},{45,147},{23,166},{74,166},{5,166},{42,167},{52,166}},
-    {{50,162},{37,167},{60,164},{89,175},{41,173},{48,163},{53,175},{62,171}},
+    // Mega: the white plate around the Mega symbol, never the lettering ("MEGA EVOLUTION" is
+    // "MEGAEVOLUCIÓN" in Spanish).
+    {{2,35},{17,38},{29,44},{44,53},{59,56},{26,62},{59,71},{20,74}},
+    // Z: the gold plate and the cream Z emblem, never the lettering. "Z-POWER" is "PODER Z",
+    // "POUVOIR Z", ... in other languages (Spanish tester, beta.8: no HD Z-Power at all).
+    {{8,46},{5,52},{47,43},{8,61},{59,103},{47,106},{62,127},{56,139}},
 };
 inline constexpr BattlePowerPixel BattlePowerReference[2][8] = {
-    {{255,255,255},{255,255,255},{255,255,255},{255,255,255},{255,255,255},{255,255,255},{255,255,255},{255,255,255}},
-    {{255,255,255},{255,255,218},{255,255,236},{255,255,255},{42,24,1},{51,33,1},{55,37,1},{52,34,2}},
+    {{255,255,235},{255,253,251},{249,249,255},{255,255,255},{255,255,255},{255,255,255},{255,255,255},{255,255,255}},
+    {{234,209,52},{229,204,47},{114,90,0},{221,196,31},{237,229,163},{237,229,163},{237,229,163},{237,229,163}},
 };
-// Eight static lettering/plate points per button; never sample rainbow/emblem.
-// Mega points are within opaque glyphs, including across Tauros/Pyroar backgrounds.
-inline BattlePower ProbeBattlePower(const BattlePowerPixel *pixels) {
-    if (!pixels) return BattlePower::None;
-    for (unsigned kind = 0; kind < 2; ++kind) {
-        bool match = true;
-        for (unsigned i = 0; i < 8; ++i) {
-            const auto near = [](int a, int b) { return a - b <= 16 && b - a <= 16; };
-            const auto &a = pixels[kind * 8 + i]; const auto &b = BattlePowerReference[kind][i];
-            match = match && near(a.r,b.r) && near(a.g,b.g) && near(a.b,b.b);
-        }
-        if (match) return kind == 0 ? BattlePower::Mega : BattlePower::Z;
+// Mega: eight static plate points, all must match (still in every frame, English and Spanish;
+// 138 other bottom screens: at most 2). Z: the whole button pulses and a shine sweeps over it, so a frame
+// counts when 6 of the 8 points match (still frames: 8/8, English and Spanish; shine frames:
+// 3-6; 119 other bottom screens: at most 2). 3-5 is a shine frame: keep the earlier answer.
+inline unsigned BattleZScore(const BattlePowerPixel *pixels) {
+    if (!pixels) return 0;
+    unsigned score = 0;
+    for (unsigned i = 0; i < 8; ++i) {
+        const auto near = [](int a, int b) { return a - b <= 24 && b - a <= 24; };
+        const auto &a = pixels[8 + i]; const auto &b = BattlePowerReference[1][i];
+        score += near(a.r,b.r) && near(a.g,b.g) && near(a.b,b.b);
     }
+    return score;
+}
+inline BattlePower ProbeBattlePower(const BattlePowerPixel *pixels, BattlePower previous = BattlePower::None) {
+    if (!pixels) return BattlePower::None;
+    bool mega = true;
+    for (unsigned i = 0; i < 8; ++i) {
+        const auto near = [](int a, int b) { return a - b <= 16 && b - a <= 16; };
+        const auto &a = pixels[i]; const auto &b = BattlePowerReference[0][i];
+        mega = mega && near(a.r,b.r) && near(a.g,b.g) && near(a.b,b.b);
+    }
+    if (mega) return BattlePower::Mega;
+    const unsigned z = BattleZScore(pixels);
+    if (z >= 6 || (z >= 3 && previous == BattlePower::Z)) return BattlePower::Z;
     return BattlePower::None;
 }
 // Gold Z bars retain their original row (centres y41/95/145/195).

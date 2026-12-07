@@ -35,6 +35,7 @@ namespace OneScreen
     // The bottom-screen probes' latest result (WorldXMenu, WorldXMenuPage2, WorldPartyList),
     // sampled every frame whether or not an action runs.
     u32 ActionProbeFlags(void);
+    std::string PowerProbeReport(void);   // test: the battle power button probe
 
     // Stars Deluxe: Pokémon Refresh's Poké Bean tray is open (its yellow-green strip along the
     // top of the bottom screen, sampled every frame while the scene is Kawaigari).

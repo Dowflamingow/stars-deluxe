@@ -93,6 +93,7 @@ namespace OneScreen
     static volatile BattlePower s_powerSeen = BattlePower::None;
     static volatile u32 s_powerFrame = 0;
     static volatile u8 s_zSlotsSeen = 0;
+    static BattlePowerPixel s_powerPixels[16];
     static volatile bool s_partyListSeen = false;
     static volatile bool s_page2Seen = false;
 
@@ -452,8 +453,15 @@ namespace OneScreen
             DecodePixel(fb.origin + p.x * fb.stepX + p.y * fb.stepY, fb.format,
                         pixels[i].r, pixels[i].g, pixels[i].b);
         }
-        const BattlePower power = ProbeBattlePower(pixels);
         static BattlePower candidate = BattlePower::None;
+        // The Z button's shine can take a few frames down to 2 of 8 points: a Z seen clearly
+        // (6+) in the last 30 frames still counts, so the HD Z-Power chip does not flicker.
+        static u32 zClear = 0;
+        if (BattleZScore(pixels) >= 6) zClear = s_frames;
+        const BattlePower probed = ProbeBattlePower(pixels, candidate);
+        const BattlePower power = probed == BattlePower::None && candidate == BattlePower::Z && s_frames - zClear < 30
+                                  ? BattlePower::Z : probed;
+        for (unsigned i = 0; i < 16; ++i) s_powerPixels[i] = pixels[i];
         static unsigned count = 0;
         count = power == candidate ? (count < 3 ? count + 1 : 3) : 1;
         candidate = power;
@@ -516,6 +524,15 @@ namespace OneScreen
         s_world.flags = (s_world.flags & ~save) | QuickSaveWorldFlags(sceneManager);
         const u32 box = WorldBoxIdle | WorldBoxModal | WorldBoxCarrying;
         s_world.flags = (s_world.flags & ~box) | (s_world.scene == SceneBox ? BoxWorldFlags(sceneManager) : 0);
+    }
+
+    std::string PowerProbeReport(void)   // test: what the Mega / Z button probe reads
+    {
+        std::string out = Utils::Format("powerprobe: seen %u, z score %u, frame age %lu |",
+                                        (unsigned)s_powerSeen, BattleZScore(s_powerPixels), s_frames - s_powerFrame);
+        for (unsigned i = 0; i < 16; ++i)
+            out += Utils::Format(" %u,%u,%u", s_powerPixels[i].r, s_powerPixels[i].g, s_powerPixels[i].b);
+        return out;
     }
 
     u32 ActionProbeFlags(void)

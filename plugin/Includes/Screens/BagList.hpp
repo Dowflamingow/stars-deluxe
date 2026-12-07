@@ -20,15 +20,18 @@
 namespace OneScreen
 {
     // The Bag's pocket tabs, left to right, as numbered by the game (its tab
-    // index, docs/BAG.md). The Z-Crystals pocket has no tab in this save.
-    static const int BagTabCount = 7;
+    // index, docs/BAG.md). The last, Z-Crystals, is there only once the player has
+    // a Z-Crystal: then the game shows 8 tabs (BagGame::tabs), else 7.
+    static const int BagTabCount = 8;
+    static const int BagTabZCrystals = 7;
 
     struct BagTab
     {
         const char *name;       // for commands and the log: "medicine"
         const char *label;      // the pocket's name, as the game shows it
         const char *button;     // LayoutButtons name of the game's tab
-        const char *icon;       // its icon in the Bag layout (a/0/6/5) when selected; + "2" when not
+        const char *icon;       // its icon in the Bag layout (a/0/6/5) when selected
+        const char *iconOff;    // and when not
     };
 
     const BagTab &BagTabAt(int tab);
@@ -70,6 +73,7 @@ namespace OneScreen
     {
         BagMode mode = BagMode::None;
         int tab = -1;                   // 0..BagTabCount-1
+        int tabs = BagTabCount - 1;     // tabs the game shows: 8 with the Z-Crystals pocket, else 7
         std::vector<BagItem> items;     // the open pocket, in the game's order
         int visible = 0;                // rows in the game's window (7, fewer for short lists)
         int cursorRow = 0;              // the game's cursor, row in its window
@@ -99,7 +103,7 @@ namespace OneScreen
     // Pocket: a pocket icon along the bottom (index = the pocket); PromptA / PromptB: the footer's
     // A and B prompts.
     struct BagHit { enum Kind { None, TabLeft, TabRight, Row, Menu, Plate, Pocket, PromptA, PromptB } kind = None; int index = -1; };
-    BagHit BagHitTest(int x, int y, BagMode mode, int menuCount, int plates);
+    BagHit BagHitTest(int x, int y, BagMode mode, int menuCount, int plates, int tabs = BagTabCount - 1);
     // Up / down with wrap (as the game's list); 0 for an empty list.
     int BagMoveCursor(int cursor, int delta, int count);
     // First row to show so that `cursor` is visible, starting from `top`.
@@ -354,6 +358,7 @@ namespace OneScreen
     {
         BagMode mode = BagMode::None;
         int tab = -1;               // the game's pocket
+        int tabs = BagTabCount - 1; // pockets the game shows (BagGame::tabs)
         int wantTab = -1;           // the pocket being switched to (-1 none)
         std::vector<std::string> names;     // item names, as BagGame::items
         std::vector<BagItem> items;

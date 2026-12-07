@@ -171,6 +171,7 @@ namespace OneScreen
         { "bag.pocket_berries", 218, 216, 241, 239, 230, 230, LayoutVerified::Tap },
         { "bag.pocket_key_items", 242, 216, 265, 239, 254, 230, LayoutVerified::Tap },
         { "bag.pocket_free_space", 266, 216, 289, 239, 278, 230, LayoutVerified::Tap },
+        { "bag.pocket_z_crystals", 296, 216, 319, 239, 308, 230, LayoutVerified::Tap },
         { "bag.scrollbar", 316, 10, 318, 210, 317, 190, LayoutVerified::None },
         { "bag.back", 0, 214, 31, 234, 15, 224, LayoutVerified::Tap },
         { "bag_item_menu.from_bottom1", 161, 209, 316, 236, 236, 222, LayoutVerified::Tap },

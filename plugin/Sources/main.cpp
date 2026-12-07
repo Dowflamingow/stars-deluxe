@@ -820,6 +820,8 @@ namespace CTRPluginFramework
                                    marks[0], marks[1], marks[2], marks[3], marks[4], marks[5], cursor,
                                    (double)OneScreen::BoxMarkingScale()), false);
         }
+        else if (line == "powerprobe")
+            WriteLog(OneScreen::PowerProbeReport(), false);
         else if (line == "where")
             WriteLog(OneScreen::DescribeWhere(OneScreen::ReadWhere()), false);
         else if (unsigned c = 0, d = 0, e = 0; line.compare(0, 10, "partyedit ") == 0
@@ -833,6 +835,8 @@ namespace CTRPluginFramework
             s_slowMs = a > 3000 ? 3000 : a;
             WriteLog(Utils::Format("slowmo: %lu ms per frame", (unsigned long)s_slowMs), false);
         }
+        else if (std::sscanf(line.c_str(), "partyitem %u %u", &a, &b) == 2)
+            WriteLog(OneScreen::EditPartyItemForTest(s_game->offsets.sceneManager, a, (u16)b), false);
         else if (unsigned m1 = 0, m2 = 0, m3 = 0, m4 = 0; std::sscanf(line.c_str(), "partymoves %u %u %u %u %u", &a, &m1, &m2, &m3, &m4) == 5)
         {
             const u16 mv[4] = { (u16)m1, (u16)m2, (u16)m3, (u16)m4 };

@@ -145,7 +145,8 @@ static void TestTables(void)
 {
     CHECK(BagTabFind("medicine") == 1);
     CHECK(BagTabFind("rotom_powers") == 0);
-    CHECK(BagTabFind("free_space") == BagTabCount - 1);
+    CHECK(BagTabFind("free_space") == 6);
+    CHECK(BagTabFind("z_crystals") == BagTabZCrystals && BagTabZCrystals == BagTabCount - 1);
     CHECK(BagTabFind("nope") == -1);
     for (int i = 0; i < BagTabCount; i++)
     {

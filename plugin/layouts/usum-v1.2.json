@@ -330,6 +330,7 @@
         "pocket_berries": {"rect": [218, 216, 241, 239], "tap": [230, 230], "does": "Berries pocket", "verified": "tap", "evidence": "re5-bag-tab4"},
         "pocket_key_items": {"rect": [242, 216, 265, 239], "tap": [254, 230], "does": "Key Items pocket", "verified": "tap", "evidence": "re5-bag-tab5"},
         "pocket_free_space": {"rect": [266, 216, 289, 239], "tap": [278, 230], "does": "Free Space pocket", "verified": "tap", "evidence": "re5-bag-tab6"},
+        "pocket_z_crystals": {"rect": [296, 216, 319, 239], "tap": [308, 230], "does": "Z-Crystals pocket (8th tab, only with a Z-Crystal; the other tabs still answer at their 7-tab taps)", "verified": "tap", "evidence": "Mac 7 Dec: taps along y 230 with 8 tabs: tab n at x 128+24n..151+24n"},
         "scrollbar": {"rect": [316, 10, 318, 210], "tap": [317, 190], "does": "display only: tap and drag did nothing", "verified": "none", "evidence": "re5-bag-sbtap, re5-bag-sbdrag"},
         "back": {"rect": [0, 214, 31, 234], "tap": [15, 224], "does": "back to the X menu", "verified": "tap", "evidence": "re5-bag-back"}
       },

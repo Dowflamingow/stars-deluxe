@@ -1966,6 +1966,9 @@ namespace OneScreen
             const bool unknown = UI::Record::HostActive() && s_menu.Visible()
                                  && s_menu.Page() == Screens::BattlePage::Game && scene != SceneDex;
             AutoPanelSetBattleGamePage(unknown);   // with [panel] auto = on, AutoPanel decides
+            PanelSetBattleCovered(UI::Record::HostActive() && s_menu.Visible()
+                                  && s_menu.Page() != Screens::BattlePage::Game
+                                  && s_menu.Page() != Screens::BattlePage::Hidden);
             if (unknown && !panelForGame && GetPanelMode() == PanelMode::Off)
             {
                 SetPanelMode(PanelMode::Panel);

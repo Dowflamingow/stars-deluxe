@@ -26,13 +26,16 @@ namespace OneScreen
         // animations Bag_BTN_LOW_001_icon_NN put on the field tab (docs/BAG.md).
         static const BagTab tabs[BagTabCount] =
         {
-            { "rotom_powers", "Rotom Powers", "bag.pocket_rotom_powers", "Bag_Icon_06f" },
-            { "medicine",     "Medicine",     "bag.pocket_medicine",     "Bag_Icon_01b" },
-            { "items",        "Items",        "bag.pocket_items",        "Bag_Icon_01c" },
-            { "tms",          "TMs",          "bag.pocket_tms",          "Bag_Icon_01d" },
-            { "berries",      "Berries",      "bag.pocket_berries",      "Bag_Icon_01e" },
-            { "key_items",    "Key Items",    "bag.pocket_key_items",    "Bag_Icon_01f" },
-            { "free_space",   "Free Space",   "bag.pocket_free_space",   "Bag_Icon_01g" },
+            { "rotom_powers", "Rotom Powers", "bag.pocket_rotom_powers", "Bag_Icon_06f", "Bag_Icon_06f2" },
+            { "medicine",     "Medicine",     "bag.pocket_medicine",     "Bag_Icon_01b", "Bag_Icon_01b2" },
+            { "items",        "Items",        "bag.pocket_items",        "Bag_Icon_01c", "Bag_Icon_01c2" },
+            { "tms",          "TMs",          "bag.pocket_tms",          "Bag_Icon_01d", "Bag_Icon_01d2" },
+            { "berries",      "Berries",      "bag.pocket_berries",      "Bag_Icon_01e", "Bag_Icon_01e2" },
+            { "key_items",    "Key Items",    "bag.pocket_key_items",    "Bag_Icon_01f", "Bag_Icon_01f2" },
+            { "free_space",   "Free Space",   "bag.pocket_free_space",   "Bag_Icon_01g", "Bag_Icon_01g2" },
+            // Only with a Z-Crystal in the Bag (Tinin, beta.8: the pocket fell back to the game's
+            // own screen). The game's list as the others; its party column says Compatible.
+            { "z_crystals",   "Z-Crystals",   "bag.pocket_z_crystals",   "Bag_Icon_01a", "Bag_Icon_01a_2" },
         };
         return tabs[tab < 0 || tab >= BagTabCount ? 0 : tab];
     }
@@ -603,7 +606,7 @@ namespace OneScreen
             std::vector<std::string> names;
             for (int tab = 0; tab < BagTabCount; tab++)
                 for (int state = 0; state < 2; state++)
-                    names.push_back(std::string("timg/") + BagTabAt(tab).icon + (state ? "2" : "") + ".bflim");
+                    names.push_back(std::string("timg/") + (state ? BagTabAt(tab).iconOff : BagTabAt(tab).icon) + ".bflim");
             uint64_t garc = 0, garcSize = 0, offset = 0;
             u32 size = 0;
             std::vector<std::vector<u8>> files;
@@ -1010,10 +1013,14 @@ namespace OneScreen
     static const int MenuW = 164, MenuX = 400 - Margin - MenuW, MenuBottom = MidY + BagListRows * T::RowPitch;
     static const int FootY = 218;
     static const int IconSlot = 24;
+    // With the eighth tab (Z-Crystals) the icons sit closer, so the row leaves room for the
+    // A / B prompts (at 26 a step, L covered "Close").
+    static int TabStep(int tabs) { return tabs > 7 ? 22 : IconSlot + 2; }
+    static int TabSlot(int tabs) { return tabs > 7 ? 22 : IconSlot; }
 
-    static int PocketIconsX(void);
+    static int PocketIconsX(int tabs);
 
-    BagHit BagHitTest(int x, int y, BagMode mode, int menuCount, int plates)
+    BagHit BagHitTest(int x, int y, BagMode mode, int menuCount, int plates, int tabs)
     {
         BagHit hit;
         auto in = [&](int rx, int ry, int rw, int rh) { return x >= rx && x < rx + rw && y >= ry && y < ry + rh; };
@@ -1028,17 +1035,17 @@ namespace OneScreen
             if (x >= Margin + aW + 6 && x < Margin + aW + 6 + bW) { hit.kind = BagHit::PromptB; return hit; }
             if (list)
             {
-                const int ix = PocketIconsX();
+                const int ix = PocketIconsX(tabs);
                 const int lW = T::PromptWidth(T::Button::L, "");
                 if (x >= ix - lW - 6 && x < ix) { hit.kind = BagHit::TabLeft; return hit; }
-                for (int i = 0; i < BagTabCount; i++)
-                    if (x >= ix + i * (IconSlot + 2) - 1 && x < ix + i * (IconSlot + 2) + IconSlot + 1)
+                for (int i = 0; i < tabs; i++)
+                    if (x >= ix + i * TabStep(tabs) - 1 && x < ix + i * TabStep(tabs) + TabSlot(tabs) + 1)
                     {
                         hit.kind = BagHit::Pocket;
                         hit.index = i;
                         return hit;
                     }
-                if (x >= ix + BagTabCount * (IconSlot + 2) && x < BagArea.Right()) { hit.kind = BagHit::TabRight; return hit; }
+                if (x >= ix + tabs * TabStep(tabs) && x < BagArea.Right()) { hit.kind = BagHit::TabRight; return hit; }
             }
         }
         if (mode == BagMode::List)
@@ -1518,6 +1525,12 @@ namespace OneScreen
             rr(4, 0, 2.5f, 4, 0.5f, ink);
             rr(7, 0, 2, 3, 0.5f, ink);
             break;
+        case 7:   // Z-Crystals: a diamond with a facet line
+            canvas.FillTriangle(cx - 9 * u, cy, cx, cy - 6 * u, cx + 9 * u, cy, ink);
+            canvas.FillTriangle(cx - 9 * u, cy, cx, cy + 6 * u, cx + 9 * u, cy, ink);
+            canvas.FillTriangle(cx - 4 * u, cy, cx, cy - 2.6f * u, cx + 4 * u, cy, hole);
+            canvas.FillTriangle(cx - 4 * u, cy, cx, cy + 2.6f * u, cx + 4 * u, cy, hole);
+            break;
         default:  // Free Space: a four-point star
             canvas.FillTriangle(cx, cy - 9 * u, cx - 2.6f * u, cy, cx + 2.6f * u, cy, ink);
             canvas.FillTriangle(cx, cy + 9 * u, cx - 2.6f * u, cy, cx + 2.6f * u, cy, ink);
@@ -1528,20 +1541,21 @@ namespace OneScreen
     }
 
     // Right-aligned so the R badge ends at the margin (from x = 200 it ran past the screen edge).
-    static int PocketIconsX(void)
+    static int PocketIconsX(int tabs)
     {
-        return std::min<int>(200, BagArea.Right() - Margin - T::PromptWidth(T::Button::R, "") - 2 - BagTabCount * (IconSlot + 2));
+        return std::min<int>(200, BagArea.Right() - Margin - T::PromptWidth(T::Button::R, "") - 2 - tabs * TabStep(tabs));
     }
 
     static void DrawPockets(UI::Canvas &canvas, const BagView &view)
     {
         const int shown = view.wantTab >= 0 ? view.wantTab : view.tab;
         const int y = FootY + (BagArea.Bottom() - FootY - IconSlot) / 2;
-        const int IconsX = PocketIconsX();
+        const int tabs = view.tabs > 0 && view.tabs <= BagTabCount ? view.tabs : BagTabCount - 1;
+        const int IconsX = PocketIconsX(tabs);
         T::DrawButtonPrompt(canvas, IconsX - T::PromptWidth(T::Button::L, "") - 4, y + 2, T::Button::L, "");
-        for (int i = 0; i < BagTabCount; i++)
+        for (int i = 0; i < tabs; i++)
         {
-            const UI::Rect slot = { IconsX + i * (IconSlot + 2), y, IconSlot, IconSlot };
+            const UI::Rect slot = { IconsX + i * TabStep(tabs), y + (IconSlot - TabSlot(tabs)) / 2, TabSlot(tabs), TabSlot(tabs) };
             const bool on = i == shown;
             if (on)
                 canvas.FillRoundRect(UI::Inset(slot, -1), 7, T::Modern(canvas) ? T::SunGold : IconSlotOn);
@@ -1562,7 +1576,7 @@ namespace OneScreen
                 T::DrawText(canvas, std::string(1, BagTabAt(i).label[0]), slot, letter);
             }
         }
-        T::DrawButtonPrompt(canvas, IconsX + BagTabCount * (IconSlot + 2) + 2, y + 2, T::Button::R, "");
+        T::DrawButtonPrompt(canvas, IconsX + tabs * TabStep(tabs) + 2, y + 2, T::Button::R, "");
     }
 
     static void DrawPrompts(UI::Canvas &canvas, const BagView &view)

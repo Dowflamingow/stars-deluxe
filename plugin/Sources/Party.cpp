@@ -391,6 +391,21 @@ namespace OneScreen
         return name.empty() ? Utils::Format("#%lu", id) : Utils::Format("%s(%lu)", name.c_str(), id);
     }
 
+    std::string EditPartyItemForTest(u32 sceneManager, u32 slot, u16 item)
+    {
+        const PartyState state = ReadParty(sceneManager);
+        if (!state.valid || slot < 1 || slot > state.count || state.slots[slot - 1].address == 0)
+            return "partyitem: no such party slot";
+        const u32 coreAt = Read32(state.slots[slot - 1].address + ParamCore);
+        u8 core[Pk7CoreSize];
+        if (!ReadBytes(coreAt, core, Pk7CoreSize) || !EditPk7ItemForTest(core, item))
+            return "partyitem: data does not check out";
+        for (u32 i = 0; i < Pk7CoreSize; i += 4)
+            if (!Process::Write32(coreAt + i, (u32)core[i] | (u32)core[i + 1] << 8 | (u32)core[i + 2] << 16 | (u32)core[i + 3] << 24))
+                return "partyitem: write failed";
+        return Utils::Format("partyitem: slot %lu holds %u", slot, item);
+    }
+
     std::string EditPartyMovesForTest(u32 sceneManager, u32 slot, const u16 *moves, const u8 *pp)
     {
         const PartyState state = ReadParty(sceneManager);

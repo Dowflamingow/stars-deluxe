@@ -47,6 +47,9 @@ namespace OneScreen
     // automatic panel.
     u32       PanelCycles(void);
     void      SetPanelMode(PanelMode mode);
+    // An HD battle page (commands, moves, party, bag, target) covers the corner: the small
+    // panel is not drawn under it. The full view (L + R twice) still is.
+    void      PanelSetBattleCovered(bool covered);
     void      CyclePanelMode(void);
 
     // One-line summary of what the panel has seen so far (frame counts and

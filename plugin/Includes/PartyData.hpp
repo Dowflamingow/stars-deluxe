@@ -80,6 +80,7 @@ namespace OneScreen
     // up to 12 units) and the ability `ability` (number 1). False if the data does not check out.
     // Test hook (`partymoves`): set the 4 moves (0 = none) with full PP (pp[i]).
     bool EditPk7MovesForTest(u8 *core, const u16 *moves, const u8 *pp);
+    bool EditPk7ItemForTest(u8 *core, u16 item);
     bool EditPk7ForTest(u8 *core, u8 *calc, u16 species, u8 level, u32 exp, const u16 *name, u16 ability);
 
     // XORs `size` bytes (u16 units) with the PK6/PK7 LCRNG stream from `seed`.
