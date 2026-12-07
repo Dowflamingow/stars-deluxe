@@ -121,6 +121,29 @@ namespace OneScreen
         float barH = 0, sliderY = 0;
     };
     bool ShopScreenText(ShopText &out);
+    // The clothing shop / dressing room (scene Kisekae): its list rows (top first), the
+    // cursor row, the category tab, the message and the Y / X buttons, read from the game's
+    // bottom-screen layout while SetKisekaeCapture(true).
+    struct KisekaeRow
+    {
+        std::string name, colour, price;
+        float y = 0;
+        bool bought = false, fresh = false, full = false;   // full: alpha 255 (not a half-shown edge row)
+        int check = -1;                                     // the fitting room's tick box: -1 none, 0 empty, 1 ticked
+    };
+    struct KisekaeText
+    {
+        std::vector<KisekaeRow> rows;
+        int cursor = -1;        // index into rows
+        int tab = -1, tabs = 0; // the chosen category (by the tabs' x order), how many tabs
+        std::string message, buttonY, buttonX;   // by the icon the game shows (its Button_X pane shows Y)
+        bool dimY = false, dimX = false;          // greyed out (nothing to change yet)
+        std::vector<std::string> help;            // the mirror's key help (bottom screen), line by line
+        std::string empty;                        // an empty category's sign ("No socks available.")
+        bool above = false, below = false;
+    };
+    void SetKisekaeCapture(bool on);
+    bool KisekaeScreenText(KisekaeText &out);
     // The title menu's texts while the game shows it; cursorY is the cursor's height in the
     // layout (Continue about 32, the buttons below it lower).
     struct TitleMenu

@@ -15,7 +15,7 @@ namespace Record
     // `slots` stays 0 until Init runs: the host must not write to the plugin's memory before
     // the plugin is running (the 3GX loader checksums the image), and it waits for that.
     // Aligned so the 8-byte magic can never straddle a page: the host scans page by page.
-    alignas(16) static Block s_block = { { 'S', 'D', 'X', 'O', 'V', 'L', '3', 0 }, Version, 0, 0, SlotBytes, 0, 0, 0, 0, 0, {} };
+    alignas(16) static Block s_block = { { 'S', 'D', 'X', 'O', 'V', 'L', '3', 0 }, Version, 0, 0, SlotBytes, 0, 0, 0, 0, 0, 0, {} };
     static const void *s_owner[Slots] = {};
     static uint16_t s_order = 0;
     static uint16_t s_last[Slots] = {};   // offset+1 of the slot's last fill command, 0: none
@@ -27,6 +27,7 @@ namespace Record
     bool HostActive(void) { return (s_block.hostFlags & HostDraws) != 0; }
     bool HostWatchesCommandFile(void) { return (s_block.hostFlags & HostWatchesCommands) != 0; }
     bool HostTapsOnPicture(void) { return (s_block.hostFlags & HostTouchSpansPicture) != 0; }
+    bool HostFollowsAspect(void) { return (s_block.hostFlags & HostAspectFlag) != 0; }
     bool HostCommandFileWaiting(void) { return (s_block.hostFlags & HostCommandWaiting) != 0; }
 
     static int16_t Fx(float v)
@@ -213,12 +214,15 @@ namespace Record
 
     void SetTextSpeed(uint8_t speed)
     {
-        s_block.textSpeed = (uint8_t)((s_block.textSpeed & 0x40) | (speed & 0x0F));
+        s_block.textSpeed = (uint8_t)((s_block.textSpeed & 0xF8) | (speed & 0x07));
     }
 
-    void SetCrystalOnix(bool on)
+    void SetShinyLooks(bool crystal, bool whiteGengar, bool blueDragonite, bool purpleGarchomp, bool lavenderSlowpoke)
     {
-        s_block.textSpeed = (uint8_t)((s_block.textSpeed & ~0x40) | (on ? 0 : 0x40));
+        // Speeds are 0-4, so bit 3 is free for the fifth look.
+        const uint8_t off = (uint8_t)((crystal ? 0 : 0x40) | (whiteGengar ? 0 : 0x10) | (blueDragonite ? 0 : 0x20)
+                                      | (purpleGarchomp ? 0 : 0x80) | (lavenderSlowpoke ? 0 : 0x08));
+        s_block.textSpeed = (uint8_t)((s_block.textSpeed & 0x07) | off);
     }
 
     void SetTouchBlock(bool block)

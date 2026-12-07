@@ -73,6 +73,29 @@ namespace OneScreen
         return v;
     }
 
+    // Debug ("zonedump FROM TO"): zone table entries, for finding a building's interior (an
+    // indoor zone's map point is where its door is on the island map).
+    std::string ZoneDump(u32 from, u32 to)
+    {
+        const u32 gm = Read32(GameManagerPtr);
+        const u32 field = gm ? Read32(gm + GmField) : 0;
+        const u32 loader = field ? Read32(field + FieldZoneLoader) : 0;
+        if (loader == 0 || Read32(loader) != VtZoneLoader)
+            return "zonedump: no zone loader (field only)";
+        const u32 table = Read32(loader + LoaderTable);
+        const u32 count = Read32(loader + LoaderSize) / ZoneEntrySize;
+        std::string out = Utils::Format("zonedump: %lu zones", count);
+        for (u32 z = from; z <= to && z < count && table != 0; z++)
+        {
+            const u32 e = table + z * ZoneEntrySize;
+            // type (+0): the interior's kind; 25 = apparel shop, 24 = salon (the four of each
+            // boutique / salon share it: Hau'oli 66, Konikoni 144, Heahea 152, Malie 226).
+            out += Utils::Format("\n  %lu type %u parent %u name %u area %u point %ld %ld", z, Read16(e), Read16(e + ZoneParent), Read16(e + ZoneName),
+                                 Read8(e + ZoneMapArea), (s32)Read32(e + ZoneMapPoint), (s32)Read32(e + ZoneMapPoint + 4));
+        }
+        return out;
+    }
+
     static WhereState ReadWhereUncached(void);
     static Mutex s_whereLock;
     static u32 s_wherePass = ~0u;

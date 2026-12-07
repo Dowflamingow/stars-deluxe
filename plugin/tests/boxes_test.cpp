@@ -66,6 +66,7 @@ static void TestData(void)
     CHECK(BoxModeFromListener(BoxCroIdle) == BoxMode::Idle);
     CHECK(BoxModeFromListener(BoxCroModal) == BoxMode::Modal);
     CHECK(BoxModeFromListener(BoxCroCarrying) == BoxMode::Carrying);
+    CHECK(BoxModeFromListener(BoxCroMessage) == BoxMode::Modal);
     CHECK(BoxModeFromListener(BoxCroLowBgDraw) == BoxMode::Unknown);
     CHECK(BoxModeFromListener(0) == BoxMode::Unknown);
     CHECK(std::string(BoxModeName(BoxMode::Carrying)) == "carrying");
@@ -386,8 +387,8 @@ static void TestActions(void)
         CHECK(!log.empty() && log.back().find("FAILED") != std::string::npos);
     }
 
-    // The game refuses a drop (shows a message): one tap, then failed,
-    // without tapping into the message.
+    // The game refuses a drop (shows a message): one tap, then done with the
+    // message left up for the player, without tapping into it.
     {
         FakeBox game;
         game.occupied[30] = true;
@@ -395,7 +396,7 @@ static void TestActions(void)
         CHECK(Run(game, BoxesPickAction(30), log));
         game.refuseDrop = true;
         const size_t before = game.tapped.size();
-        CHECK(!Run(game, BoxesDropAction(3), log));
+        CHECK(Run(game, BoxesDropAction(3), log));
         CHECK(game.tapped.size() == before + 1);
         CHECK(game.world.flags == WorldBoxModal);
     }
@@ -649,11 +650,62 @@ static void TestNav()
     CHECK(m.remap && m.target == 35);
     // Left alone: the game's own moves.
     CHECK(!BoxNavFor(7, BoxNavUp).remap && !BoxNavFor(BoxCursorName, BoxNavDown).remap);
+    // Diagonals and the circle pad come down to one direction.
+    CHECK(BoxNavPick(BoxNavDown | BoxNavLeft) == BoxNavDown);
+    CHECK(BoxNavPick(BoxNavRight) == BoxNavRight && BoxNavPick(0) == 0);
+    CHECK(BoxNavStickDir(0, 0) == 0 && BoxNavStickDir(30, -35) == 0);
+    CHECK(BoxNavStickDir(0, 150) == BoxNavUp && BoxNavStickDir(0, -150) == BoxNavDown);
+    CHECK(BoxNavStickDir(150, 100) == BoxNavRight && BoxNavStickDir(-150, 60) == BoxNavLeft);
+    CHECK(BoxNavStickDir(110, -110) == BoxNavDown);    // an even diagonal goes vertical
+}
+
+// Taps on the HD box: cells, arrows, name, prompts, the picker.
+static void TestTaps()
+{
+    BoxesView view;
+    view.unlocked = 20;
+    view.slots[3] = "Abra";
+    view.cursor = 3;
+    for (u32 i = 0; i < BoxSlots + BoxPartySlots; i++)
+    {
+        const UI::Rect r = BoxesCellRect(i);
+        const BoxesHit hit = BoxesHitTest(view, r.x + r.w / 2, r.y + r.h / 2);
+        CHECK(hit.kind == BoxesHit::Cell && hit.index == (int)i);
+    }
+    const UI::Rect name = BoxesCellRect(BoxCursorName);
+    CHECK(BoxesHitTest(view, name.x + name.w / 2, name.y + name.h / 2).kind == BoxesHit::Name);
+    CHECK(BoxesHitTest(view, name.x - 12, name.y + name.h / 2).kind == BoxesHit::PrevBox);
+    CHECK(BoxesHitTest(view, name.Right() + 12, name.y + name.h / 2).kind == BoxesHit::NextBox);
+    // The footer under the party: the first prompt on a Pokemon is A (Move).
+    const UI::Rect party = BoxesCellRect(BoxSlots);
+    const BoxesHit a = BoxesHitTest(view, party.x + 6, party.Bottom() + 3 + 6);
+    CHECK(a.kind == BoxesHit::Key && a.index == (int)BoxesKeyA);
+    // Busy: taps do nothing.
+    view.busy = "Picking up...";
+    CHECK(BoxesHitTest(view, name.x + name.w / 2, name.y + name.h / 2).kind == BoxesHit::None);
+    view.busy.clear();
+    // The picker: tiles by box, the corner outside the panel is Back.
+    view.picker = true;
+    const BoxesHit far = BoxesHitTest(view, BoxesArea.x + 2, BoxesArea.y + 2);
+    CHECK(far.kind == BoxesHit::Key && far.index == (int)BoxesKeyB);
+    int tiles = 0;
+    for (int x = BoxesArea.x; x < BoxesArea.Right(); x += 3)
+        for (int y = BoxesArea.y; y < BoxesArea.Bottom(); y += 3)
+        {
+            const BoxesHit h = BoxesHitTest(view, x, y);
+            if (h.kind == BoxesHit::PickTile)
+            {
+                CHECK(h.index >= 0 && h.index < 20);
+                tiles |= 1 << (h.index % 20);
+            }
+        }
+    CHECK(tiles == (1 << 20) - 1);
 }
 
 int main(int argc, char **argv)
 {
     TestNav();
+    TestTaps();
     TestData();
     TestLabels();
     TestButtons();

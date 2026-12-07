@@ -34,6 +34,8 @@ namespace OneScreen
     void AutoPanelSetLargePage(bool on);
     // An HD screen draws this scene in full (Battle Tree format select): no window.
     void AutoPanelSetNativeScreen(bool on);
+    // The clothing shop drawn in HD (KisekaeScreen): the panel stays off so the try-on model shows.
+    void AutoPanelSetKisekae(bool on);
 
     void AutoPanelSetEnabled(bool enabled);
     bool AutoPanelEnabled(void);

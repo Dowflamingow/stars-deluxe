@@ -1,7 +1,8 @@
 # Pokémon Stars Deluxe
 
-A single-screen, 16:9, HD modernization of Pokémon Ultra Sun for Android (AYN Thor Pro),
-with desktop builds for development. Unofficial fan project.
+A single-screen, 16:9, HD modernization of Pokémon Ultra Sun for Android phones and handhelds
+(built on the AYN Thor Pro; phones play with the on-screen buttons) and Apple-silicon Macs.
+Unofficial fan project.
 
 - [docs/PLAYING.md](docs/PLAYING.md): install, controls, settings and known limits (for players).
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): feasibility assessment, chosen route, roadmap, risks.

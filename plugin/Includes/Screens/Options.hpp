@@ -67,7 +67,11 @@ namespace OneScreen
     extern void (*g_optionsSetBattleSize)(BattleSize size);
     extern void (*g_optionsSetMenuSize)(MenuSize size);
     extern void (*g_optionsSetRotomStyle)(int style);    // Options > Rotom: 0 game art, 1 vector, 2 pixel
-    extern void (*g_optionsSetCrystalOnix)(bool on);     // Options > Crystal Onix: on or off
+    // Options > the shiny looks: 0 Crystal Onix & Steelix, 1 White Gengar, 2 Blue Dragonite, 3 Purple
+    // Garchomp; on or off.
+    extern void (*g_optionsSetShinyLook)(int look, bool on);
+    // Options > Screen Shape (Android): false the 16:9 picture, true fill a wider screen.
+    extern void (*g_optionsSetScreenShape)(bool fill);
 
     class OptionsScreen : public NativeScreen
     {

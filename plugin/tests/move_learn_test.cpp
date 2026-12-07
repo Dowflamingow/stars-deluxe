@@ -429,7 +429,8 @@ static void TestDrawing(const char *preview)
             menu.ActionDone(true);              // done
         const UI::Rect area = menu.Area();
         CHECK(!area.Empty());
-        CHECK(area.y >= 36 && area.x >= 156 && area.Right() <= UI::ScreenW && area.Bottom() <= 194);
+        // In battle the list has the Pokemon's card on its left (BattleChooseArea, cb793cf).
+        CHECK(area.y >= 36 && area.x >= 4 && area.Right() <= UI::ScreenW && area.Bottom() <= 232);
         UI::Canvas canvas(surface);
         menu.Draw(canvas, snap);
         CHECK(HiResScreenSmoke::Run(area, UI::Theme::WindowRadius, [&](UI::Canvas &hi) { menu.Draw(hi, snap); }));

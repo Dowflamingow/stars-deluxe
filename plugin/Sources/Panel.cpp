@@ -848,6 +848,7 @@ namespace OneScreen
         drew |= FieldChoiceOnScreen(screen);
         drew |= ShopOnScreen(screen);
         drew |= SellOnScreen(screen);
+        drew |= KisekaeOnScreen(screen);
         drew |= BoxDetailsOnScreen(screen);
         drew |= DexEntryOnScreen(screen);
         drew |= DexSearchOnScreen(screen);

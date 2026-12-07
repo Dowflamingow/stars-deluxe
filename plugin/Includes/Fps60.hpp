@@ -16,4 +16,5 @@ namespace OneScreen
     std::string Fps60StepMode(const std::string &mode);
     // fps60_player = steady: whole animation steps for everyone, the player included.
     void Fps60SetPlayerSteady(bool steady);
+    bool Fps60Active(void);   // the field runs at 60 now
 }

@@ -93,7 +93,10 @@ namespace UI
         enum HostFlags : uint32_t { HostDraws = 1, HostCommandWaiting = 2, HostWatchesCommands = 4,
                                    // the game's touch screen spans the picture (phones, Mac): taps
                                    // need mapping onto the HD layers; not with a second screen
-                                   HostTouchSpansPicture = 8 };
+                                   HostTouchSpansPicture = 8,
+                                   // the picture follows [display] aspect in the ini (Android):
+                                   // 21:9 fills a wide screen and the host sends the exact shape
+                                   HostAspectFlag = 16 };
 
         struct Slot
         {
@@ -132,13 +135,17 @@ namespace UI
         void Init(void);
         bool HostActive(void);
         void SetTextSpeed(uint8_t speed);
-        // Bit 0x40 of the text-speed byte: 1 = the host's built-in recolours (the crystal shiny Onix)
-        // off. Hosts mask the speed with 0x0F.
-        void SetCrystalOnix(bool on);
+        // Bits of the text-speed byte, set = that built-in recolour of the host's is off: 0x40 crystal
+        // Onix & Steelix, 0x10 white Gengar, 0x20 blue Dragonite, 0x80 purple Garchomp. Hosts mask
+        // the speed with 0x0F.
+        void SetShinyLooks(bool crystal, bool whiteGengar, bool blueDragonite, bool purpleGarchomp,
+                           bool lavenderSlowpoke);
         void SetTouchBlock(bool block);
         bool HostWatchesCommandFile(void);
         // The host's touch screen spans the picture (flag 8): taps are mapped onto HD layers.
         bool HostTapsOnPicture(void);
+        // The host's picture follows [display] aspect (flag 16): Options > Screen Shape is offered.
+        bool HostFollowsAspect(void);
         bool HostCommandFileWaiting(void);
         // A slot for this owner (a Layer), emptied and marked as building; -1 if none is free.
         int Begin(const void *owner, const Rect &area, int32_t radius);

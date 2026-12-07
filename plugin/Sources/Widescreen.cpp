@@ -8,6 +8,7 @@
 #include <atomic>
 
 #include <CTRPluginFramework.hpp>
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <cctype>
@@ -186,6 +187,21 @@ namespace OneScreen
     // The Poké Mart's buy/sell screen (root > All > Null_MainFlame with the list,
     // Icon_Wallet, Window_Message, Null_Cur). Slots: 0-6 names, 7-13 prices, 14 money,
     // 15 in bag, 16 description, 17-18 counter amount and total.
+    // The clothing shop (scene Kisekae): one slot per list row, keyed by the row part's root pane.
+    static constexpr int KiseSlots = 8, KiseChars = 40;
+    struct KiseSlot { u32 key; u16 text[3][KiseChars]; float y; u32 seen[3]; bool shown[3]; bool full; u32 boughtSeen, newSeen, boxSeen, tickSeen; };
+    static KiseSlot s_kise[KiseSlots];
+    static volatile bool s_kiseOn = false;
+    static volatile float s_kiseCurY = 0, s_kiseSliderY = 0, s_kiseBarY = 0, s_kiseBarH = 0;
+    static volatile u32 s_kiseCurSeen = 0, s_kiseSliderSeen = 0;
+    static float s_kiseTabX[12], s_kiseTabY[12];
+    static u32 s_kiseTabSeen[12];
+    static u16 s_kiseMsg[64], s_kiseBtn[2][24], s_kiseHelp[200];
+    static volatile u32 s_kiseHelpSeen = 0, s_kiseEmptySeen = 0;
+    static u16 s_kiseEmpty[48];
+    static volatile u32 s_kiseMsgSeen = 0, s_kiseBtnSeen[2] = {};
+    static volatile bool s_kiseBtnDim[2] = {};
+    void SetKisekaeCapture(bool on) { s_kiseOn = on; }
     static constexpr int ShopSlots = 19, ShopChars = 160;
     static u16 s_shopText[ShopSlots][ShopChars];
     static volatile u32 s_shopSeen[ShopSlots] = {};
@@ -920,6 +936,113 @@ namespace OneScreen
             *out[i] = Utf8(copy, 200);
         }
         return !description.empty() || !category.empty();
+    }
+
+    bool KisekaeScreenText(KisekaeText &out)
+    {
+        const u32 now = s_tick;
+        out = KisekaeText();
+        for (int i = 0; i < KiseSlots; i++)
+        {
+            const KiseSlot &k = s_kise[i];
+            if (k.key == 0 || now - k.seen[0] > 3 || !k.shown[0]) continue;
+            KisekaeRow r;
+            u16 copy[KiseChars];
+            std::string *f[3] = { &r.name, &r.colour, &r.price };
+            for (int j = 0; j < 3; j++)
+            {
+                if (now - k.seen[j] > 3 || !k.shown[j]) continue;
+                std::memcpy(copy, k.text[j], sizeof(copy));
+                copy[KiseChars - 1] = 0;
+                *f[j] = Utf8(copy, KiseChars);
+            }
+            // The rows past the ends of the list hold "???..." (and the layout's sample text).
+            if (r.name.empty() || r.name.find_first_not_of('?') == std::string::npos || r.price == "123456789") continue;
+            r.y = k.y;
+            r.full = k.full;
+            r.bought = now - k.boughtSeen <= 3;
+            r.fresh = now - k.newSeen <= 3;
+            if (now - k.boxSeen <= 3) r.check = now - k.tickSeen <= 3 ? 1 : 0;
+            out.rows.push_back(r);
+        }
+        std::sort(out.rows.begin(), out.rows.end(), [](const KisekaeRow &a, const KisekaeRow &b) { return a.y > b.y; });
+        if (now - s_kiseCurSeen <= 3)
+        {
+            float best = 30.f;
+            for (int i = 0; i < (int)out.rows.size(); i++)
+            {
+                // A row's name sits 11 units above its centre, where the cursor bar is.
+                const float d = std::fabs(out.rows[i].y - 11.f - s_kiseCurY);
+                if (d < best) { best = d; out.cursor = i; }
+            }
+        }
+        // Tabs: in x order; the chosen one is lower (or higher) than all the others.
+        int idx[12], n = 0;
+        for (int i = 0; i < 12; i++)
+            if (now - s_kiseTabSeen[i] <= 3) idx[n++] = i;
+        for (int a = 1; a < n; a++)
+            for (int b = a; b > 0 && s_kiseTabX[idx[b]] < s_kiseTabX[idx[b - 1]]; b--)
+                std::swap(idx[b], idx[b - 1]);
+        out.tabs = n;
+        for (int i = 0; i < n && n >= 3; i++)
+        {
+            int same = 0;
+            for (int j = 0; j < n; j++)
+                if (j != i && std::fabs(s_kiseTabY[idx[j]] - s_kiseTabY[idx[i]]) < 2.f) same++;
+            if (same == 0) { out.tab = i; break; }
+        }
+        if (now - s_kiseMsgSeen <= 3)
+        {
+            u16 copy[64];
+            std::memcpy(copy, s_kiseMsg, sizeof(copy));
+            copy[63] = 0;
+            for (int k = 0; k < 64 && copy[k]; k++)
+                if (copy[k] == 0x0A) copy[k] = ' ';
+            out.message = Utf8(copy, 64);
+        }
+        for (int b = 0; b < 2; b++)
+            if (now - s_kiseBtnSeen[b] <= 3)
+            {
+                u16 copy[24];
+                std::memcpy(copy, s_kiseBtn[b], sizeof(copy));
+                copy[23] = 0;
+                (b == 0 ? out.buttonY : out.buttonX) = Utf8(copy, 24);
+                (b == 0 ? out.dimY : out.dimX) = s_kiseBtnDim[b];
+            }
+        // The scroll bar: the slider at the top of the bar = the first item, at the bottom = the last.
+        if (now - s_kiseSliderSeen <= 3 && s_kiseBarH > 20.f)
+        {
+            const float top = s_kiseBarY + s_kiseBarH / 2, bottom = s_kiseBarY - s_kiseBarH / 2;
+            out.above = s_kiseSliderY < top - 16.f;
+            out.below = s_kiseSliderY > bottom + 16.f;
+        }
+        if (now - s_kiseHelpSeen <= 3)
+        {
+            u16 copy[200];
+            std::memcpy(copy, s_kiseHelp, sizeof(copy));
+            copy[199] = 0;
+            int start = 0;
+            for (int k = 0; k <= 199; k++)
+                if (copy[k] == 0 || copy[k] == 0x0A || copy[k] == 0x0D)
+                {
+                    const bool end = copy[k] == 0;
+                    copy[k] = 0;
+                    std::string line = Utf8(copy + start, (unsigned)(k - start + 1));
+                    while (!line.empty() && line[0] == ' ') line.erase(0, 1);
+                    if (!line.empty()) out.help.push_back(line);
+                    start = k + 1;
+                    if (end) break;
+                }
+        }
+        if (now - s_kiseEmptySeen <= 3)
+        {
+            u16 copy[48];
+            std::memcpy(copy, s_kiseEmpty, sizeof(copy));
+            copy[47] = 0;
+            out.empty = Utf8(copy, 48);
+        }
+        // An empty category in the fitting room has no rows, only its tabs; the mirror neither.
+        return !out.rows.empty() || out.tabs >= 3 || !out.help.empty();
     }
 
     bool ShopScreenText(ShopText &out)
@@ -2381,6 +2504,148 @@ namespace OneScreen
                 {
                     s_titleCursorY = *reinterpret_cast<const float *>(pane + 0x64);
                     s_titleCursorSeen = s_tick;
+                }
+            }
+            if (s_kiseOn)
+            {
+                // The clothing shop's panes (names from the "panes" dump in a boutique, 6 Dec).
+                const float gy = *reinterpret_cast<const float *>(pane + PaneGlobalY);
+                const float gx = *reinterpret_cast<const float *>(pane + 0x54);
+                auto shownChain = [&](const u8 *at, int depth) {
+                    for (int d = 0; d < depth && at != nullptr; d++)
+                    {
+                        if (!Process::CheckAddress((u32)at + PaneName + 23, MEMPERM_READ)) break;
+                        if (!(at[PaneFlags] & 1) || at[0x46] == 0) return false;
+                        at = reinterpret_cast<const u8 *>(*reinterpret_cast<const u32 *>(at + 0xC));
+                    }
+                    return true;
+                };
+                auto slotFor = [&](u32 key) {
+                    int free = -1, stale = 0;
+                    for (int i = 0; i < KiseSlots; i++)
+                    {
+                        if (s_kise[i].key == key) return i;
+                        const u32 last = std::max(s_kise[i].seen[0], std::max(s_kise[i].seen[1], s_kise[i].seen[2]));
+                        if (free < 0 && (s_kise[i].key == 0 || s_tick - last > 3)) free = i;
+                        if (last < std::max(s_kise[stale].seen[0], s_kise[stale].seen[1])) stale = i;
+                    }
+                    const int i = free >= 0 ? free : stale;
+                    std::memset(&s_kise[i], 0, sizeof(KiseSlot));
+                    s_kise[i].key = key;
+                    return i;
+                };
+                const int field = !(grandOk && std::memcmp(up, "Null_Passive", 13) == 0 && std::memcmp(up2, "Main", 5) == 0) ? -1
+                                : std::memcmp(name, "TextBox_00", 11) == 0 ? 0
+                                : std::memcmp(name, "TextBox_02", 11) == 0 ? 1
+                                : std::memcmp(name, "TextBox_01", 11) == 0 ? 2 : -1;
+                if (field >= 0)
+                {
+                    const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
+                    if (text != 0 && Process::CheckAddress(text, MEMPERM_READ) && Process::CheckAddress(text + 2 * KiseChars - 1, MEMPERM_READ))
+                    {
+                        KiseSlot &k = s_kise[slotFor((u32)grand)];
+                        std::memcpy(k.text[field], (const void *)text, 2 * KiseChars - 2);
+                        k.text[field][KiseChars - 1] = 0;
+                        k.shown[field] = shownChain(pane, 4);
+                        k.seen[field] = s_tick;
+                        if (field == 0)
+                        {
+                            k.y = gy;
+                            k.full = pane[0x46] >= 200;
+                        }
+                    }
+                }
+                else if (parentOk && std::memcmp(name, "BoughtMark", 11) == 0 && std::memcmp(up, "Main", 5) == 0)
+                {
+                    if (shownChain(pane, 2)) s_kise[slotFor((u32)parent)].boughtSeen = s_tick;
+                }
+                else if (grandOk && std::memcmp(name, "NewIcon", 8) == 0 && std::memcmp(up, "Null_Passive", 13) == 0)
+                {
+                    if (shownChain(pane, 2)) s_kise[slotFor((u32)grand)].newSeen = s_tick;
+                }
+                else if (grandOk && std::memcmp(up, "Null_Passive", 13) == 0
+                         && (std::memcmp(name, "CheckMark_BG", 13) == 0 || std::memcmp(name, "CheckMark", 10) == 0))
+                {
+                    if (shownChain(pane, 2))
+                    {
+                        KiseSlot &k = s_kise[slotFor((u32)grand)];
+                        (name[9] == '_' ? k.boxSeen : k.tickSeen) = s_tick;
+                    }
+                }
+                else if (std::memcmp(name, "Cur_Main", 9) == 0 && parentOk && std::memcmp(up, "RootPane", 9) == 0 && gx < 40.f)
+                {
+                    // The list's cursor (x -3, straight under the root); the Yes / No box has a
+                    // Cur_Main of its own (x 97), which put the gold row on the wrong piece.
+                    s_kiseCurY = gy;
+                    s_kiseCurSeen = s_tick;
+                }
+                else if (std::memcmp(name, "WearIcon_Color", 15) == 0)
+                {
+                    // One per tab: the chosen tab sits lower than the others (layout y up).
+                    for (int i = 0; i < 12; i++)
+                        if (s_tick - s_kiseTabSeen[i] > 3 || std::fabs(s_kiseTabX[i] - gx) < 4.f)
+                        {
+                            s_kiseTabX[i] = gx;
+                            s_kiseTabY[i] = gy;
+                            s_kiseTabSeen[i] = s_tick;
+                            break;
+                        }
+                }
+                else if (parentOk && std::memcmp(name, "Icon_Slider", 12) == 0 && std::memcmp(up, "Scroll", 7) == 0)
+                {
+                    s_kiseSliderY = gy;
+                    s_kiseBarY = *reinterpret_cast<const float *>(parent + PaneGlobalY);
+                    s_kiseBarH = *reinterpret_cast<const float *>(parent + 0x40);
+                    s_kiseSliderSeen = shownChain(parent, 1) ? s_tick : 0;
+                }
+                else if (grandOk && std::memcmp(name, "ErrorMessage", 13) == 0 && std::memcmp(up, "All", 4) == 0
+                         && std::memcmp(up2, "RootPane", 9) == 0)
+                {
+                    // An empty category's sign ("No socks available.").
+                    const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
+                    if (text != 0 && Process::CheckAddress(text, MEMPERM_READ) && Process::CheckAddress(text + 95, MEMPERM_READ) && shownChain(pane, 3))
+                    {
+                        std::memcpy(s_kiseEmpty, (const void *)text, 94);
+                        s_kiseEmpty[47] = 0;
+                        s_kiseEmptySeen = s_tick;
+                    }
+                }
+                else if (grandOk && std::memcmp(name, "TextBox_00", 11) == 0 && std::memcmp(up, "All", 4) == 0
+                         && std::memcmp(up2, "Message_L10", 12) == 0)
+                {
+                    // The mirror's key help (Y zoom, L / R turn, up / down move).
+                    const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
+                    if (text != 0 && Process::CheckAddress(text, MEMPERM_READ) && Process::CheckAddress(text + 399, MEMPERM_READ) && shownChain(pane, 4))
+                    {
+                        std::memcpy(s_kiseHelp, (const void *)text, 398);
+                        s_kiseHelp[199] = 0;
+                        s_kiseHelpSeen = s_tick;
+                    }
+                }
+                else if (grandOk && std::memcmp(name, "TextBox_00", 11) == 0
+                         && ((std::memcmp(up, "All", 4) == 0 && std::memcmp(up2, "Message_L1", 11) == 0)
+                             || (std::memcmp(up, "Main", 5) == 0 && (std::memcmp(up2, "Button_Y", 9) == 0 || std::memcmp(up2, "Button_X", 9) == 0))))
+                {
+                    const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
+                    if (text != 0 && Process::CheckAddress(text, MEMPERM_READ) && Process::CheckAddress(text + 127, MEMPERM_READ) && shownChain(pane, 4))
+                    {
+                        if (up2[7] == 'Y' || up2[7] == 'X')
+                        {
+                            // The pane names and the icons drawn on them cross over: Button_X
+                            // carries the Y icon ("Check mirror"), Button_Y the X ("Change clothes").
+                            const int b = up2[7] == 'X' ? 0 : 1;
+                            s_kiseBtnDim[b] = parent[0x46] < 200;
+                            std::memcpy(s_kiseBtn[b], (const void *)text, 46);
+                            s_kiseBtn[b][23] = 0;
+                            s_kiseBtnSeen[b] = s_tick;
+                        }
+                        else
+                        {
+                            std::memcpy(s_kiseMsg, (const void *)text, 126);
+                            s_kiseMsg[63] = 0;
+                            s_kiseMsgSeen = s_tick;
+                        }
+                    }
                 }
             }
             {

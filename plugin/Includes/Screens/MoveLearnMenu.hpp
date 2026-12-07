@@ -107,7 +107,7 @@ namespace Screens
         LearnOutput Update(const LearnSnapshot &snap, u32 pressed);
         // A tap at (x, y) (layer space; phones, Mac): on the list a move or "Don't learn" (the
         // cursor goes there, returns A); on the question "Forget it" (A) or Back (B). 0: nothing.
-        u32 Tap(s32 x, s32 y, const LearnSnapshot &snap);
+        u32 Tap(UI::s32 x, UI::s32 y, const LearnSnapshot &snap);
         // The action from Update ended.
         void ActionDone(bool ok);
 

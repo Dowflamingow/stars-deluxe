@@ -1,0 +1,154 @@
+[
+ {
+  "name": "tex1_128x256_0B0E9C415342EA81_1_mip0.png",
+  "op": "recolor",
+  "stops": [
+   [
+    45,
+    120,
+    172
+   ],
+   [
+    128,
+    196,
+    228
+   ],
+   [
+    214,
+    244,
+    253
+   ]
+  ],
+  "mask": {
+   "val": [
+    0.12,
+    1
+   ]
+  },
+  "_note": "shiny Steelix colour map: gold -> the same crystal ice-blue ramp as Crystal Onix (dark edges, plates, light speckles). Black (unused/mouth) untouched."
+ },
+ {
+  "name": "tex1_256x256_83068368AD839DA0_1_mip0.png",
+  "op": "recolor",
+  "stops": [
+   [
+    45,
+    120,
+    172
+   ],
+   [
+    128,
+    196,
+    228
+   ],
+   [
+    214,
+    244,
+    253
+   ]
+  ],
+  "mask": {
+   "val": [
+    0.12,
+    1
+   ]
+  },
+  "_note": "shiny Steelix colour map: gold -> the same crystal ice-blue ramp as Crystal Onix (dark edges, plates, light speckles). Black (unused/mouth) untouched."
+ },
+ {
+  "name": "tex1_256x256_907BEC3419E34FCE_1_mip0.png",
+  "op": "recolor",
+  "stops": [
+   [
+    45,
+    120,
+    172
+   ],
+   [
+    128,
+    196,
+    228
+   ],
+   [
+    214,
+    244,
+    253
+   ]
+  ],
+  "mask": {
+   "val": [
+    0.12,
+    1
+   ]
+  },
+  "_note": "shiny Steelix colour map: gold -> the same crystal ice-blue ramp as Crystal Onix (dark edges, plates, light speckles). Black (unused/mouth) untouched."
+ },
+ {
+  "name": "tex1_128x128_482C358E9E2EA8BB_1_mip0.png",
+  "op": "recolor",
+  "stops": [
+   [
+    50,
+    120,
+    170
+   ],
+   [
+    110,
+    180,
+    220
+   ],
+   [
+    190,
+    230,
+    248
+   ]
+  ],
+  "mask": {
+   "hue": [
+    30,
+    70
+   ],
+   "sat": [
+    0.2,
+    1
+   ],
+   "val": [
+    0.15,
+    1
+   ]
+  },
+  "_note": "eye sheet: gold frames -> crystal blue (same as Onix's frames); red filler, black pupils/background untouched"
+ },
+ {
+  "name": "tex1_128x128_482C358E9E2EA8BB_1_mip0.png",
+  "op": "recolor",
+  "stops": [
+   [
+    168,
+    180,
+    194
+   ],
+   [
+    212,
+    221,
+    231
+   ],
+   [
+    238,
+    243,
+    249
+   ]
+  ],
+  "mask": {
+   "sat": [
+    0,
+    0.12
+   ],
+   "val": [
+    0.8,
+    1
+   ]
+  },
+  "_note": "eye whites -> grey-white, same numbers as Crystal Onix"
+ }
+]

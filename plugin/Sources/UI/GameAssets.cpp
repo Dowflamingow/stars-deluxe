@@ -696,6 +696,10 @@ namespace UI
         m.power = entry[3];
         m.accuracy = entry[4];
         m.pp = entry[5];
+        if (size > 0x14)
+            m.target = entry[0x14];
+        for (size_t b = 0; b < sizeof(m.raw) && b < size; b++)
+            m.raw[b] = entry[b];
         return m;
     }
 

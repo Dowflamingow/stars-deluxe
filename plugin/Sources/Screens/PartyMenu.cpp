@@ -583,7 +583,6 @@ namespace OneScreen
     static constexpr UI::Color BackLine    = Rgb(0x14, 0x6E, 0x1C);
     static constexpr UI::Color DimVeil     = Rgb(0x00, 0x00, 0x00, 0x60);
     static constexpr UI::Color SwapColor   = Rgb(0x11, 0xB6, 0xFF);
-    static constexpr UI::Color StatusBg    = Rgb(0xB0, 0x48, 0xC4);
     static constexpr UI::Color LabelBar    = Rgb(0x14, 0x6E, 0x1C);   // summary label column
     static constexpr UI::Color ValueTop    = Rgb(0xE2, 0xFA, 0xB8);
     static constexpr UI::Color ValueBottom = Rgb(0xC6, 0xF8, 0x8D);
@@ -1349,14 +1348,28 @@ namespace OneScreen
         {
             hx += 8;
             hx += Theme::DrawText(canvas, Format("Lv.%d", mon.level), UI::Rect{ hx, hin.y, 60, hin.h }, whiteSmall);
-            if (const int pk = Theme::PokerusMarkWidth(mon.pokerus))
+            if (Theme::PokerusMarkWidth(mon.pokerus) != 0)
                 hx += 8 + Theme::DrawPokerusMark(canvas, mon.pokerus, hx + 8, hin.y + (hin.h - 13) / 2);
             if (mon.species != mon.name)
                 Theme::DrawText(canvas, mon.species, UI::Rect{ hx + 10, hin.y, hin.Right() - whereW - 10 - hx - 10, hin.h },
                                 Style(Theme::TextSize::Small, ValueText(canvas)));
         }
         y = head.Bottom() + 6;
-        if (!mon.valid || mon.egg)
+        if (mon.valid && mon.egg)
+        {
+            // An egg has no stats to judge: how close it is to hatching (its cycles left), in our
+            // own words, and no X Judge (the game has no judge for eggs either).
+            const char *const watch = mon.hatchCycles > 40 ? "It will take a long time to hatch."
+                                    : mon.hatchCycles > 10 ? "It doesn't seem close to hatching yet."
+                                    : mon.hatchCycles > 5  ? "It moves now and then. Hatching soon!"
+                                                           : "It's about to hatch!";
+            canvas.Group((u16)(s_summaryGroup + 1));
+            DrawInfoRow(canvas, UI::Rect{ x, y, w, 24 }, "Hatch", watch, ValueText(canvas));
+            canvas.Group(0);
+            DrawPrompts(canvas, { { Theme::Button::Y, "Game page" }, { Theme::Button::B, "Back" } });
+            return;
+        }
+        if (!mon.valid)
         {
             DrawPrompts(canvas, { { Theme::Button::X, view.judge ? "Details" : "Judge" },
                                   { Theme::Button::Y, "Game page" }, { Theme::Button::B, "Back" } });
@@ -1458,7 +1471,7 @@ namespace OneScreen
     static std::string MonKey(const PartyMonView &m)
     {
         std::string k = m.valid ? "v" : "-";
-        k += m.egg ? "e" : "";
+        k += m.egg ? Format("e%d", m.hatchCycles) : std::string();
         k += m.shiny ? "*" : "";
         k += m.hiddenAbility ? "ha" : "";
         for (int i = 0; i < 6; i++)

@@ -52,6 +52,7 @@ namespace Screens
         u8 power = 0, accuracy = 0; // raw move-table values; accuracy 101 = never misses
         bool spread = false;
         u8 category = 0xFF;        // 0 status, 1 physical, 2 special; 0xFF unknown
+        u8 target = 0xFF;          // the move table's target kind (MoveTargetKind); 0xFF unknown
         std::string typeName;   // the game's name for the type, if known (else TypeName)
     };
 
@@ -124,9 +125,33 @@ namespace Screens
             CopyTargetTypes(slot, mon, 0);
         return slot;
     }
-    bool TargetSelectable(const TargetSlot &slot);
-    u8 FirstTarget(const TargetSlot slots[4]); // 0xFF when none
-    u8 NextTarget(const TargetSlot slots[4], u8 cursor, int delta);
+    // The move table's target byte (record +0x14, read from the game, "moveraw"): who a move can
+    // be aimed at. In doubles and SOS battles the game asks for a target for every move; for a
+    // self move only the user's own button takes the tap.
+    enum MoveTargetKind : u8
+    {
+        TargetAdjacent = 0,      // one adjacent Pokemon, ally or foe (Tackle)
+        TargetAllyOrSelf = 1,    // Acupressure
+        TargetAlly = 2,          // Helping Hand
+        TargetAdjacentFoe = 3,   // Me First
+        TargetAllAdjacent = 4,   // Earthquake, Surf
+        TargetAllFoes = 5,       // Growl, Swift
+        TargetOwnParty = 6,      // Aromatherapy
+        TargetSelf = 7,          // Swords Dance, Growth
+        TargetEveryone = 8,      // Perish Song
+        TargetRandomFoe = 9,     // Outrage
+        TargetField = 10,        // Rain Dance
+        TargetFoeSide = 11,      // Spikes
+        TargetOwnSide = 12,      // Light Screen
+        TargetVaries = 13,       // Counter, Curse
+        TargetAny = 14,          // Flying moves in triples
+        TargetUnknown = 0xFF,    // foes only, as before the table was read
+    };
+    bool TargetSelectable(const TargetSlot &slot, u8 moveTarget = TargetUnknown);
+    u8 FirstTarget(const TargetSlot slots[4], u8 moveTarget = TargetUnknown); // 0xFF when none
+    u8 NextTarget(const TargetSlot slots[4], u8 cursor, int delta, u8 moveTarget = TargetUnknown);
+    bool SpreadTarget(u8 moveTarget);   // one tap confirms several Pokemon
+    bool SelfOnlyTarget(u8 moveTarget); // only the user's own button
     std::string StatStagesText(const u8 stages[7]);
     // Whether a Pokemon holding Z-Crystal `item` can turn move `move` (of type `type`) into a
     // Z-Move: a type crystal matches its type, a signature crystal its one move. False if
@@ -309,6 +334,7 @@ namespace Screens
         // pocket being switched to (-1 none).
         u8 BagCursor(void) const { return m_bagCursor; }
         u8 LastMove(void) const { return m_lastMove; }   // the move last chosen (its row)
+        u8 MoveTarget(void) const { return m_moveTarget; } // its target kind (MoveTargetKind)
         u8 BagTop(void) const { return m_bagTop; }
         s32 WantPocket(void) const { return m_wantPocket; }
         u8 PickCursor(void) const { return m_pickCursor; }
@@ -409,6 +435,7 @@ namespace Screens
         BattleBagItem m_bagCacheItems[64];
         u8 m_peekCursor = 0;
         u8 m_lastMove = 0;             // the game's move list opens on the last move used
+        u8 m_moveTarget = TargetUnknown; // the chosen move's target kind
         bool m_turnSent = false;       // a move, item or switch went since the last turn played
         u32 m_hiddenFrames = 0;
         const char *m_queued = nullptr; // chosen before the menu settled

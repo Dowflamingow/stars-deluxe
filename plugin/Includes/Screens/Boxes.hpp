@@ -32,6 +32,8 @@ namespace OneScreen
     bool BoxesDetailsShown(void);
     // The game's slot menu or a message is up over the native boxes (the game has the keys).
     bool BoxesMenuUp(void);
+    // The HD box takes taps itself (phones, Mac): the host keeps them from the game's screen.
+    bool BoxesTakesTaps(void);
     bool BoxesRunCommand(const std::string &args, u32 sceneManager, std::vector<std::string> &log);
 
     std::string BoxesStatus(void);

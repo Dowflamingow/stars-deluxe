@@ -139,7 +139,8 @@ namespace OneScreen
             return view;
 
         const u32 listener = Read32(draw + DrawListener);
-        view.mode = Readable(listener, 4) ? BoxModeFromListener(Read32(listener) - module) : BoxMode::Unknown;
+        view.listenerVt = Readable(listener, 4) ? Read32(listener) - module : 0;
+        view.mode = Readable(listener, 4) ? BoxModeFromListener(view.listenerVt) : BoxMode::Unknown;
         view.draw = draw;
         view.cursor = Read32(draw + DrawCursor);
         // The game's own cursor, in the frame object that owns the Idle and Modal listeners

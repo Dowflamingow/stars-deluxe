@@ -344,7 +344,7 @@ namespace Screens
 
     // A soft dark halo behind a label (host shadow, no panel edge), so it reads over bright
     // grass and sky without covering the fight.
-    static void LabelHalo(Canvas &canvas, const Rect &box, s32 textW, s32 h, Align align)
+    [[maybe_unused]] static void LabelHalo(Canvas &canvas, const Rect &box, s32 textW, s32 h, Align align)
     {
         const s32 w = std::min<s32>(textW, 180);
         canvas.Shadow(Rect{ AlignedX(box, w, align) - 2, box.y + 2, w + 4, h - 2 }, 8);
@@ -361,7 +361,7 @@ namespace Screens
     {
         return Rgb((u8)(c.r + (255 - c.r) * toWhite / 255), (u8)(c.g + (255 - c.g) * toWhite / 255), (u8)(c.b + (255 - c.b) * toWhite / 255), c.a);
     }
-    static void DrawHub(Canvas &canvas, int on, const bool present[4], const Color fills[4], const u8 glyphs[4])
+    [[maybe_unused]] static void DrawHub(Canvas &canvas, int on, const bool present[4], const Color fills[4], const u8 glyphs[4])
     {
         static const char *const Icons[4] = { "fight", "bag", "pokemon", "run" };
         const float nx[4] = { (float)HubX, (float)(HubX + NodeOff), (float)HubX, (float)(HubX - NodeOff) };
@@ -397,7 +397,7 @@ namespace Screens
     }
 
     // Where a direction's label goes: above, right of, below, left of its node.
-    static Rect LabelBox(int i, s32 lines)
+    [[maybe_unused]] static Rect LabelBox(int i, s32 lines)
     {
         const s32 h = 14 + (lines > 1 ? 12 : 0);
         switch (i)
@@ -408,7 +408,7 @@ namespace Screens
         default: return Rect{ 216, HubY - h / 2, HubX - NodeOff - NodeReach - 3 - 216, h };
         }
     }
-    static Align LabelAlign(int i) { return i == 1 ? Align::Left : i == 3 ? Align::Right : Align::Center; }
+    [[maybe_unused]] static Align LabelAlign(int i) { return i == 1 ? Align::Left : i == 3 ? Align::Right : Align::Center; }
 
     // Stars Deluxe battle v2 (owner, 4 Dec: "like the menu does"; labels belong to the buttons,
     // not loose text over them): each choice is an Alola pill, the X menu's button, in a d-pad
@@ -918,7 +918,7 @@ namespace Screens
             const Rect c = { area.x + 8 + (i % 2) * (cellW + 4), area.y + 26 + (i / 2) * (cellH + 4), cellW, cellH };
             if (x >= c.x && x < c.Right() && y >= c.y && y < c.Bottom())
             {
-                if (!TargetSelectable(snap.targets[i]))
+                if (!TargetSelectable(snap.targets[i], m_moveTarget))
                     return 0;
                 m_cursor = i;
                 return BattleKeys::A;
@@ -1219,11 +1219,18 @@ namespace Screens
 
     // --- The target choice ---
 
+    static const char *TargetTitle(const BattleMenu &menu, const BattleSnapshot &snap)
+    {
+        if (SelfOnlyTarget(menu.MoveTarget()))
+            return "Confirm move";
+        return menu.Spread() || snap.spread ? "Confirm spread move" : "Choose a target";
+    }
+
     static void DrawModernTarget(Canvas &canvas, const BattleMenu &menu, const BattleSnapshot &snap)
     {
         const Rect area = ModernTargetArea;
         Theme::DrawSolidSurface(canvas, area, 14);
-        CompactText(canvas, menu.Spread() || snap.spread ? "Confirm spread move" : "Choose a target",
+        CompactText(canvas, TargetTitle(menu, snap),
                     Rect{ area.x + 12, area.y + 6, area.w - 24, 16 }, Theme::WindowText);
         const s32 cellW = (area.w - 20) / 2, cellH = 30;
         Rect cells[TargetCount];
@@ -1232,19 +1239,19 @@ namespace Screens
         for (u8 i = 0; i < TargetCount; i++)
         {
             const TargetSlot &slot = snap.targets[i];
-            const bool selectable = TargetSelectable(slot);
+            const bool selectable = TargetSelectable(slot, menu.MoveTarget());
             if (!(selectable && i == menu.Cursor()))
             {
                 canvas.FillRoundRect(cells[i], 10, selectable ? Theme::SurfaceRaised : Rgb(0x1B, 0x2C, 0x47, 0x70));
                 canvas.StrokeRoundRect(cells[i], 10, slot.foe ? Rgb(0xFF, 0x5A, 0x5F, 0x90) : Theme::SurfaceEdge, 1);
             }
         }
-        if (menu.Cursor() < TargetCount && TargetSelectable(snap.targets[menu.Cursor()]))
+        if (menu.Cursor() < TargetCount && TargetSelectable(snap.targets[menu.Cursor()], menu.MoveTarget()))
             Highlight(canvas, cells[menu.Cursor()], 10, Theme::SunGold, 220);
         for (u8 i = 0; i < TargetCount; i++)
         {
             const TargetSlot &slot = snap.targets[i];
-            const bool selectable = TargetSelectable(slot);
+            const bool selectable = TargetSelectable(slot, menu.MoveTarget());
             const bool on = selectable && i == menu.Cursor();
             const std::string label = slot.name.empty() ? (slot.live ? TargetLabel(i) : "Empty") : slot.name;
             const bool showLevel = selectable && slot.level > 0;
@@ -1290,7 +1297,7 @@ namespace Screens
         const Rect area = MovesArea;
         Theme::DrawWindow(canvas, area);
         const Rect head = { area.x, area.y + 2, area.w, 26 };
-        Theme::DrawText(canvas, menu.Spread() || snap.spread ? "Confirm spread move" : "Choose a target", Inset(head, Theme::WindowPad, 2, Theme::WindowPad, 2), White());
+        Theme::DrawText(canvas, TargetTitle(menu, snap), Inset(head, Theme::WindowPad, 2, Theme::WindowPad, 2), White());
         Theme::DrawText(canvas, "As on the bottom screen (" + Theme::FormatPromptText(snap.panelKey) + ")",
                         Rect{ area.x + Theme::WindowPad, head.Bottom(), area.w - 2 * Theme::WindowPad, 16 },
                         White(Theme::TextSize::Small));
@@ -1299,7 +1306,7 @@ namespace Screens
         {
             const Rect cell = { area.x + 8 + (i % 2) * (cellW + 8), head.Bottom() + 22 + (i / 2) * 56, cellW, 48 };
             const TargetSlot &slot = snap.targets[i];
-            const bool selectable = TargetSelectable(slot);
+            const bool selectable = TargetSelectable(slot, menu.MoveTarget());
             const std::string label = slot.name.empty() ? (slot.live ? TargetLabel(i) : "Empty") : slot.name;
             if (selectable)
                 Theme::DrawRowBackground(canvas, cell, Theme::RowKind::Option);
@@ -1639,7 +1646,7 @@ namespace Screens
         case BattlePage::Target:
             key += m_spread || snap.spread ? "|spread" : "|single";
             for (const TargetSlot &slot : snap.targets)
-                key += "|" + slot.name + Format(" %u %u", slot.live, TargetSelectable(slot)) + Format(" %u", slot.self);
+                key += "|" + slot.name + Format(" %u %u", slot.live, TargetSelectable(slot, m_moveTarget)) + Format(" %u", slot.self);
             break;
         case BattlePage::Game:
             key += (m_afterCatch ? "c" : "") + Format("|%u %u", (unsigned)snap.menu, Prompt() ? 1u : 0u) + snap.panelKey;

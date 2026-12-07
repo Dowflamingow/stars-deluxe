@@ -194,6 +194,8 @@ namespace UI
     {
         bool valid = false;
         u8 type = 0, category = 0, power = 0, accuracy = 0, pp = 0;
+        u8 target = 0xFF;    // entry byte 0x14: who the move is aimed at (0xFF unknown)
+        u8 raw[0x28] = {};   // debug ("moveraw"): the entry's first bytes
     };
     // Decodes one entry of the move table pack.
     MoveInfo DecodeMoveEntry(const u8 *entry, size_t size);

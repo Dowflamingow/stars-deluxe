@@ -510,9 +510,13 @@ namespace OneScreen
         const bool evolution = scene == "Evolution";
         // The intro (a new game: Kukui's video call, the look picker, the name entry) has its own
         // message box, which showed in the game's look (owner's playtest, 28 Nov).
+        // The same scene also shows the game's explanation pictures with the field's talk window
+        // (Kukui's Z-Power lesson after the first trial: TextMsg_00 / _01 < Pos_Text < Pos): its
+        // text was hidden with the intro box's and never drawn (hex's report, beta.7).
         const bool intro = scene == "main:0064787C";
         const bool on = UI::Record::HostActive()
                         && (intro ? IntroMessageLines(now.line1, now.line2)
+                                        || FieldDialogueLines(now.line1, now.line2, now.name)
                             : boxMenu ? BoxMessageLines(now.line1, now.line2)
                             : evolution ? OptionsDescription(now.line1, now.line2)
                                         : place && FieldDialogueLines(now.line1, now.line2, now.name));
@@ -587,11 +591,11 @@ namespace OneScreen
         {
             static const char *const field[] = { "Pos_TalkWindow" };
             static const char *const evo[] = { "Window_0", "Null_Text", "Cursor_0" };
-            static const char *const introBox[] = { "TextMsg_0", "BG_00", "Cur_00" };
+            static const char *const introBox[] = { "TextMsg_0", "BG_00", "Cur_00", "Pos_TalkWindow" };
             if (hide == 2)
                 SetHiddenPanes(evo, 3, 1);
             else if (hide == 3)
-                SetHiddenPanes(introBox, 3, 1);
+                SetHiddenPanes(introBox, 4, 1);
             else
                 SetHiddenPanes(field, hide ? 1 : 0, 1);
             s_hideMode = hide;

@@ -368,16 +368,34 @@ namespace CTRPluginFramework
         std::string text;
         SaveSetting("display", "rotom_style", names[style], text);
     }
-    // X menu > Options > Crystal Onix: the shiny Onix's crystal look on or off, kept and saved.
-    static void OptionsCrystalOnix(bool on)
+    // X menu > Options > the shiny looks (Crystal Onix & Steelix, White Gengar, Blue Dragonite):
+    // each on or off, kept and saved.
+    static void OptionsShinyLook(int look, bool on)
+    {
+        static const char *const keys[5] = { "crystal_onix", "white_gengar", "blue_dragonite", "purple_garchomp",
+                                             "lavender_slowpoke" };
+        if (look < 0 || look > 4) return;
+        OneScreen::Settings settings = OneScreen::GetSettings();
+        (look == 0 ? settings.crystalOnix : look == 1 ? settings.whiteGengar : look == 2 ? settings.blueDragonite
+         : look == 3 ? settings.purpleGarchomp : settings.lavenderSlowpoke) = on;
+        OneScreen::SetSettings(settings);
+        OneScreen::UI::Record::SetShinyLooks(settings.crystalOnix, settings.whiteGengar, settings.blueDragonite,
+                                             settings.purpleGarchomp, settings.lavenderSlowpoke);
+        WriteLog(std::string(keys[look]) + ": " + (on ? "on" : "off"), false);
+        std::string text;
+        SaveSetting("display", keys[look], on ? "on" : "off", text);
+    }
+    // X menu > Options > Screen Shape (only where the host follows [display] aspect): saved as
+    // aspect = 16:9 or 21:9. The host sees the ini change within a second, sizes the picture and
+    // sends the screen's exact shape, which widens the camera and the 2D layout.
+    static void OptionsScreenShape(bool fill)
     {
         OneScreen::Settings settings = OneScreen::GetSettings();
-        settings.crystalOnix = on;
+        settings.aspect = fill ? 21.0f / 9.0f : 16.0f / 9.0f;
         OneScreen::SetSettings(settings);
-        OneScreen::UI::Record::SetCrystalOnix(on);
-        WriteLog(std::string("crystal onix: ") + (on ? "on" : "off"), false);
+        WriteLog(std::string("screen shape: ") + (fill ? "fill (aspect 21:9)" : "16:9"), false);
         std::string text;
-        SaveSetting("display", "crystal_onix", on ? "on" : "off", text);
+        SaveSetting("display", "aspect", fill ? "21:9" : "16:9", text);
     }
     static struct InstallOptionsHandler
     {
@@ -386,7 +404,8 @@ namespace CTRPluginFramework
             OneScreen::g_optionsSetBattleSize = OptionsBattleSize;
             OneScreen::g_optionsSetMenuSize = OptionsMenuSize;
             OneScreen::g_optionsSetRotomStyle = OptionsRotomStyle;
-            OneScreen::g_optionsSetCrystalOnix = OptionsCrystalOnix;
+            OneScreen::g_optionsSetShinyLook = OptionsShinyLook;
+            OneScreen::g_optionsSetScreenShape = OptionsScreenShape;
         }
     } s_installOptionsHandler;
 
@@ -621,6 +640,13 @@ namespace CTRPluginFramework
         if ((fields = std::sscanf(line.c_str(), "press %15s %u", word, &a)) >= 1
             && OneScreen::ButtonFromName(word) != 0)
             OneScreen::ButtonsPress(OneScreen::ButtonFromName(word), fields == 2 ? a : 3);
+        else if ((fields = std::sscanf(line.c_str(), "rpress %15s %u %u", word, &a, &b)) == 3
+                 && OneScreen::ButtonFromName(word) != 0)
+            OneScreen::ButtonsRealPress(OneScreen::ButtonFromName(word), a, b);
+        else if (line == "padfix on" || line == "padfix off")
+            OneScreen::ButtonsDeferSet(line == "padfix on");
+        else if (line == "padlog")
+            WriteLog(OneScreen::ButtonsPadLog(), false);
         else if (std::sscanf(line.c_str(), "hold %15s", word) == 1 && OneScreen::ButtonFromName(word) != 0)
             OneScreen::ButtonsPress(OneScreen::ButtonFromName(word), 0);
         else if (std::sscanf(line.c_str(), "release %15s", word) == 1 && OneScreen::ButtonFromName(word) != 0)
@@ -902,6 +928,15 @@ namespace CTRPluginFramework
             std::string hex;
             for (unsigned char c : d) hex += Utils::Format("%02X ", c);
             WriteLog("movedesc: " + d + "\nmovedesc hex: " + hex, false);
+        }
+        else if (std::sscanf(line.c_str(), "zonedump %u %u", &a, &b) == 2)
+            WriteLog(OneScreen::ZoneDump(a, b), false);
+        else if (std::sscanf(line.c_str(), "moveraw %u", &a) == 1)
+        {   // debug: a move record's first 0x28 bytes (MoveData.cpp)
+            const auto m = OneScreen::UI::AssetMove((u16)a);
+            std::string hex;
+            for (unsigned i = 0; i < 0x28; i++) hex += Utils::Format("%02X ", m.raw[i]);
+            WriteLog(Utils::Format("moveraw %u: target %u | ", a, m.target) + hex, false);
         }
         else if (line == "langmsg")
         {
@@ -1478,7 +1513,9 @@ namespace CTRPluginFramework
             {
                 const int sp = OneScreen::GameTextSpeed();
                 OneScreen::UI::Record::SetTextSpeed(OneScreen::GetSettings().instantText ? 4 : sp < 0 ? 0 : (u8)(sp + 1));
-                OneScreen::UI::Record::SetCrystalOnix(OneScreen::GetSettings().crystalOnix);
+                const OneScreen::Settings &looks = OneScreen::GetSettings();
+                OneScreen::UI::Record::SetShinyLooks(looks.crystalOnix, looks.whiteGengar, looks.blueDragonite,
+                                                     looks.purpleGarchomp, looks.lavenderSlowpoke);
             }
             if (s_speedCheck % 6 == 1)
             {
@@ -1499,6 +1536,7 @@ namespace CTRPluginFramework
                                                      && !OneScreen::MoveLearnTakesTaps()
                                                      && !OneScreen::TitleMenuTakesTaps()
                                                      && !OneScreen::PokedexTakesTaps()
+                                                     && !OneScreen::BoxesTakesTaps()
                                                      && !OneScreen::KeyboardShown());
             }
         }
@@ -1596,6 +1634,8 @@ namespace CTRPluginFramework
         ProfMark("ShopUpdate");
         OneScreen::SellUpdate(scene);
         ProfMark("SellUpdate");
+        OneScreen::KisekaeUpdate(scene);
+        ProfMark("KisekaeUpdate");
         OneScreen::WarpRideScene(scene == "LunaSolDive");
         OneScreen::BoxDetailsUpdate(scene);
         ProfMark("BoxDetailsUpdate");

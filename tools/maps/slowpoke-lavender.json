@@ -1,0 +1,76 @@
+[
+ {
+  "name": "tex1_256x256_F74FFC4C2F17ADA3_1_mip0.png",
+  "op": "recolor",
+  "stops": [
+   [
+    150,
+    94,
+    184
+   ],
+   [
+    198,
+    129,
+    238
+   ],
+   [
+    222,
+    170,
+    248
+   ]
+  ],
+  "anchor": "median",
+  "mask": {
+   "hue": [
+    315,
+    350
+   ],
+   "sat": [
+    0.06,
+    0.26
+   ],
+   "val": [
+    0.3,
+    1
+   ]
+  },
+  "_note": "shiny Slowpoke after hex: the game's pale-pink skin -> hex's lavender; cream muzzle, white tail tip and claws, mouth and eyes stay as the game has them"
+ },
+ {
+  "name": "tex1_128x256_4DC7578F70953D4C_0_mip0.png",
+  "op": "recolor",
+  "stops": [
+   [
+    150,
+    94,
+    184
+   ],
+   [
+    198,
+    129,
+    238
+   ],
+   [
+    222,
+    170,
+    248
+   ]
+  ],
+  "anchor": "median",
+  "mask": {
+   "hue": [
+    315,
+    350
+   ],
+   "sat": [
+    0.06,
+    0.26
+   ],
+   "val": [
+    0.3,
+    1
+   ]
+  },
+  "_note": "eye sheet: the skin round the eyes, same lavender; whites and pupils kept"
+ }
+]

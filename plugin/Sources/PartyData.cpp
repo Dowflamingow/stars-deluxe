@@ -120,6 +120,7 @@ namespace OneScreen
             mon.ppUps[i] = plain[0x66 + i];
         }
         mon.isEgg = (Get32(plain, 0x74) >> 30) & 1;
+        mon.friendship = plain[0xCA];
         mon.ball = plain[0xDC];
         mon.pokerus = plain[0x2B];
 

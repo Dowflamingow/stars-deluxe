@@ -1,0 +1,113 @@
+[
+ {
+  "name": "tex1_256x256_C18E229F29D570FF_1_mip0.png",
+  "op": "recolor",
+  "stops": [
+   [
+    78,
+    124,
+    176
+   ],
+   [
+    133,
+    177,
+    222
+   ],
+   [
+    170,
+    208,
+    242
+   ]
+  ],
+  "anchor": "median",
+  "mask": {
+   "hue": [
+    70,
+    170
+   ],
+   "sat": [
+    0.15,
+    1
+   ],
+   "val": [
+    0.12,
+    1
+   ]
+  },
+  "_note": "green skin (body, head, wing frames, fin edges, dark-green patches) -> baby blue from the reference (body mid 133,177,222); median anchor keeps flat skin exactly mid blue, shading and outlines go darker/lighter (cream belly left as the game has it: (239,228,191) vs the reference's (247,237,208), and a cream rule also tinted the white claws)"
+ },
+ {
+  "name": "tex1_256x256_867D030EABFCBEC1_1_mip0.png",
+  "op": "recolor",
+  "stops": [
+   [
+    78,
+    124,
+    176
+   ],
+   [
+    133,
+    177,
+    222
+   ],
+   [
+    170,
+    208,
+    242
+   ]
+  ],
+  "anchor": "median",
+  "mask": {
+   "hue": [
+    70,
+    170
+   ],
+   "sat": [
+    0.15,
+    1
+   ],
+   "val": [
+    0.12,
+    1
+   ]
+  },
+  "_note": "green skin (body, head, wing frames, fin edges, dark-green patches) -> baby blue from the reference (body mid 133,177,222); median anchor keeps flat skin exactly mid blue, shading and outlines go darker/lighter (cream belly left as the game has it: (239,228,191) vs the reference's (247,237,208), and a cream rule also tinted the white claws)"
+ },
+ {
+  "name": "tex1_128x256_11B9920DD507A221_1_mip0.png",
+  "op": "recolor",
+  "stops": [
+   [
+    78,
+    124,
+    176
+   ],
+   [
+    133,
+    177,
+    222
+   ],
+   [
+    170,
+    208,
+    242
+   ]
+  ],
+  "anchor": "median",
+  "mask": {
+   "hue": [
+    70,
+    170
+   ],
+   "sat": [
+    0.15,
+    1
+   ],
+   "val": [
+    0.12,
+    1
+   ]
+  },
+  "_note": "eye sheet: same green skin around the eyes -> the same baby blue (eye whites and pupils untouched)"
+ }
+]

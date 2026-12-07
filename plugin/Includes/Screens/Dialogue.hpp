@@ -36,6 +36,9 @@ namespace OneScreen
     void ShopUpdate(const std::string &scene);                    // plugin thread
     bool ShopCounterUp(void);                                     // plugin thread
     bool ShopOnScreen(const CTRPluginFramework::Screen &screen);  // OSD callback
+    // The clothing shops (scene Kisekae), in HD beside the try-on model.
+    void KisekaeUpdate(const std::string &scene);                    // plugin thread
+    bool KisekaeOnScreen(const CTRPluginFramework::Screen &screen);  // OSD callback
     // The Bag's sell counter, in HD.
     void SellUpdate(const std::string &scene);
     bool SellOnScreen(const CTRPluginFramework::Screen &screen);

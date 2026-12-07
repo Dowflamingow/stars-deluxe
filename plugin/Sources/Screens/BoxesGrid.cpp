@@ -84,10 +84,12 @@ namespace OneScreen
                 names.push_back(buf);
                 summaries.push_back(std::string("Box: holding a Pokémon, tap ") + slot);
                 // No re-tap: if the game refuses the drop it shows a message,
-                // and a second tap would land on that.
+                // and a second tap would land on that. Done once nothing is carried: put down
+                // (idle), or refused with a message up (modal; "You need to keep a healthy
+                // Pokemon!"), which is the player's to read and close.
                 drop.push_back({ names.back().c_str(), summaries.back().c_str(), carrying, {
                     StepTap(slot),
-                    StepWaitFor(idle, 90),
+                    StepWaitFor(InScene(SceneBox).Without(WorldBoxCarrying), 90),
                 } });
             }
             for (int next = 0; next < 2; next++)
@@ -273,6 +275,41 @@ namespace OneScreen
             canvas.HLine(r.x, y, r.w, Mix(top, bottom, y - r.y, r.h - 1));
     }
 
+    // Stars Deluxe look (owner, 6 Dec: the boxes as part of the battle UI / X menu / Bag set):
+    // the Bag's two-tone navy rows for the slots and pills, the battle plates' lagoon glass for
+    // the Pokemon at the cursor, the battle card's gold level pill for the box count.
+    static constexpr UI::Color RowEdge = Rgb(0x34, 0x4A, 0x6C), RowFill = Rgb(0x1B, 0x2C, 0x47);
+    static constexpr UI::Color Ink = Rgb(0x0E, 0x1B, 0x2E);
+
+    static void DrawNavyRow(UI::Canvas &canvas, const UI::Rect &r, int radius, bool dim)
+    {
+        const u8 a = dim ? 0x78 : 0xFF;
+        canvas.FillRoundRect(r, radius, Rgb(RowEdge.r, RowEdge.g, RowEdge.b, a));
+        canvas.FillRoundRect(UI::Inset(r, 1), std::max(radius - 1, 0), Rgb(RowFill.r, RowFill.g, RowFill.b, a));
+    }
+
+    // The battle plates' glass: lagoon to deep blue, a monstera leaf and a hibiscus bleeding in
+    // at the ends, a shine along the top, a white rim.
+    static void DrawLagoonGlass(UI::Canvas &canvas, const UI::Rect &r, int radius)
+    {
+        if (!canvas.Gradient(r, radius, Rgb(0x2A, 0xB3, 0xC9, 0xF4), Rgb(0x16, 0x84, 0xBC, 0xF6), Rgb(0x15, 0x4F, 0x99, 0xF8)))
+        {
+            canvas.FillRoundRect(r, radius, Theme::SurfaceRaised);
+            return;
+        }
+        const UI::Rect saved = canvas.GetClip();
+        canvas.SetRoundClip(r, radius);
+        const float h = (float)r.h;
+        Theme::DrawHibiscus(canvas, r.Right() - h * 0.2f, r.y + h * 0.8f, h * 1.1f, 0.35f, Rgb(0xFF, 0xFF, 0xFF, 0x40),
+                            Rgb(0xFF, 0xFF, 0xFF, 0x34));
+        Theme::DrawMonstera(canvas, r.x - h * 0.1f, r.Bottom() + h * 0.1f, h * 1.0f, -0.85f, Rgb(0xA6, 0xF4, 0xEA, 0x40),
+                            Rgb(0, 0, 0, 0));
+        canvas.FillRoundRect(UI::Rect{ r.x + radius / 2, r.y + 1, r.w - radius, std::max<int>(3, r.h * 2 / 5) }, radius / 2,
+                             Rgb(0xFF, 0xFF, 0xFF, 0x1C));
+        canvas.SetClip(saved);
+        canvas.StrokeRoundRect(r, radius, Rgb(0xFF, 0xFF, 0xFF, 0xD8), 1);
+    }
+
     // The game's blue arrow beside the box name, pointing left or right.
     static void DrawArrow(UI::Canvas &canvas, int x, int cy, bool right)
     {
@@ -322,12 +359,18 @@ namespace OneScreen
         Theme::TextStyle style;
         style.size = Theme::TextSize::Small;
         style.align = UI::Align::Center;
-        if (label.empty())
-            canvas.StrokeRoundRect(r, 6, EmptyLine, 1);
-        else if (party && Theme::Modern(canvas))
+        if (label.empty() && Theme::Modern(canvas))
         {
-            // Stars Deluxe: the party row uses the same raised navy cells as the box.
-            canvas.FillRoundRect(r, 8, dim ? Rgb(0x1B, 0x2C, 0x47, 0x70) : Theme::SurfaceRaised);
+            // An empty slot: a sunken well in the lagoon, so the grid stays readable.
+            canvas.FillRoundRect(r, 7, Rgb(0x0A, 0x24, 0x4A, 0x58));
+            canvas.StrokeRoundRect(r, 7, Rgb(0xFF, 0xFF, 0xFF, 0x30), 1);
+        }
+        else if (label.empty())
+            canvas.StrokeRoundRect(r, 6, EmptyLine, 1);
+        else if (Theme::Modern(canvas))
+        {
+            // Stars Deluxe: box and party slots are the Bag's navy rows.
+            DrawNavyRow(canvas, r, 7, dim);
             style.color = dim ? DimText : White;
         }
         else if (party)
@@ -339,9 +382,6 @@ namespace OneScreen
         }
         else
         {
-            if (Theme::Modern(canvas))
-                canvas.FillRoundRect(r, 6, dim ? Rgb(0x1B, 0x2C, 0x47, 0x70) : Theme::SurfaceRaised);
-            else
             canvas.FillRoundRect(r, 6, dim ? Rgb(MonPlate.r, MonPlate.g, MonPlate.b, MonPlate.a / 2) : MonPlate);
             style.color = dim ? DimText : White;
             style.outline = dim ? Rgb(0, 0, 0, 0) : FrameLine;
@@ -389,7 +429,7 @@ namespace OneScreen
             const UI::Rect ring = UI::Inset(r, -2);
             canvas.Tag(550, 90);     // glides to the next slot (host drawing)
             if (holding)
-                canvas.StrokeRoundRect(ring, 8, Theme::CursorRed, 2);
+                canvas.StrokeRoundRect(ring, 8, Theme::Modern(canvas) ? Theme::Coral : Theme::CursorRed, Theme::Modern(canvas) ? 3 : 2);
             else
                 Theme::DrawHighlightFrame(canvas, ring, 8);
         }
@@ -403,6 +443,151 @@ namespace OneScreen
             x += Theme::DrawButtonPrompt(canvas, x, r.y, p.first, p.second) + (p.second.empty() ? 2 : 6);
     }
 
+    using Prompts = std::vector<std::pair<Theme::Button, std::string>>;
+
+    static UI::Rect ListButtonRect(void)
+    {
+        const UI::Rect footer = FooterRect();
+        return UI::Rect{ footer.Right() - 76, footer.y, 76, footer.h };
+    }
+
+    // The screen waits on the player (the prompts show, taps act).
+    static bool Waiting(const BoxesView &view, bool pill, bool pickerToo = false)
+    {
+        return view.busy.empty() && (pickerToo || !view.picker) && (view.mode == BoxMode::Idle || view.mode == BoxMode::Carrying)
+               && (pill || view.cursor != BoxCursorBoxList);
+    }
+
+    // The footer's prompts while waiting (drawn, and hit by taps).
+    static Prompts FooterPrompts(const BoxesView &view)
+    {
+        const bool carrying = view.mode == BoxMode::Carrying;
+        const bool onList = view.cursor == BoxCursorBoxList;
+        const bool onMon = view.cursor < BoxSlots ? !view.slots[view.cursor].empty()
+                           : view.cursor < BoxSlots + BoxPartySlots ? !view.party[view.cursor - BoxSlots].empty() : false;
+        if (carrying)
+            return { { Theme::Button::A, onList ? "Box List" : "Drop" }, { Theme::Button::B, "Cancel" },
+                     { Theme::Button::L, "" }, { Theme::Button::R, "Box" } };
+        if (onList)
+            return { { Theme::Button::A, "Box List" }, { Theme::Button::L, "" },
+                     { Theme::Button::R, "Box" }, { Theme::Button::B, "Exit" } };
+        if (view.cursor == BoxCursorName)
+            // A on the box name opens the game's box menu (Switch Box, Wallpaper, Name).
+            return { { Theme::Button::A, "Box options" }, { Theme::Button::L, "" },
+                     { Theme::Button::R, "Box" }, { Theme::Button::B, "Exit" } };
+        if (!onMon)
+            // An empty slot: A, X and Y do nothing there, so only turning and leaving.
+            return { { Theme::Button::L, "" }, { Theme::Button::R, "Box" }, { Theme::Button::B, "Exit" } };
+        return { { Theme::Button::A, "Move" }, { Theme::Button::X, "Options" }, { Theme::Button::Y, "Details" },
+                 { Theme::Button::L, "" }, { Theme::Button::R, "Box" }, { Theme::Button::B, "Exit" } };
+    }
+
+    static u32 KeyOf(Theme::Button b)
+    {
+        switch (b)
+        {
+        case Theme::Button::A: return BoxesKeyA;
+        case Theme::Button::B: return BoxesKeyB;
+        case Theme::Button::X: return BoxesKeyX;
+        case Theme::Button::Y: return BoxesKeyY;
+        case Theme::Button::L: return BoxesKeyL;
+        case Theme::Button::R: return BoxesKeyR;
+        default: return 0;
+        }
+    }
+
+    // The picker's panel and tiles (DrawPicker draws them from here too).
+    struct PickerLayout
+    {
+        UI::Rect panel, foot;
+        int cols = 8, n = 0, gap = 4, tileW = 0, tileH = 0, top = 0;
+        UI::Rect Tile(int i) const
+        {
+            return UI::Rect{ panel.x + 10 + (i % cols) * (tileW + gap), top + (i / cols) * (tileH + gap), tileW, tileH };
+        }
+    };
+
+    static PickerLayout PickerLayoutFor(const BoxesView &view)
+    {
+        PickerLayout l;
+        // As tall as its rows (a save with 8 boxes left most of a full-height panel empty), centred.
+        const UI::Rect most = UI::Inset(BoxesArea, 6, 6, 6, 6);
+        l.n = (int)std::min<u32>(view.unlocked, 32);
+        const int rows = std::max((l.n + l.cols - 1) / l.cols, 1);
+        const int tileH = std::min<int>(40, (most.h - 28 - 26 - l.gap * (rows - 1)) / rows);
+        const int ph = std::min<int>(most.h, 28 + rows * tileH + l.gap * (rows - 1) + 8 + 26);
+        l.panel = { most.x, most.y + (most.h - ph) / 2, most.w, ph };
+        l.tileW = (l.panel.w - 20 - l.gap * (l.cols - 1)) / l.cols;
+        l.top = l.panel.y + 28;
+        l.tileH = std::min<int>(40, (l.panel.h - 28 - 26 - l.gap * (rows - 1)) / rows);
+        l.foot = { l.panel.x + 10, l.panel.Bottom() - 24, l.panel.w - 20, 20 };
+        return l;
+    }
+
+    static bool Inside(const UI::Rect &r, int x, int y)
+    {
+        return x >= r.x && x < r.Right() && y >= r.y && y < r.Bottom();
+    }
+
+    // A prompt row's buttons, as DrawPrompts lays them out.
+    static int PromptAt(const Prompts &prompts, const UI::Rect &row, int x, int y)
+    {
+        if (y < row.y - 3 || y >= row.y + Theme::PromptHeight + 3)
+            return -1;
+        int px = row.x;
+        for (size_t i = 0; i < prompts.size(); i++)
+        {
+            const int w = Theme::PromptWidth(prompts[i].first, prompts[i].second);
+            if (x >= px - 3 && x < px + w + 3)
+                return (int)i;
+            px += w + (prompts[i].second.empty() ? 2 : 6);
+        }
+        return -1;
+    }
+
+    BoxesHit BoxesHitTest(const BoxesView &view, int x, int y)
+    {
+        BoxesHit hit;
+        if (view.picker)
+        {
+            const PickerLayout l = PickerLayoutFor(view);
+            for (int i = 0; i < l.n; i++)
+                if (Inside(UI::Inset(l.Tile(i), -2), x, y))
+                    return { BoxesHit::PickTile, i };
+            const Prompts prompts = { { Theme::Button::A, "Go to box" }, { Theme::Button::B, "Back" } };
+            const int p = PromptAt(prompts, l.foot, x, y);
+            if (p >= 0)
+                return { BoxesHit::Key, (int)KeyOf(prompts[p].first) };
+            if (!Inside(l.panel, x, y))
+                return { BoxesHit::Key, (int)BoxesKeyB };
+            return hit;
+        }
+        if (!Waiting(view, true))
+            return hit;
+        for (u32 i = 0; i < BoxSlots + BoxPartySlots; i++)
+            if (Inside(UI::Inset(BoxesCellRect(i), -1), x, y))
+                return { BoxesHit::Cell, (int)i };
+        const UI::Rect name = BoxesCellRect(BoxCursorName);
+        if (Inside(name, x, y))
+            return { BoxesHit::Name, 0 };
+        const int my = name.y + name.h / 2;
+        if (y >= my - 14 && y < my + 14)
+        {
+            if (x >= name.x - 4 - ArrowW - 6 && x < name.x)
+                return { BoxesHit::PrevBox, 0 };
+            if (x >= name.Right() && x < name.Right() + 4 + ArrowW + 6)
+                return { BoxesHit::NextBox, 0 };
+        }
+        const bool pillShown = view.cursor == BoxCursorBoxList || view.mode == BoxMode::Carrying;
+        if (pillShown && Inside(ListButtonRect(), x, y))
+            return { BoxesHit::BoxList, 0 };
+        const Prompts prompts = FooterPrompts(view);
+        const int p = PromptAt(prompts, FooterRect(), x, y);
+        if (p >= 0)
+            return { BoxesHit::Key, (int)KeyOf(prompts[p].first) };
+        return hit;
+    }
+
     static void DrawPicker(UI::Canvas &canvas, const BoxesView &view);
 
     void DrawBoxes(UI::Canvas &canvas, const BoxesView &view, const UI::PokeIconCache *icons)
@@ -414,10 +599,9 @@ namespace OneScreen
         // Wallpaper: dark frame, grass gradient, a few lighter tufts.
         if (Theme::Modern(canvas))
         {
-            Theme::DrawSurface(canvas, BoxesArea, BoxesRadius);
-            // Solid: the game's own box screen showed through the empty slots as faint names.
-            canvas.FillRoundRect(BoxesArea, BoxesRadius, UI::Rgb(0x0E, 0x1B, 0x2E, 0xFF));
-            canvas.StrokeRoundRect(BoxesArea, BoxesRadius, Theme::SurfaceEdge, 1);
+            // The menus' lagoon with its Alola flowers, as the Bag and the X menu. Solid: the
+            // game's own box screen showed through the empty slots as faint names.
+            Theme::DrawSolidSurface(canvas, BoxesArea, BoxesRadius);
         }
         else
         {
@@ -435,10 +619,11 @@ namespace OneScreen
         // the cursor in a window beside it, with its ball.
         const UI::Rect name = BoxesCellRect(BoxCursorName);
         const int radius = name.h / 2;
-        if (Theme::Modern(canvas))
+        const bool modern = Theme::Modern(canvas);
+        if (modern)
         {
-            canvas.FillRoundRect(name, radius, Theme::SurfaceRaised);
-            canvas.StrokeRoundRect(name, radius, Theme::SurfaceEdge, 1);
+            DrawNavyRow(canvas, name, radius, false);
+            canvas.StrokeRoundRect(name, radius, Rgb(0xFF, 0xFF, 0xFF, 0x50), 1);
         }
         else
         {
@@ -448,24 +633,46 @@ namespace OneScreen
         }
         if (view.cursor == BoxCursorName)
             Theme::DrawHighlightFrame(canvas, UI::Inset(name, -2), radius + 2);
-        DrawArrow(canvas, name.x - 4 - ArrowW, name.y + name.h / 2, false);
-        DrawArrow(canvas, name.Right() + 4, name.y + name.h / 2, true);
-        Theme::TextStyle title;
-        title.color = White;
-        title.outline = TabLine;
-        title.align = UI::Align::Center;
-        Theme::DrawText(canvas, view.boxName, UI::Inset(name, 34, 0, 34, 0), title);
         char count[24];
         std::snprintf(count, sizeof(count), "%u/%u", (unsigned)(view.tray + 1), (unsigned)view.unlocked);
+        Theme::TextStyle title;
+        title.color = White;
+        title.align = UI::Align::Center;
         Theme::TextStyle small;
         small.size = Theme::TextSize::Small;
-        small.color = White;
-        small.outline = TabLine;
         small.align = UI::Align::Right;
-        Theme::DrawText(canvas, count, UI::Inset(name, 0, 0, 10, 0), small);
+        if (modern)
+        {
+            // L and R turn the box (the Bag's pockets): their glyphs where the game's arrows were
+            // (still the arrows' tap areas). The count in the battle card's gold level pill.
+            const int gw = Theme::PromptWidth(Theme::Button::L, "");
+            const int gy = name.y + (name.h - Theme::PromptHeight) / 2;
+            Theme::DrawButtonPrompt(canvas, name.x - 4 - ArrowW / 2 - gw / 2, gy, Theme::Button::L, "");
+            Theme::DrawButtonPrompt(canvas, name.Right() + 4 + ArrowW / 2 - gw / 2, gy, Theme::Button::R, "");
+            const int cw = Theme::MeasureText(count, Theme::TextSize::Small) + 12;
+            const UI::Rect pill = { name.Right() - 4 - cw, name.y + 4, cw, name.h - 8 };
+            canvas.FillRoundRect(pill, pill.h / 2, Theme::SunGold);
+            small.color = Ink;
+            small.align = UI::Align::Center;
+            Theme::DrawText(canvas, count, pill, small);
+            Theme::DrawText(canvas, view.boxName, UI::Rect{ name.x + 10, name.y, pill.x - 4 - name.x - 10, name.h }, title);
+        }
+        else
+        {
+            DrawArrow(canvas, name.x - 4 - ArrowW, name.y + name.h / 2, false);
+            DrawArrow(canvas, name.Right() + 4, name.y + name.h / 2, true);
+            title.outline = TabLine;
+            Theme::DrawText(canvas, view.boxName, UI::Inset(name, 34, 0, 34, 0), title);
+            small.color = White;
+            small.outline = TabLine;
+            Theme::DrawText(canvas, count, UI::Inset(name, 0, 0, 10, 0), small);
+        }
 
         const UI::Rect info = InfoRect();
-        Theme::DrawWindow(canvas, info);
+        if (modern)
+            DrawLagoonGlass(canvas, info, info.h / 2);
+        else
+            Theme::DrawWindow(canvas, info);
         std::string what;
         u8 ball = 0;
         if (carrying)
@@ -493,17 +700,20 @@ namespace OneScreen
             what = "Empty";
         DrawBallIcon(canvas, info.x + 3, info.y, ball);
         Theme::TextStyle infoText;
-        infoText.color = carrying ? Theme::Highlight : emptySlot ? Rgb(0x8A, 0x9B, 0xB4) : Theme::WindowText;
+        infoText.color = carrying ? (modern ? Theme::SunGold : Theme::Highlight)
+                         : emptySlot ? (modern ? Rgb(0xC8, 0xE4, 0xF0) : Rgb(0x8A, 0x9B, 0xB4)) : Theme::WindowText;
+        if (modern)
+            infoText.outline = Rgb(0x0B, 0x3A, 0x66, 0xC0);
         Theme::DrawText(canvas, what, UI::Inset(info, 29, 0, Theme::WindowPad, 0), infoText);
 
         // The box, then the party on its dark green panel.
         const UI::Rect first = BoxesCellRect(BoxSlots);
         if (Theme::Modern(canvas))
         {
-            // A lagoon outline marks the party row as "with you", apart from the box above.
+            // The party row "with you" on a deeper glass strip under the box, a white rim.
             const UI::Rect strip = { GridX - 3, first.y - 3, GridW + 6, first.h + 6 };
-            canvas.FillRoundRect(strip, 11, Rgb(0x0A, 0x14, 0x24, 0xC0));
-            canvas.StrokeRoundRect(strip, 11, Theme::Lagoon, 1);
+            canvas.FillRoundRect(strip, 11, Rgb(0x08, 0x1A, 0x38, 0xB0));
+            canvas.StrokeRoundRect(strip, 11, Rgb(0xFF, 0xFF, 0xFF, 0x70), 1);
         }
         else
         canvas.FillRoundRect(UI::Rect{ GridX - 3, first.y - 3, GridW + 6, first.h + 6 }, Theme::RowRadius + 3,
@@ -538,30 +748,11 @@ namespace OneScreen
         // cursor there (38). At display resolution it is a pill at the footer's right, with the
         // cursor ring when selected (it vanished there before: 26 Nov).
         const bool onList = view.cursor == BoxCursorBoxList;
-        const bool onMon = view.cursor < BoxSlots ? !view.slots[view.cursor].empty()
-                           : view.cursor < BoxSlots + BoxPartySlots ? !view.party[view.cursor - BoxSlots].empty() : false;
         const bool pill = Theme::Modern(canvas);
-        const UI::Rect listButton = { footer.Right() - 76, footer.y, 76, footer.h };
-        const bool waiting = view.busy.empty() && (view.mode == BoxMode::Idle || carrying)
-                             && (pill || !onList);
-        if (waiting && carrying)
-            DrawPrompts(canvas, footer, { { Theme::Button::A, onList ? "Box List" : "Drop" }, { Theme::Button::B, "Cancel" },
-                                          { Theme::Button::L, "" }, { Theme::Button::R, "Box" } });
-        else if (waiting && onList)
-            DrawPrompts(canvas, footer, { { Theme::Button::A, "Box List" }, { Theme::Button::L, "" },
-                                          { Theme::Button::R, "Box" }, { Theme::Button::B, "Exit" } });
-        else if (waiting && view.cursor == BoxCursorName && !carrying)
-            // A on the box name opens the game's box menu (Switch Box, Wallpaper, Name).
-            DrawPrompts(canvas, footer, { { Theme::Button::A, "Box options" }, { Theme::Button::L, "" },
-                                          { Theme::Button::R, "Box" }, { Theme::Button::B, "Exit" } });
-        else if (waiting && !onMon)
-            // An empty slot: A, X and Y do nothing there, so only turning and leaving.
-            DrawPrompts(canvas, footer, { { Theme::Button::L, "" }, { Theme::Button::R, "Box" },
-                                          { Theme::Button::B, "Exit" } });
-        else if (waiting)
-            DrawPrompts(canvas, footer, { { Theme::Button::A, "Move" }, { Theme::Button::X, "Options" },
-                                          { Theme::Button::Y, "Details" }, { Theme::Button::L, "" },
-                                          { Theme::Button::R, "Box" }, { Theme::Button::B, "Exit" } });
+        const UI::Rect listButton = ListButtonRect();
+        const bool waiting = Waiting(view, pill, true);   // the picker draws over it
+        if (waiting)
+            DrawPrompts(canvas, footer, FooterPrompts(view));
         else if (view.busy.empty() && view.mode == BoxMode::Modal && UI::Record::HostActive())
             ;   // the game's menu and its question are up over the boxes: the question's box is
                 // the prompt (a footer showed through under it)
@@ -578,8 +769,8 @@ namespace OneScreen
         if (pill && waiting && (onList || carrying))
         {
             const int r = listButton.h / 2;
-            canvas.FillRoundRect(listButton, r, Theme::SurfaceRaised);
-            canvas.StrokeRoundRect(listButton, r, Theme::SurfaceEdge, 1);
+            DrawNavyRow(canvas, listButton, r, false);
+            canvas.StrokeRoundRect(listButton, r, Rgb(0xFF, 0xFF, 0xFF, 0x50), 1);
             Theme::TextStyle label;
             label.size = Theme::TextSize::Small;
             label.color = White;
@@ -590,7 +781,7 @@ namespace OneScreen
             {
                 canvas.Tag(550, 90);     // the same ring as the cells: it glides down to here
                 if (carrying)
-                    canvas.StrokeRoundRect(UI::Inset(listButton, -2), r + 2, Theme::CursorRed, 2);
+                    canvas.StrokeRoundRect(UI::Inset(listButton, -2), r + 2, Theme::Coral, 3);
                 else
                     Theme::DrawHighlightFrame(canvas, UI::Inset(listButton, -2), r + 2);
             }
@@ -604,29 +795,22 @@ namespace OneScreen
     {
         canvas.Group(600);
         canvas.FillRect(BoxesArea, UI::Rgb(0x06, 0x0E, 0x1C, 0xC0));
-        // As tall as its rows (a save with 8 boxes left most of a full-height panel empty), centred.
-        const UI::Rect most = UI::Inset(BoxesArea, 6, 6, 6, 6);
-        const int pcols = 8, pn = (int)std::min<u32>(view.unlocked, 32), prows = std::max((pn + pcols - 1) / pcols, 1);
-        const int ptileH = std::min<int>(40, (most.h - 28 - 26 - 4 * (prows - 1)) / prows);
-        const int ph = std::min<int>(most.h, 28 + prows * ptileH + 4 * (prows - 1) + 8 + 26);
-        const UI::Rect panel = { most.x, most.y + (most.h - ph) / 2, most.w, ph };
-        Theme::DrawSurface(canvas, panel, 12);
-        canvas.FillRoundRect(panel, 12, UI::Rgb(0x0E, 0x1B, 0x2E, 0xFF));   // solid: the boxes behind showed through
-        canvas.StrokeRoundRect(panel, 12, Theme::SurfaceEdge, 1);
+        const PickerLayout l = PickerLayoutFor(view);
+        const UI::Rect panel = l.panel;
+        Theme::DrawSolidSurface(canvas, panel, 12);   // solid: the boxes behind showed through
         Theme::TextStyle title;
-        title.color = Theme::SunGold;
-        Theme::DrawText(canvas, "Boxes", UI::Rect{ panel.x + 12, panel.y + 4, 120, 20 }, title);
-        const int cols = 8, n = (int)std::min<u32>(view.unlocked, 32);
-        const int rows = (n + cols - 1) / cols;
-        const int gap = 4, tileW = (panel.w - 20 - gap * (cols - 1)) / cols;
-        const int top = panel.y + 28, tileH = std::min<int>(40, (panel.h - 28 - 26 - gap * (rows - 1)) / std::max(rows, 1));
+        title.color = Theme::WindowText;
+        title.align = UI::Align::Center;
+        Theme::DrawText(canvas, "Boxes", UI::Rect{ panel.x + 12, panel.y + 4, panel.w - 24, 20 }, title);
+        const int n = l.n;
         for (int i = 0; i < n; i++)
         {
-            const UI::Rect t = { panel.x + 10 + (i % cols) * (tileW + gap), top + (i / cols) * (tileH + gap), tileW, tileH };
+            const UI::Rect t = l.Tile(i);
             const bool here = (u32)i == view.tray;
             canvas.Group((u16)(610 + i));
-            canvas.FillRoundRect(t, 7, here ? UI::Rgb(0x24, 0x3A, 0x5C) : Theme::SurfaceRaised);
-            canvas.StrokeRoundRect(t, 7, here ? Theme::Lagoon : Theme::SurfaceEdge, 1);
+            DrawNavyRow(canvas, t, 7, false);
+            if (here)   // the box you are in: a white rim (gold is the cursor's)
+                canvas.StrokeRoundRect(t, 7, UI::Rgb(0xFF, 0xFF, 0xFF, 0xC0), 2);
             Theme::TextStyle name;
             name.size = Theme::TextSize::Small;
             name.color = Theme::WindowText;
@@ -635,7 +819,7 @@ namespace OneScreen
             Theme::DrawText(canvas, view.boxNames[i], UI::Rect{ t.x + 3, t.y + 2, t.w - 6, 15 }, name);
             const int c = view.counts[i];
             const UI::Rect bar = { t.x + 6, t.Bottom() - 9, t.w - 12, 4 };
-            canvas.FillRoundRect(bar, 2, UI::Rgb(0x0E, 0x1B, 0x2E));
+            canvas.FillRoundRect(bar, 2, Ink);
             if (c > 0)
                 canvas.FillRoundRect(UI::Rect{ bar.x, bar.y, std::max<int>(4, bar.w * c / 30), bar.h }, 2,
                                      c >= 30 ? Theme::Coral : Theme::Lagoon);
@@ -650,8 +834,7 @@ namespace OneScreen
             }
         }
         canvas.Group(0);
-        const UI::Rect foot = { panel.x + 10, panel.Bottom() - 24, panel.w - 20, 20 };
-        DrawPrompts(canvas, foot, { { Theme::Button::A, "Go to box" }, { Theme::Button::B, "Back" } });
+        DrawPrompts(canvas, l.foot, { { Theme::Button::A, "Go to box" }, { Theme::Button::B, "Back" } });
     }
 
     void DrawBoxesBadge(UI::Canvas &canvas)

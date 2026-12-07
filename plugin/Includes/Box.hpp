@@ -26,6 +26,7 @@ namespace OneScreen
         u32 draw = 0;           // App::Box::BoxLowBgDraw
         BoxMode mode = BoxMode::Unknown;
         u32 cursor = 0;         // BoxCursor* values (BoxData.hpp)
+        u32 listenerVt = 0;     // the input listener's vtable, as an offset in the module (the mode)
         u32 realCursor = 0;     // address of the game's own cursor (BoxLowBgFrame +0x108), 0 if not found
         u32 tray = 0;           // the box on screen, 0-based
         // The screen's own copy of the party: it compacts it while you move

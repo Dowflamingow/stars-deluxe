@@ -1613,6 +1613,7 @@ namespace OneScreen
                 row.power = info.power;
                 row.accuracy = info.accuracy;
                 row.category = info.category;
+                row.target = info.target;
             }
             if (row.type != 0xFF)
                 row.typeName = UI::AssetTypeName(row.type);

@@ -11,23 +11,48 @@ namespace OneScreen
 {
 namespace Screens
 {
-    bool TargetSelectable(const TargetSlot &slot)
+    // Tester (beta.7, SOS battle): the page only offered foes, so a self move (Growth) had its
+    // own Pokemon greyed out as "You" and could not be used.
+    bool TargetSelectable(const TargetSlot &slot, u8 moveTarget)
     {
-        return slot.live && slot.foe && !slot.self;
+        if (!slot.live)
+            return false;
+        bool self = false, ally = false, foe = true;
+        switch (moveTarget)
+        {
+        case TargetAdjacent: case TargetAllAdjacent: case TargetAny: ally = true; break;
+        case TargetAllyOrSelf: self = ally = true; foe = false; break;
+        case TargetAlly: ally = true; foe = false; break;
+        case TargetOwnParty: case TargetSelf: case TargetOwnSide: self = true; foe = false; break;
+        case TargetEveryone: case TargetField: self = ally = true; break;
+        case TargetVaries: self = true; break;
+        default: break;   // foes: one or all of them, a side, random, unknown
+        }
+        return slot.self ? self : slot.foe ? foe : ally;
     }
-    u8 FirstTarget(const TargetSlot slots[4])
+    u8 FirstTarget(const TargetSlot slots[4], u8 moveTarget)
     {
-        for (u8 i = 0; i < 4; i++) if (TargetSelectable(slots[i])) return i;
+        for (u8 i = 0; i < 4; i++) if (TargetSelectable(slots[i], moveTarget)) return i;
         return 0xFF;
     }
-    u8 NextTarget(const TargetSlot slots[4], u8 cursor, int delta)
+    u8 NextTarget(const TargetSlot slots[4], u8 cursor, int delta, u8 moveTarget)
     {
-        if (cursor >= 4) return FirstTarget(slots);
+        if (cursor >= 4) return FirstTarget(slots, moveTarget);
         for (int i = 0; i < 4; i++) {
             cursor = StepCursor(cursor, 4, delta);
-            if (TargetSelectable(slots[cursor])) return cursor;
+            if (TargetSelectable(slots[cursor], moveTarget)) return cursor;
         }
         return 0xFF;
+    }
+    bool SpreadTarget(u8 moveTarget)
+    {
+        return moveTarget == TargetAllAdjacent || moveTarget == TargetAllFoes || moveTarget == TargetEveryone
+            || moveTarget == TargetField || moveTarget == TargetFoeSide || moveTarget == TargetOwnSide
+            || moveTarget == TargetOwnParty;
+    }
+    bool SelfOnlyTarget(u8 moveTarget)
+    {
+        return moveTarget == TargetSelf || moveTarget == TargetOwnParty || moveTarget == TargetOwnSide;
     }
     std::string StatStagesText(const u8 stages[7])
     {
@@ -316,7 +341,7 @@ namespace Screens
     // Which page shows for the game's screen. Other screens (intro objects,
     // questions the menu doesn't know) get the helper; one not reached from
     // the Bag or Pokémon list shows only once it has stayed (Visible).
-    static BattlePage PageFor(const BattleSnapshot &snap)
+    static BattlePage PageFor(const BattleSnapshot &snap, u8 moveTarget)
     {
         if (snap.afterCatch)
             return BattlePage::Game;
@@ -336,9 +361,9 @@ namespace Screens
         // the HD page then held A with nothing to pick (26 Nov, Route 5 double: stuck 10 min).
         // The game's own target screen takes those.
         case GameMenu::Target:
-            return FirstTarget(snap.targets) < 4 ? BattlePage::Target : BattlePage::Game;
+            return FirstTarget(snap.targets, moveTarget) < 4 ? BattlePage::Target : BattlePage::Game;
         case GameMenu::Other:
-            return snap.otherVtable == TargetVtable && FirstTarget(snap.targets) < 4 ? BattlePage::Target
+            return snap.otherVtable == TargetVtable && FirstTarget(snap.targets, moveTarget) < 4 ? BattlePage::Target
                                                                                      : BattlePage::Game;
         default:                    return BattlePage::Hidden;
         }
@@ -394,7 +419,7 @@ namespace Screens
                     break;
                 }
         }
-        if (page == BattlePage::Target) m_cursor = FirstTarget(snap.targets);
+        if (page == BattlePage::Target) m_cursor = FirstTarget(snap.targets, m_moveTarget);
         m_bagCursor = 0;
         m_bagTop = 0;
         m_wantPocket = -1;
@@ -606,12 +631,12 @@ namespace Screens
             break;
         case Goal::Target:
         case Goal::TargetBack:
-            if (PageFor(snap) != BattlePage::Target)
+            if (PageFor(snap, m_moveTarget) != BattlePage::Target)
                 EndGoal("");
             else if (m_goal == Goal::Target && m_used)
                 EndGoal("The game didn't answer, try again");
             else if (m_goal == Goal::Target && (m_goalArg < 0 || m_goalArg >= 4
-                     || !TargetSelectable(snap.targets[m_goalArg])))
+                     || !TargetSelectable(snap.targets[m_goalArg], m_moveTarget)))
                 EndGoal("Target changed, choose again");
             else
             {
@@ -813,12 +838,12 @@ namespace Screens
 
     void BattleMenu::UpdateTarget(const BattleSnapshot &snap, u32 pressed)
     {
-        if (m_cursor >= 4 || !TargetSelectable(snap.targets[m_cursor])) m_cursor = FirstTarget(snap.targets);
+        if (m_cursor >= 4 || !TargetSelectable(snap.targets[m_cursor], m_moveTarget)) m_cursor = FirstTarget(snap.targets, m_moveTarget);
         if (pressed & (BattleKeys::Left | BattleKeys::Up))
-            m_cursor = NextTarget(snap.targets, m_cursor, -1);
+            m_cursor = NextTarget(snap.targets, m_cursor, -1, m_moveTarget);
         else if (pressed & (BattleKeys::Right | BattleKeys::Down))
-            m_cursor = NextTarget(snap.targets, m_cursor, 1);
-        else if ((pressed & BattleKeys::A) && m_cursor < 4 && TargetSelectable(snap.targets[m_cursor]))
+            m_cursor = NextTarget(snap.targets, m_cursor, 1, m_moveTarget);
+        else if ((pressed & BattleKeys::A) && m_cursor < 4 && TargetSelectable(snap.targets[m_cursor], m_moveTarget))
             StartGoal(Goal::Target, m_cursor, "");
         else if (pressed & BattleKeys::B)
             StartGoal(Goal::TargetBack, 0, "");
@@ -827,8 +852,8 @@ namespace Screens
     BattleMenuOutput BattleMenu::Update(const BattleSnapshot &snap, u32 pressed)
     {
         BattleMenuOutput out;
-        BattlePage page = PageFor(snap);
-        if (!snap.inBattle) { m_spread = false; m_zMode = false; }
+        BattlePage page = PageFor(snap, m_moveTarget);
+        if (!snap.inBattle) { m_spread = false; m_zMode = false; m_moveTarget = TargetUnknown; }
         if (page == BattlePage::Command)
             m_seenCommand = true;
         else if (!snap.inBattle)
@@ -1141,7 +1166,8 @@ namespace Screens
                     else if (row.pp == 0 && anyPp)
                         m_note = (row.name.empty() ? std::string("That move") : row.name) + " has no PP left";
                     else {
-                        m_spread = row.spread;
+                        m_spread = row.spread || SpreadTarget(row.target);
+                        m_moveTarget = row.target;
                         m_queued = MoveActions[m_cursor];
                         m_lastMove = m_cursor;
                     }

@@ -23,6 +23,7 @@ namespace OneScreen
     // In the Pokédex straight after an evolution (registering the new species): its
     // messages run along the bottom of the top screen, where a corner panel covered them.
     static bool s_afterEvolution = false;
+    static bool s_kisekae = false;        // the clothing shop's HD screen is up (AutoPanelSetKisekae)
     static bool s_nativeScreen = false;   // an HD screen draws the scene (AutoPanelSetNativeScreen)
     static int s_xmenuWait = 0;         // frames the X menu's panel has been wanted but not shown
     static const int XMenuPanelDelay = 15;
@@ -100,7 +101,7 @@ namespace OneScreen
 
         const PanelMode want = s_nativeBattle && (s_scene == SceneBattle || s_afterBattle)
                                ? (s_battleGamePage ? PanelMode::Panel : PanelMode::Off)
-                               : s_afterEvolution || s_nativeScreen ? PanelMode::Off
+                               : s_afterEvolution || s_nativeScreen || s_kisekae ? PanelMode::Off
                                : s_largePage ? PanelMode::Full
                                : (PanelMode)ModeForScene(GetSettings(), s_scene, s_menuOpen);
         if (want == GetPanelMode())
@@ -140,6 +141,11 @@ namespace OneScreen
     void AutoPanelSetLargePage(bool on)
     {
         s_largePage = on;
+    }
+
+    void AutoPanelSetKisekae(bool on)
+    {
+        s_kisekae = on;
     }
 
     void AutoPanelSetNativeScreen(bool on)

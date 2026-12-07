@@ -59,6 +59,9 @@ namespace OneScreen
     static const u32 BoxCroIdle        = 0x2F6F0;
     static const u32 BoxCroModal       = 0x2F6B0;
     static const u32 BoxCroCarrying    = 0x2FA80;
+    // A message the game waits on ("You need to keep a healthy Pokemon!" for the last one):
+    // up over the box like the menu, so the HD box stays (it stepped aside for the raw screen).
+    static const u32 BoxCroMessage     = 0x302B8;
     // App::Box::BoxLowBgFrame, which owns the Idle and Modal listeners (each holds it at +4)
     // and the game's real cursor at +0x108 (BoxLowBgDraw +0xDC is the draw side's copy,
     // updated after each move: writing the copy changes nothing).
@@ -81,8 +84,14 @@ namespace OneScreen
         u32 dir = 0;            // ... then this key steps it onto target
     };
     BoxNavMove BoxNavFor(u32 cursor, u32 dir);
+    // Straight onto a box slot, party slot or the Box List from anywhere (a tap there).
+    BoxNavMove BoxNavTo(u32 target);
     // The keys (BoxNav bits) the HD screen takes at this cursor.
     u32 BoxNavCaptured(u32 cursor);
+    // One direction out of several held at once (a diagonal): up/down before left/right.
+    u32 BoxNavPick(u32 dirs);
+    // The circle pad as one direction (its stronger axis), 0 inside the dead zone. Up is +y.
+    u32 BoxNavStickDir(int x, int y);
     const char *BoxModeName(BoxMode mode);
 
     // A box name (UTF-16 as stored, up to BoxNameUnits units) as UTF-8. An

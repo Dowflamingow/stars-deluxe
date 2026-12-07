@@ -43,6 +43,7 @@ namespace OneScreen
     static const u32 BoxesKeyL = 1u << 9;
     static const u32 BoxesKeyX = 1u << 10;
     static const u32 BoxesKeyY = 1u << 11;
+    static const u32 BoxesKeyB = 1u << 1;
 
     // What the native screen shows.
     struct BoxesView
@@ -79,6 +80,14 @@ namespace OneScreen
     static constexpr UI::Rect BoxesArea = { 8, 6, 384, 228 };
     static constexpr int BoxesRadius = 12;
     UI::Rect BoxesCellRect(u32 index);
+    // A tap on the HD Box screen (layer coordinates; phones and the Mac). Cell: index 0-35;
+    // Key: the HID key bit of the prompt tapped (outside the picker: B); PickTile: the box.
+    struct BoxesHit
+    {
+        enum Kind : u8 { None, Cell, Name, PrevBox, NextBox, BoxList, Key, PickTile } kind = None;
+        int index = 0;
+    };
+    BoxesHit BoxesHitTest(const BoxesView &view, int x, int y);
     // The footer line: hints, or what is happening.
     std::string BoxesFooter(const BoxesView &view);
     // Each Pokémon's box icon comes from `icons` (nullptr, or an icon not

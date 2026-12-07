@@ -93,6 +93,10 @@ namespace OneScreen
         BattleSize   battleSize = BattleSize::Medium;
         MenuSize     menuSize = MenuSize::Medium;
         bool         crystalOnix = true;            // shiny Onix as crystal (the emulator's built-in recolour), owner, 5 Dec
+        bool         whiteGengar = true;            // shiny Gengar in white after hex (6hex) (built-in recolour), owner, 6 Dec
+        bool         blueDragonite = true;          // shiny Dragonite in baby blue (built-in recolour), owner, 6 Dec
+        bool         lavenderSlowpoke = true;       // shiny Slowpoke in lavender after hex (built-in recolour), owner, 6 Dec
+        bool         purpleGarchomp = true;         // shiny Garchomp in purple after hex (built-in recolour), owner, 6 Dec
         uint8_t      rotomStyle = 0;                // Rotom pop-up: 0 the game's own Rotom Dex art, 1 vector, 2 pixel (owner, 5 Dec)
         bool         quickReset = true;             // soft reset straight back to Continue (TitleScreen)
         unsigned     shinyOdds = 4096;              // shiny odds per roll: 1 in this (ShinyOdds.hpp)

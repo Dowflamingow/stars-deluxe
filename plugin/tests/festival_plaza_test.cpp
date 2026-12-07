@@ -61,9 +61,9 @@ static void Keys()
     CHECK(!screen.Ready()); CHECK(screen.CaptureKeys()==0);
     screen.Sampled(FestivalCaptures::hub,log); screen.Sampled(FestivalCaptures::hub,log); CHECK(!screen.Ready());
     screen.Sampled(FestivalCaptures::hub,log); CHECK(screen.Ready());
-    CHECK(screen.CaptureKeys()==(ScreenKey::L|ScreenKey::R|ScreenKey::Start|ScreenKey::B));
+    CHECK(screen.CaptureKeys()==(ScreenKey::L|ScreenKey::R|ScreenKey::Start|ScreenKey::Select));
     for(u32 key:{ScreenKey::A,ScreenKey::DPad,ScreenKey::CPad,ScreenKey::L|ScreenKey::R}) CHECK(!screen.Key(key,log));
-    const u32 keys[]={ScreenKey::L,ScreenKey::R,ScreenKey::Start,ScreenKey::B};
+    const u32 keys[]={ScreenKey::L,ScreenKey::R,ScreenKey::Start,ScreenKey::Select};
     const char *buttons[]={"festival_plaza.pokemon","festival_plaza.bag","festival_plaza.profile","festival_plaza.back"};
     const int xy[][2]={{187,213},{229,213},{145,213},{16,223}};
     for(int i=0;i<4;++i)

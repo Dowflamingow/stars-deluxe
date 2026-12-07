@@ -6,6 +6,69 @@ All notable changes to Stars Deluxe, one section per release
 
 ## [Unreleased]
 
+## [0.1.0-beta.8]
+
+Clothing shops in HD, a restyled PC box with clicks and taps, five new shiny looks with their own
+toggles, and fixes from testers. Installs over 0.1.0-beta.7 and earlier; your saves stay.
+
+### Added
+- Shiny Steelix is crystal too, matching the crystal Onix: ice-blue plates and head, crystal-blue
+  eye frames and grey-white eyes; its red eyes stay (owner: "yes!"). Same toggle, now Options >
+  Crystal Onix & Steelix. Recipe by the Texture Claude (`tools/maps/steelix-crystal.json`); as with
+  Onix, the emulator recolours the game's own textures in memory, nothing extra ships.
+- White shiny Gengar, after hex's (6hex) look: grey-white skin, pink-lilac eyes with plum
+  outlines; tongue, teeth and mouth as the game has them. Its own toggle, Options > White Gengar
+  (on by default; `white_gengar` in the ini).
+- Baby-blue shiny Dragonite: the green skin turns baby blue; the cream belly, claws, wings and the
+  game's own eye colour stay (owner's pick). Its own toggle, Options > Blue Dragonite (on by
+  default; `blue_dragonite` in the ini). Both are colour recipes the emulator applies to the
+  game's own textures in memory (`tools/maps/gengar-white.json`, `tools/maps/dragonite-shiny.json`).
+- Purple shiny Garchomp, after hex's (6hex) look with the purple a little deeper (owner): purple
+  skin, magenta fins and belly; the white parts, yellow chest, claws, eyes and mouth as the game
+  has them. Its own toggle, Options > Purple Garchomp (on by default; `purple_garchomp` in the
+  ini). Recipe: `tools/maps/garchomp-purple.json`.
+- Lavender shiny Slowpoke, after hex's (6hex) look: the game's pale-pink shiny skin turns
+  lavender; the cream muzzle, white tail tip and claws, mouth and eyes stay as the game has them.
+  Its own toggle, Options > Lavender Slowpoke (on by default; `lavender_slowpoke` in the ini).
+  Recipe: `tools/maps/slowpoke-lavender.json`.
+- Clothing shops and fitting rooms in HD: all five apparel shops (Hau'oli boutique, Hau'oli Mall,
+  Heahea, Konikoni, Malie) show their list beside the try-on model instead of covering it: the
+  category with its tabs, each piece with its colour and price (Owned / NEW), the piece you're on
+  and the shop's question with Yes / No. The fitting room gets a shorter list with the worn ticks,
+  Change clothes / Check mirror, and the mirror's help. An empty category shows the game's sign.
+- PC boxes: clicks and taps work on the HD box (slots, party, arrows, the box name and Box List,
+  the prompts at the bottom; the box picker too).
+- Android: the picture can fill a phone wider than 16:9 (owner, 6 Dec). Options > Screen Shape:
+  16:9 (default, bars at the sides of a wider phone) or Fill: the picture fills the screen and the
+  3D view and the game's 2D layout widen to the phone's exact shape, as the Windows build does
+  with `aspect = 21:9`. It is saved as `[display] aspect` in `usum-onescreen.ini` and applies at
+  once; on a 16:9 screen (the AYN Thor) Fill changes nothing. The row shows only in the Android app.
+
+### Changed
+- PC boxes restyled to match the battle UI, X menu and Bag: the lagoon panel with Alola flowers,
+  navy rows for slots, sunken wells for empty ones, the battle plates' glass for the Pokémon at the
+  cursor, the box count in a gold pill, L / R to turn, a coral ring while carrying. Same layout.
+- Eggs: no Poké Ball on eggs in the PC boxes, and an egg's summary shows how close it is to
+  hatching instead of the Judge.
+
+### Fixed
+- PC boxes: the cursor jumped with the circle pad (Box List up onto the last slot, down past the
+  party) and a held direction stopped at the edge (hex). The pad and held keys now follow the HD
+  layout.
+- PC boxes: boxing your last healthy Pokémon showed the game's raw screen in a corner and held A;
+  its "You need to keep a healthy Pokémon!" now shows over the HD box.
+- X menu in Spanish (and any language with a longer "Save"): the HD menu dropped and the next X
+  showed the game's menu in a corner (Tiñin).
+- Talking to people at 60 fps sometimes needed several A presses; one press now always counts
+  (Tiñin).
+- SOS battles: a move that targets its user (Growth) could not be chosen on the target page
+  (Tiñin). The page now offers what the move can actually hit.
+- The Z-Power lesson after the first trial (Kukui's picture) showed an empty text bubble; its
+  text now shows in the HD text box (hex).
+- Jumping down a ledge at 60 fps: the player covered the jump in half the time and then
+  dropped to the ground in one frame, as if teleporting (Tiñin). Ledge jumps now play the
+  whole arc at 60, as at 30.
+
 ## [0.1.0-beta.7]
 
 Rotom in the game's own art, clickable battle prompts, a Crystal Onix toggle, the HD interface in

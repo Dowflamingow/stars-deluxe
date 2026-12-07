@@ -101,6 +101,7 @@ namespace OneScreen
 
     static bool s_summaryHidden = false;
     static bool s_summaryJudge = false;
+    static bool s_summaryEgg = false;     // the summary shows an egg: X (Judge) does nothing
     static int s_summaryPos = -1;           // the Pokémon the summary shows (screen position)
     // A summary the game opened from elsewhere (the Battle Tree's pick screen, ...): drawn from the
     // Pokémon the Status scene holds (StatusShownParam), not from the party.
@@ -277,6 +278,7 @@ namespace OneScreen
             return v;
         v.valid = mon.calcValid;
         v.egg = mon.isEgg;
+        v.hatchCycles = mon.isEgg ? mon.friendship : (u8)0;
         v.shiny = mon.shiny;
         v.hiddenAbility = mon.hiddenAbility;
         for (int i = 0; i < 6; i++)
@@ -1253,6 +1255,7 @@ namespace OneScreen
         view.pos = s_summaryPos;
         view.hidden = s_summaryHidden;
         view.judge = s_summaryJudge;
+        s_summaryEgg = false;
         Pk7 foreign;
         if (s_foreign)
         {
@@ -1264,6 +1267,7 @@ namespace OneScreen
         if (view.pos >= 0 && view.pos < view.count)
         {
             view.mon = s_foreign ? MonView(foreign) : s_mons[view.pos];
+            s_summaryEgg = view.mon.valid && view.mon.egg;
             u32 loader = 0;
             const int slot = s_foreign ? 0 : (s_order[view.pos] < s_party.count ? s_order[view.pos] : view.pos);
             const Pk7 &pk = s_foreign ? foreign : s_party.slots[slot].mon;
@@ -1449,7 +1453,7 @@ namespace OneScreen
                 if (tappedKey & (PartyKey::B | PartyKey::A))
                     ButtonsPress(tappedKey & (PartyKey::B | PartyKey::A), 3);
             }
-            if (!ActionRunning() && ((CaptureRealPressed() & Key::X) || (tappedKey & PartyKey::X)))
+            if (!ActionRunning() && !s_summaryEgg && ((CaptureRealPressed() & Key::X) || (tappedKey & PartyKey::X)))
             {
                 s_summaryJudge = !s_summaryJudge;
                 s_summaryHidden = false;

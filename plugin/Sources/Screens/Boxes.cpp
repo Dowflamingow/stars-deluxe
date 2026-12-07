@@ -9,6 +9,7 @@
 #include "AutoPanel.hpp"
 #include "Box.hpp"
 #include "Buttons.hpp"
+#include "Cursor.hpp"
 #include "Panel.hpp"
 #include "Screens/BoxesGrid.hpp"
 #include "Widescreen.hpp"
@@ -76,7 +77,12 @@ namespace OneScreen
     static u32  s_navRepeatDir = 0, s_navRepeatAt = 0;
     static u32  s_navTarget = ~0u, s_navAt = 0;
     static u32  s_navPressFrames = 0;
+    static u32  s_navHeldPrev = 0, s_navQueued = 0, s_navFrom = 0;
+    static bool s_navNative = false;    // the move under way is the game's own (any step counts)
     static std::string s_prevScene;
+    static const u32 TraceSize = 96;
+    static std::string s_trace[TraceSize];
+    static u32 s_traceCount = 0;
     static BoxView s_game;              // latest read
     static BoxesView s_view;            // what we show
     static bool s_dirty = false;
@@ -428,7 +434,7 @@ namespace OneScreen
         {
             const Pk7 mon = ReadBoxMon(storage, s_game.tray, i);
             update(s_view.slots[i], BoxMonLabel(mon));
-            update(s_view.slotBalls[i], mon.ball);
+            update(s_view.slotBalls[i], mon.isEgg ? (u8)0 : mon.ball);   // the game shows no ball for an egg
             update(s_view.slotShiny[i], mon.shiny && !mon.isEgg && mon.form != Pk7Form::Invalid);
             update(s_view.slotIcons[i], IconFor(mon));
         }
@@ -436,7 +442,7 @@ namespace OneScreen
         {
             const Pk7 mon = s_game.partyValid ? ReadParam(s_game.party[i]) : Pk7();
             update(s_view.party[i], s_game.partyValid ? BoxMonLabel(mon) : "");
-            update(s_view.partyBalls[i], mon.ball);
+            update(s_view.partyBalls[i], mon.isEgg ? (u8)0 : mon.ball);
             update(s_view.partyShiny[i], mon.shiny && !mon.isEgg && mon.form != Pk7Form::Invalid);
             update(s_view.partyIcons[i], s_game.partyValid ? IconFor(mon) : (u16)0);
         }
@@ -541,7 +547,7 @@ namespace OneScreen
         s_countNext = 0;
         s_dirty = true;
         InputCaptureEnd();
-        InputCaptureBegin(CaptureKeys | PickKeys, false, false);
+        InputCaptureBegin(CaptureKeys | PickKeys, true, false);
         s_navMask = 0;
         s_navTarget = ~0u;
         log.push_back(Utils::Format("boxes: picker open (%lu boxes)", storage.unlocked));
@@ -609,71 +615,214 @@ namespace OneScreen
         return dir == BoxNavUp ? "up" : dir == BoxNavDown ? "down" : dir == BoxNavLeft ? "left" : "right";
     }
 
-    // The keys the HD layout moves itself at this cursor; the rest stay with the game (its own
-    // moves and repeat). Kept while a move is under way so the key isn't handed back mid-move.
+    // The directions held now, D-pad and circle pad together (the pad as its stronger axis).
+    static u32 NavHeldDirs(u32 held)
+    {
+        s32 x = 0, y = 0;
+        CaptureRealStick(x, y);
+        u32 dirs = BoxNavStickDir(x, y);
+        if (held & Key::DPadUp)    dirs |= BoxNavUp;
+        if (held & Key::DPadDown)  dirs |= BoxNavDown;
+        if (held & Key::DPadLeft)  dirs |= BoxNavLeft;
+        if (held & Key::DPadRight) dirs |= BoxNavRight;
+        return dirs;
+    }
+
+    // Every direction is ours while the box view waits on the player: the D-pad and the circle
+    // pad both. Left to the game, the pad made the game's own moves (Box List up onto slot 29,
+    // past the party) and a held key stopped where the HD layout's moves begin or end. Kept
+    // while a move is under way so the key isn't handed back mid-move.
     static void NavCapture(void)
     {
         u32 want = 0;
         if (s_navTarget != ~0u)
             want = s_navMask;
         else if (!s_view.picker && s_view.jumpTo < 0 && s_view.busy.empty() && s_game.realCursor != 0)
-            want = BoxNavCaptured(s_game.cursor);
+            want = BoxNavUp | BoxNavDown | BoxNavLeft | BoxNavRight;
         if (want == s_navMask || s_view.picker)
             return;
         s_navMask = want;
-        InputCaptureBegin(CaptureKeys | NavKeys(want), false, false);
+        InputCaptureBegin(CaptureKeys | NavKeys(want), want != 0, false);
     }
 
-    // A taken key: put the game's cursor next to where the HD layout goes and press the one key
-    // that steps onto it (the game's own move, sound and all). True if the key was ours.
-    static bool NavInput(u32 held, u32 pressed, std::vector<std::string> &log)
+    // A direction: one D-pad press for the game's cursor. Where the HD layout moves differently
+    // (BoxNavFor) the cursor is first put next to the target, so the press steps onto it (the
+    // game's own move, sound and all). Held, it repeats (18 frames, then every 6), across the
+    // box/party edge too. True while a move is under way (the other keys wait for it).
+    static bool NavInput(u32 held, std::vector<std::string> &log)
     {
-        if (s_navTarget != ~0u)
+        const u32 dirs = NavHeldDirs(held);
+        const u32 fresh = dirs & ~s_navHeldPrev;
+        s_navHeldPrev = dirs;
+        if (s_navMask == 0)
+            return false;
+        if (fresh)
+            s_navQueued = BoxNavPick(fresh);
+        if (s_navTarget != ~0u || s_navPressFrames > 0)
         {
-            if (s_game.cursor != s_navTarget && s_frames - s_navAt < 20)
+            const bool arrived = s_navNative ? s_game.cursor != s_navFrom : s_game.cursor == s_navTarget;
+            if (s_navPressFrames > 0 || (!arrived && s_frames - s_navAt < 20))
                 return true;
             s_navTarget = ~0u;
         }
-        if (s_navMask == 0)
-            return false;
         u32 dir = 0;
-        for (u32 d : { (u32)BoxNavUp, (u32)BoxNavDown, (u32)BoxNavLeft, (u32)BoxNavRight })
-            if ((s_navMask & d) && (pressed & NavKeys(d)))
-                dir = d;
-        if (dir != 0)
+        if (s_navQueued)
         {
+            dir = s_navQueued;
+            s_navQueued = 0;
             s_navRepeatDir = dir;
             s_navRepeatAt = s_frames + 18;
         }
-        else if ((s_navMask & s_navRepeatDir) && (held & NavKeys(s_navRepeatDir)) && s_frames >= s_navRepeatAt)
+        else if (s_navRepeatDir & dirs)
         {
-            dir = s_navRepeatDir;
-            s_navRepeatAt = s_frames + 6;
+            if (s_frames >= s_navRepeatAt)
+            {
+                dir = s_navRepeatDir;
+                s_navRepeatAt = s_frames + 6;
+            }
         }
+        else if (dirs)
+        {
+            s_navRepeatDir = BoxNavPick(dirs);  // the key held on after a diagonal's other let go
+            s_navRepeatAt = s_frames + 18;
+        }
+        else
+            s_navRepeatDir = 0;
         if (dir == 0)
             return false;
-        const BoxNavMove move = BoxNavFor(s_game.cursor, dir);
         u32 now = 0;
-        if (!move.remap || s_game.realCursor == 0 || !Process::Read32(s_game.realCursor, now) || now != s_game.cursor)
-            return false;
-        if (move.from != now)
-            Process::Write32(s_game.realCursor, move.from);
-        ButtonsActionSet(NavKeys(move.dir) & (Key::DPadUp | Key::DPadDown | Key::DPadLeft | Key::DPadRight));
+        if (s_game.realCursor == 0 || !Process::Read32(s_game.realCursor, now))
+            return true;
+        if (now != s_game.cursor)
+        {
+            s_navQueued = dir;      // the game's cursor is moving: try again next frame
+            return true;
+        }
+        const BoxNavMove move = BoxNavFor(s_game.cursor, dir);
+        static const u32 DPad = Key::DPadUp | Key::DPadDown | Key::DPadLeft | Key::DPadRight;
+        if (move.remap)
+        {
+            if (move.from != now)
+                Process::Write32(s_game.realCursor, move.from);
+            ButtonsActionSet(NavKeys(move.dir) & DPad);
+            s_navTarget = move.target;
+            s_navNative = false;
+            log.push_back(std::string("boxes: ") + NavName(dir) + " -> " + Where(move.target));
+        }
+        else
+        {
+            ButtonsActionSet(NavKeys(dir) & DPad);
+            s_navTarget = s_game.cursor;
+            s_navFrom = s_game.cursor;
+            s_navNative = true;
+        }
         s_navPressFrames = 2;
-        s_navTarget = move.target;
         s_navAt = s_frames;
-        log.push_back(std::string("boxes: ") + NavName(dir) + " -> " + Where(move.target));
         return true;
+    }
+
+    // Taps on the HD box (phones, Mac; host flag 8): a tap on a slot or party slot walks the
+    // game's cursor there, a tap on the cursor's own slot is A; the arrows turn the box, the
+    // name and the Box List open the picker, the footer's prompts press their keys. In the
+    // picker a tile goes to its box, outside it is Back. Touch is hidden from the game meanwhile
+    // (its own screen under ours lines up with nothing).
+    static bool s_takesTaps = false;
+    bool BoxesTakesTaps(void) { return s_takesTaps; }
+
+    static BoxesHit TappedHit(void)
+    {
+        static bool s_was = false;
+        u32 tx = 0, ty = 0;
+        const bool touching = CaptureRealTouch(tx, ty);
+        const bool began = touching && !s_was;
+        s_was = touching;
+        if (!began || !s_takesTaps)
+            return BoxesHit();
+        float fx, fy;
+        TouchToLayer(tx, ty, fx, fy);
+        return BoxesHitTest(s_view, (int)fx, (int)fy);
+    }
+
+    // The keys a tap stands for (A, X, Y); the rest it does itself. True if it did something.
+    static bool TapInput(const BoxesHit &hit, u32 &pressed, u32 sceneManager, std::vector<std::string> &log)
+    {
+        if (hit.kind == BoxesHit::None)
+            return false;
+        log.push_back(Utils::Format("boxes: tap kind %d index %d", (int)hit.kind, hit.index));
+        const bool free = s_view.busy.empty() && s_navTarget == ~0u && s_navPressFrames == 0 && !ActionRunning();
+        if (!free)
+            return true;
+        const u32 cursor = s_game.cursor;
+        switch (hit.kind)
+        {
+        case BoxesHit::Cell:
+        {
+            const u32 target = (u32)hit.index;
+            if (target == cursor)
+            {
+                pressed |= Key::A;
+                return false;
+            }
+            const BoxNavMove move = BoxNavTo(target);
+            u32 now = 0;
+            if (s_game.realCursor == 0 || !Process::Read32(s_game.realCursor, now) || now != cursor)
+                return true;
+            if (move.from != now)
+                Process::Write32(s_game.realCursor, move.from);
+            ButtonsActionSet(NavKeys(move.dir) & (Key::DPadUp | Key::DPadDown | Key::DPadLeft | Key::DPadRight));
+            s_navPressFrames = 2;
+            s_navTarget = move.target;
+            s_navNative = false;
+            s_navAt = s_frames;
+            log.push_back("boxes: tap -> " + Where(target));
+            return true;
+        }
+        case BoxesHit::Name:
+        case BoxesHit::BoxList:
+            OpenPicker(log);
+            return true;
+        case BoxesHit::PrevBox:
+        case BoxesHit::NextBox:
+            Run(BoxesCommandFor(hit.kind == BoxesHit::NextBox ? BoxesKeyR : BoxesKeyL, s_game.mode, cursor, false),
+                sceneManager, log);
+            return true;
+        case BoxesHit::Key:
+            if (hit.index == (int)BoxesKeyL || hit.index == (int)BoxesKeyR)
+            {
+                Run(BoxesCommandFor((u32)hit.index, s_game.mode, cursor, false), sceneManager, log);
+                return true;
+            }
+            if (hit.index == (int)BoxesKeyB)
+            {
+                ButtonsActionSet(Key::B);       // the game's own B: exit, or put the Pokemon back
+                s_navPressFrames = 2;
+                return true;
+            }
+            pressed |= (u32)hit.index;
+            return false;
+        default:
+            return false;
+        }
     }
 
     static void HandleInput(u32 sceneManager, std::vector<std::string> &log)
     {
         const u32 held = CaptureRealHeld();
-        const u32 pressed = CaptureRealPressed();
+        u32 pressed = CaptureRealPressed();
         const u32 cursor = s_game.cursor;
         const bool occupied = !LabelAt(cursor).empty();
+        const BoxesHit hit = TappedHit();
+        if (s_view.picker || s_view.jumpTo >= 0 || !s_view.busy.empty())
+            s_navHeldPrev = NavHeldDirs(held);  // a key held from here on isn't a new press later
         if (s_view.picker)
         {
+            if (hit.kind == BoxesHit::PickTile)
+            {
+                s_view.pickCursor = hit.index;
+                pressed |= Key::A;
+            }
+            else if (hit.kind == BoxesHit::Key)
+                pressed |= (u32)hit.index;
             PickerInput(held, pressed, log);
             return;
         }
@@ -702,7 +851,9 @@ namespace OneScreen
             if ((pressed & Key::B) && s_view.jumpTo >= 0) { s_view.jumpTo = -1; s_dirty = true; }
             return;
         }
-        if (s_view.busy.empty() && NavInput(held, pressed, log))
+        if (TapInput(hit, pressed, sceneManager, log))
+            return;
+        if (s_view.busy.empty() && NavInput(held, log))
             return;
         // A on the box name: the game's own box menu (jump, wallpaper, name). A is ours here, so
         // it is handed to the game as one press.
@@ -902,6 +1053,10 @@ namespace OneScreen
         }
         if (s_view.cursor != s_game.cursor || s_view.mode != s_game.mode)
         {
+            // For the box tests (boxes trace): each move with its frame and the game's mode.
+            if (s_traceCount < TraceSize)
+                s_trace[s_traceCount++] = Utils::Format("%lu:%lu%c", s_frames, s_game.cursor,
+                    s_game.mode == BoxMode::Carrying ? 'c' : s_game.mode == BoxMode::Idle ? 'i' : 'm');
             s_view.cursor = s_game.cursor;
             s_view.mode = s_game.mode;
             s_dirty = true;
@@ -912,6 +1067,8 @@ namespace OneScreen
         // layer captures everything while it runs and gives our capture back
         // afterwards, so ours only ends once it is done.
         const bool owning = shown && (s_game.mode == BoxMode::Idle || s_game.mode == BoxMode::Carrying);
+        s_takesTaps = owning && UI::Record::HostTapsOnPicture() && GetPanelMode() == PanelMode::Off;
+        CursorHideTouch(1024, s_takesTaps);
         if (owning && !ActionRunning())
         {
             if (!s_capturing)
@@ -920,6 +1077,8 @@ namespace OneScreen
                 s_capturing = true;
                 s_navMask = 0;
                 s_navTarget = ~0u;
+                s_navQueued = 0;
+                s_navHeldPrev = NavHeldDirs(CaptureRealHeld());
             }
             HandleInput(sceneManager, log);
             NavCapture();
@@ -982,6 +1141,15 @@ namespace OneScreen
             log.push_back(BoxesStatus());
             return true;
         }
+        if (args == "trace")
+        {
+            std::string out = Utils::Format("boxes trace (frame %lu):", s_frames);
+            for (u32 i = 0; i < s_traceCount; i++)
+                out += " " + s_trace[i];
+            s_traceCount = 0;
+            log.push_back(out);
+            return true;
+        }
         if (args == "details")
             command = BoxesCommand::Details;
         else if (args == "pick" || args == "drop")
@@ -1020,6 +1188,16 @@ namespace OneScreen
         if (s_game.mode != s_modeWas) { s_modeFlips++; s_modeWas = s_game.mode; }
     }
 
+    // The game's own cursor (the frame's) beside the draw side's copy, for the box tests.
+    static std::string RealCursorText(void)
+    {
+        u32 real = 0;
+        if (s_game.realCursor == 0 || !Process::Read32(s_game.realCursor, real))
+            return ", real cursor unknown";
+        return Utils::Format(", real cursor %lu at %08lX, nav %s, listener %lX", real, s_game.realCursor,
+                             s_navTarget != ~0u ? Where(s_navTarget).c_str() : "-", s_game.listenerVt);
+    }
+
     std::string BoxesStatus(void)
     {
         std::string FieldChoiceDebug(void);
@@ -1033,6 +1211,7 @@ namespace OneScreen
                              s_view.held.empty() ? "" : (", holding " + s_view.held).c_str(),
                              s_yield ? ", panel on by hand" : "", s_forcedOff ? ", holding panel off" : "",
                              s_capturing ? ", input captured" : "", !s_iconsEnabled ? "off" : s_iconsOpen ? "on" : "not loaded",
-                             s_icons.Size(), (unsigned)(s_icons.Bytes() / 1024), Ms(s_drawTicksLast));
+                             s_icons.Size(), (unsigned)(s_icons.Bytes() / 1024), Ms(s_drawTicksLast))
+            + RealCursorText() + (s_view.picker ? Utils::Format(", picker on box %d", s_view.pickCursor + 1) : "");
     }
 }

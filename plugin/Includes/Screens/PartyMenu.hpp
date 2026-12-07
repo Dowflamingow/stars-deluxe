@@ -31,6 +31,7 @@ namespace OneScreen
     {
         bool valid = false;         // decoded; otherwise drawn as "?"
         bool egg = false;
+        u8 hatchCycles = 0;         // an egg's cycles left to hatch (PK7 0xCA)
         bool shiny = false, hiddenAbility = false;
         // HP, Atk, Def, SpA, SpD, Spe (display order).
         u8 ivs[6] = {}, evs[6] = {};

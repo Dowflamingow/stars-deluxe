@@ -5,9 +5,11 @@ an unofficial fan project and contains no game files: you need your own copy of 
 
 ## What you need
 
-- An Android handheld (Android 10 or newer) with buttons, an Apple-silicon Mac, or a 64-bit
-  Windows 10/11 PC (community build, testers only: see below), with a controller. Built and tested on the AYN Thor and on M-series Macs; other devices may work
-  but haven't been tested yet.
+- An Android phone or handheld (Android 10 or newer), an Apple-silicon Mac, or a 64-bit
+  Windows 10/11 PC (community build, testers only: see below). On a phone the on-screen buttons
+  stand in for a controller (see step 6 of the Android install); on a Mac or PC use a controller or the
+  keyboard. Built and tested on the AYN Thor and on M-series Macs; other devices may work but
+  haven't been tested as much.
 - Your own copy of **Pokémon Ultra Sun (USA)**, dumped from your own cartridge or download, and
   its **v1.2 update**, both decrypted. These are not included and must never be shared:
   Stars Deluxe does not provide or link to game files.
@@ -38,6 +40,10 @@ an unofficial fan project and contains no game files: you need your own copy of 
 5. Is it working? You'll see the Stars Deluxe night-sky title screen with its own music.
    If the plain game starts instead, Stars Deluxe tells you why on screen (usually the v1.2
    update is missing: tapping the game in the list starts it even without the update).
+6. On a phone, the on-screen buttons show by themselves when no controller is connected. If
+   they don't (some phones report a built-in controller), press **Back** (or swipe back from
+   the screen's edge) while playing to open the side menu, then **Overlay Options > Show
+   Controller Overlay**. It stays on from then on; the same switch hides them again.
 
 **Updating:** install the new APK over the old one. Don't uninstall first. Your saves are in
 the `StarsDeluxe` folder; back them up before every update (see below).
@@ -70,9 +76,9 @@ Deluxe/log/` tell us why: attach both to your report.
 ## Install on Windows (community build, testers only)
 
 > **Community build.** The Windows version is a community port by Waysel (Waysel07), shared
-> with testers only for now: it isn't on the release page, and the Stars Deluxe team hasn't
-> tested it in game yet. If something looks wrong, report it in #bug-reports with "Windows" in
-> the title and attach `azahar_log.txt` (see below).
+> with testers only for now: it isn't on the release page, and it has had less testing than
+> the Android and Mac builds. If something looks wrong, report it in #bug-reports with "Windows"
+> in the title and attach `azahar_log.txt` (see below).
 
 Needs 64-bit Windows 10 or 11 and a GPU with OpenGL 4.3 or Vulkan.
 
@@ -236,7 +242,7 @@ Delete the file to get the defaults back.
   moves, targets, Pokémon list and Bag, the X menu, the Ride Pager, the Options, move learning, the Party (its list and options), the Bag (tap an item, tap it again to open
   it; the pocket name's halves turn the pocket), the overworld's message box (as A) and
   choice lists, and the HD name keyboard; elsewhere in battle and in the
-  overworld a tap does nothing (use the on-screen buttons; with the game's bottom screen shown by
+  overworld a tap does nothing (use the on-screen buttons, see step 6 of the Android install; with the game's bottom screen shown by
   L + R, taps work on it). The game plays in
   landscape only.
 - Opening the Pokédex takes about 4 seconds; most of it is the game's own opening animation.

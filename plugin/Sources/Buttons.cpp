@@ -2,6 +2,7 @@
 
 #include <CTRPluginFramework.hpp>
 
+#include "Fps60.hpp"
 #include "InputCapture.hpp"
 #include "PcAnywhereRules.hpp"
 
@@ -48,6 +49,38 @@ namespace OneScreen
     static PcComboState s_saveComboState;
     static PcComboState s_comboState;   // only the hook touches it
 
+    // Debug: a ring of recent reads ("padlog"), and a press placed the way the HID module places a
+    // real one ("rpress KEY DELAY HOLD", counted in reads, not frames): its edge lands on whatever
+    // read comes next, not on the first read of a plugin frame like injected presses.
+    struct PadLogEntry { u32 frame, tick, max, count, held, pressed; };
+    static PadLogEntry s_padLog[64];
+    static volatile u32 s_padLogPos = 0, s_frameNo = 0;
+    static volatile u32 s_rpKey = 0, s_rpDelay = 0, s_rpHold = 0;
+    static volatile bool s_rpEdge = false, s_rpRelease = false, s_rpEdgeRead = false;
+    static volatile u32 s_rpEdgeTick = 0;
+
+    // GameManager's tick count (+0xC): at 60 the game ticks every vblank.
+    static u32 GameTick(void)
+    {
+        const u32 gm = *(const u32 *)0x006A59C4;
+        return gm != 0 ? *(const u32 *)(gm + 0xC) : 0;
+    }
+
+    // Each game tick reads the pad twice, PadReader::Read then ReadLatest, through two readers in a
+    // row that share the HID ring: samples the first takes, the second doesn't see. The field acts
+    // on the first reader's press edges, so at 60 (Fps60.cpp) a press whose sample came in between
+    // the two readers went to the second and was lost: players had to press A again and again to
+    // talk to people (tester, beta.7, 7 Dec; fine with fps60 = off). In free roam at 60, keys
+    // pressed in the second pass are hidden from it (ReadLatest derives presses from `held`) and
+    // shown, with their edge, from the next tick's first pass on. Ticks come
+    // from the game (GameManager +0xC), not plugin frames: those stall while the plugin is busy.
+    static const u32 CarryKeys = Key::A | Key::B | Key::X | Key::Y | Key::L | Key::R | Key::ZL | Key::ZR
+                                 | Key::Start | Key::Select;
+    static volatile bool s_carryOn = true;     // "padfix on|off"
+    static u32 s_carry = 0, s_carryTick = 0;   // only the hook touches these
+    static u32 s_latestHeld = 0;               // held as ReadLatest last reported it
+    static bool s_secondPass = false;
+
     // Circle pad direction bits the HID module sets alongside the raw position.
     static u32 StickBits(s32 x, s32 y)
     {
@@ -67,6 +100,50 @@ namespace OneScreen
         const u32 result = HookContext::GetCurrent().OriginalFunction<u32>(shm, out, max, count, a, b);
 
         s_reads++;
+        if ((s_rpKey != 0 || s_rpRelease) && out != nullptr && max > 0 && count != nullptr)
+        {
+            if (*count < 1) { out[0] = PadSample(); *count = 1; }
+            const s32 m = *count < max ? *count : max;
+            if (s_rpRelease) { out[0].released |= s_rpRelease ? s_rpKey : 0; s_rpRelease = false; s_rpKey = 0; }
+            else if (s_rpDelay > 0) s_rpDelay--;
+            else
+            {
+                for (s32 i = 0; i < m; i++) out[i].held |= s_rpKey;
+                if (!s_rpEdge) { out[0].pressed |= s_rpKey; s_rpEdge = true; s_rpEdgeTick = GameTick(); s_rpEdgeRead = max > 1; }
+                if (s_rpHold > 0 && --s_rpHold == 0) s_rpRelease = true;
+            }
+        }
+        if (out != nullptr && count != nullptr && max > 0)
+        {
+            const s32 n = *count < max ? *count : max;
+            const bool read = max > 1;         // PadReader::Read; ReadLatest asks for one sample
+            if (read)
+            {
+                const u32 tick = GameTick();
+                s_secondPass = tick == s_carryTick;
+                s_carryTick = tick;
+                if (!s_secondPass && s_carry != 0 && n > 0)
+                {
+                    out[0].pressed |= s_carry;
+                    s_carry = 0;
+                }
+            }
+            if (s_secondPass && s_carryOn && Fps60Active() && n > 0)
+            {
+                if (read)
+                    for (s32 i = 0; i < n; i++)
+                        s_carry |= out[i].pressed & CarryKeys;
+                else
+                    s_carry |= out[0].held & CarryKeys & ~s_latestHeld;
+                for (s32 i = 0; i < n; i++)
+                {
+                    out[i].held &= ~s_carry;
+                    out[i].pressed &= ~s_carry;
+                }
+            }
+            if (!read && n > 0)
+                s_latestHeld = out[0].held;
+        }
         const bool stick = s_stickFrames > 0;
         const u32 keys = s_held | (stick ? StickBits(s_stickX, s_stickY) : 0);
         if ((keys != 0 || s_lastSeen != 0) && out != nullptr && max > 0)
@@ -126,6 +203,14 @@ namespace OneScreen
             }
         }
         MaskPadSamples(s_capture, s_captureRequest, out, n);
+        {
+            PadLogEntry &e = s_padLog[s_padLogPos++ & 63];
+            e.frame = s_frameNo; e.tick = GameTick(); e.max = (u32)max; e.count = count ? (u32)*count : 0xFFFFFFFF;
+            e.held = n > 0 ? out[0].held : 0;
+            u32 pr = 0;
+            for (s32 i = 0; i < n; i++) pr |= out[i].pressed;
+            e.pressed = pr;
+        }
         if (n > 0) s_photoComboReads = s_photoComboReads + 1;
 
         const u32 action = s_actionKeys;
@@ -181,6 +266,7 @@ namespace OneScreen
             s_stickFrames--;
         s_newFrame = true;
         s_actionNewFrame = true;
+        s_frameNo = s_frameNo + 1;
 
         const u32 real = s_realHeld;
         s_realPressed = real & ~s_realPrevHeld;
@@ -291,6 +377,30 @@ namespace OneScreen
     {
         x = s_realStickX;
         y = s_realStickY;
+    }
+
+    void ButtonsDeferSet(bool on) { s_carryOn = on; }
+
+    void ButtonsRealPress(u32 key, u32 delayReads, u32 holdReads)
+    {
+        s_rpDelay = delayReads;
+        s_rpHold = holdReads ? holdReads : 1;
+        s_rpEdge = false;
+        s_rpRelease = false;
+        s_rpKey = key;
+    }
+
+    std::string ButtonsPadLog(void)
+    {
+        std::string out = Utils::Format("padlog: last rpress edge at tick %lu (%s, %s); now %lu (frame max count held pressed):",
+                                        s_rpEdgeTick, s_rpEdgeTick & 1 ? "odd" : "even", s_rpEdgeRead ? "Read" : "ReadLatest", GameTick());
+        const u32 end = s_padLogPos;
+        for (u32 i = end > 64 ? end - 64 : 0; i < end; i++)
+        {
+            const PadLogEntry &e = s_padLog[i & 63];
+            out += Utils::Format("\n  %lu t%lu %lu %ld %08lX %08lX", e.frame, e.tick, e.max, (long)(s32)e.count, e.held, e.pressed);
+        }
+        return out;
     }
 
     std::string ButtonsStatus(void)

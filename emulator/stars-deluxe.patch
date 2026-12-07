@@ -44114,7 +44114,7 @@ index 327717e..2e821a0 100644
          Log.info("Device Model - ${Build.MODEL}")
          if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R) {
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index b72ed24..1f75bbc 100644
+index b72ed24..6fdb00d 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 @@ -98,6 +98,21 @@ object NativeLibrary {
@@ -44139,15 +44139,16 @@ index b72ed24..1f75bbc 100644
      external fun onTouchEvent(xAxis: Float, yAxis: Float, pressed: Boolean): Boolean
  
      /**
-@@ -675,6 +690,15 @@ object NativeLibrary {
+@@ -675,6 +690,16 @@ object NativeLibrary {
       */
      external fun logDeviceInfo()
  
 +    /** Stars Deluxe: device facts the native config needs for its defaults (before it loads). */
 +    external fun setStarsDeviceHints(xclipseGpu: Boolean, lightGpu: Boolean, riskyVulkan: Boolean)
 +
-+    /** Stars Deluxe: the emulator's built-in recolours (the crystal shiny Onix) on or off. */
-+    external fun setBuiltinRecolors(enabled: Boolean)
++    /** Stars Deluxe: which built-in recolours are off (block byte 30 bits: 0x40 crystal Onix &
++     *  Steelix, 0x10 white Gengar, 0x20 blue Dragonite, 0x80 purple Garchomp). */
++    external fun setBuiltinRecolors(looksOff: Int)
 +
 +    /** Stars Deluxe: whether the game's bottom (touch) screen is on a second display. */
 +    external fun setStarsSecondScreen(secondScreen: Boolean)
@@ -44155,7 +44156,7 @@ index b72ed24..1f75bbc 100644
      enum class CompressStatus(val value: Int) {
          SUCCESS(0),
          COMPRESS_UNSUPPORTED(1),
-@@ -791,6 +815,13 @@ object NativeLibrary {
+@@ -791,6 +816,13 @@ object NativeLibrary {
          val pathSegment = uri.lastPathSegment ?: return ""
          val virtualPath = pathSegment.substringAfter(":")
  
@@ -44169,7 +44170,7 @@ index b72ed24..1f75bbc 100644
          if (pathSegment.startsWith("primary:")) { // Path is located in primary storage
              val primaryStoragePath = Environment.getExternalStorageDirectory().absolutePath
              android.util.Log.v(
-@@ -799,7 +830,9 @@ object NativeLibrary {
+@@ -799,7 +831,9 @@ object NativeLibrary {
              )
              return primaryStoragePath + dirSep + virtualPath
          } else if (uriString // Path is likely located in the /Download folder
@@ -45322,7 +45323,7 @@ index 0000000..32491a0
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsOverlayView.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsOverlayView.kt
 new file mode 100644
-index 0000000..cca24ee
+index 0000000..c3eb742
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsOverlayView.kt
 @@ -0,0 +1,1280 @@
@@ -45435,7 +45436,7 @@ index 0000000..cca24ee
 +    private var revealLeft = Int.MAX_VALUE     // while drawing one layer
 +    private var revealing = false              // some text is still typing: keep animating
 +    private var revealPerSecond = 55L          // from the game's Text Speed (block byte 30)
-+    private var builtinRecolors = true         // block byte 30 bit 0x40 clear: crystal shiny Onix on
++    private var builtinRecolorsOff = 0         // block byte 30 bits 0xF0: crystal Onix & Steelix 0x40, white Gengar 0x10, blue Dragonite 0x20, purple Garchomp 0x80 (set = off)
 +    private var tweening = false               // some tagged element is still moving
 +    private var panel = 0
 +    private var touching = false
@@ -45621,12 +45622,12 @@ index 0000000..cca24ee
 +        val newPanel = block[24].toInt() and 0xFF
 +        // The type-on speed follows the game's Text Speed (byte 30: 1 Slow, 2 Normal, 3 Fast,
 +        // 4 instant text; 0 unknown): it kept one speed and lagged behind the game's Fast.
-+        revealPerSecond = when (block[30].toInt() and 0x0F) { 1 -> 30L; 2 -> 60L; 3 -> 120L; 4 -> 100000L; else -> 55L }
++        revealPerSecond = when (block[30].toInt() and 0x07) { 1 -> 30L; 2 -> 60L; 3 -> 120L; 4 -> 100000L; else -> 55L }
 +        // Bit 0x40: the plugin's Crystal Onix option is off (the emulator's built-in recolours).
-+        val recolors = block[30].toInt() and 0x40 == 0
-+        if (recolors != builtinRecolors) {
-+            builtinRecolors = recolors
-+            NativeLibrary.setBuiltinRecolors(recolors)
++        val recolorsOff = block[30].toInt() and 0xF8
++        if (recolorsOff != builtinRecolorsOff) {
++            builtinRecolorsOff = recolorsOff
++            NativeLibrary.setBuiltinRecolors(recolorsOff)
 +        }
 +        gameTouchBlocked = block[31].toInt() != 0
 +        val newTouching = block[25].toInt() != 0
@@ -48152,20 +48153,21 @@ index f405d32..d30b1f3 100644
  private:
      std::unique_ptr<INIReader> android_config;
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index fd52ce0..9ac8b22 100644
+index fd52ce0..b599e6a 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
-@@ -3,6 +3,9 @@
+@@ -3,6 +3,10 @@
  // Refer to the license.txt file included.
  
  #include <algorithm>
++#include <cmath>
 +#include <atomic>
 +#include <chrono>
 +#include <mutex>
  #include <codecvt>
  #include <thread>
  #include <dlfcn.h>
-@@ -35,6 +38,11 @@
+@@ -35,6 +39,11 @@
  #include "common/scope_exit.h"
  #include "common/settings.h"
  #include "common/string_util.h"
@@ -48177,7 +48179,7 @@ index fd52ce0..9ac8b22 100644
  #include "core/core.h"
  #include "core/frontend/applets/default_applets.h"
  #include "core/frontend/camera/factory.h"
-@@ -69,6 +77,7 @@
+@@ -69,6 +78,7 @@
  #include "jni/input_manager.h"
  #include "jni/ndk_motion.h"
  #include "multiplayer.h"
@@ -48185,13 +48187,137 @@ index fd52ce0..9ac8b22 100644
  #include "video_core/debug_utils/debug_utils.h"
  #include "video_core/gpu.h"
  #include "video_core/renderer_base.h"
-@@ -419,8 +428,192 @@ void InitializeGpuDriver(const std::string& hook_lib_dir, const std::string& cus
+@@ -419,8 +429,320 @@ void InitializeGpuDriver(const std::string& hook_lib_dir, const std::string& cus
  #endif
  }
  
 +// Stars Deluxe: the game's bottom (touch) screen is on a second display (set from Kotlin's
 +// SecondaryDisplay); host flag 8 tells the plugin when it isn't.
 +static std::atomic<bool> g_stars_second_screen{false};
++
++// Stars Deluxe: the picture follows the plugin's [display] aspect in usum-onescreen.ini, as the
++// Windows build does. 16:9 (the default) is the 16:9 picture, with bars at the sides of a wider
++// phone; "21:9" or any value over 2:1 fills a wide screen (Stretch) and the plugin is told the
++// screen's exact shape, so it widens the 3D camera and the game's 2D layout to match (phones are
++// 19.5:9 to 21:9; 2.17 to 2.33). On a screen no wider than 16:9 the picture stays 16:9. The ini
++// lives in the user folder (it may be a slow document tree), so a thread reads it once a second.
++static std::mutex g_stars_aspect_mutex;
++static std::string g_stars_ini_aspect;    // [display] aspect, lower case; empty: not set
++static float g_stars_sent_aspect = -1.0f; // what the plugin was told this game; -1 nothing yet
++
++static std::string StarsReadIniAspect(const std::string& path) {
++    std::string text;
++    if (FileUtil::ReadFileToString(true, path, text) == 0) {
++        return {};
++    }
++    std::string value;
++    bool display = false;
++    std::size_t at = 0;
++    while (at < text.size()) {
++        std::size_t end = text.find('\n', at);
++        if (end == std::string::npos) {
++            end = text.size();
++        }
++        std::string line = Common::StripSpaces(text.substr(at, end - at));
++        at = end + 1;
++        if (line.empty() || line[0] == ';' || line[0] == '#') {
++            continue;
++        }
++        if (line[0] == '[') {
++            display = Common::ToLower(line) == "[display]";
++            continue;
++        }
++        const std::size_t eq = line.find('=');
++        if (display && eq != std::string::npos &&
++            Common::ToLower(Common::StripSpaces(line.substr(0, eq))) == "aspect") {
++            value = Common::ToLower(Common::StripSpaces(line.substr(eq + 1)));
++        }
++    }
++    return value;
++}
++
++// The ini's aspect as a number: 0 off (the 3DS's own 5:3), 16:9, 21:9 or a positive float;
++// -1 if it isn't one.
++static float StarsAspectValue(const std::string& value) {
++    if (value == "off" || value == "0") {
++        return 0.0f;
++    }
++    if (value == "16:9") {
++        return 16.0f / 9.0f;
++    }
++    if (value == "21:9") {
++        return 21.0f / 9.0f;
++    }
++    char* end = nullptr;
++    const float a = std::strtof(value.c_str(), &end);
++    return end != value.c_str() && *end == 0 && std::isfinite(a) && a > 0.0f ? a : -1.0f;
++}
++
++static bool StarsSendPluginCommand(const std::string& command) {
++    FileUtil::IOFile file(FileUtil::GetUserPath(FileUtil::UserPath::SDMCDir) + "usum-cmd.txt", "ab");
++    if (!file.IsOpen()) {
++        return false;
++    }
++    const std::string line = command + "\n";
++    return file.WriteBytes(line.data(), line.size()) == line.size();
++}
++
++// Called with each block read while the plugin's block is known.
++static void StarsFollowAspect(Core::System& system, EmuWindow_Android* window) {
++    static std::once_flag aspect_watch;
++    std::call_once(aspect_watch, [] {
++        const std::string path =
++            FileUtil::GetUserPath(FileUtil::UserPath::SDMCDir) + "usum-onescreen.ini";
++        std::thread([path] {
++            for (;;) {
++                std::string value = StarsReadIniAspect(path);
++                {
++                    std::scoped_lock lock{g_stars_aspect_mutex};
++                    g_stars_ini_aspect = std::move(value);
++                }
++                std::this_thread::sleep_for(std::chrono::seconds(1));
++            }
++        }).detach();
++    });
++    std::string value;
++    {
++        std::scoped_lock lock{g_stars_aspect_mutex};
++        value = g_stars_ini_aspect;
++    }
++    const float aspect = StarsAspectValue(value);
++    if (aspect < 0.0f || !window) {
++        return; // not set or not understood: the app's own Aspect Ratio setting stays
++    }
++    const auto& layout = window->GetFramebufferLayout();
++    if (layout.width == 0 || layout.height == 0) {
++        return;
++    }
++    const float screen = static_cast<float>(layout.width) / static_cast<float>(layout.height);
++    const bool fill = aspect > 2.0f && screen > 16.0f / 9.0f + 0.02f;
++    const auto close_to = [aspect](float want) { return std::abs(aspect - want) < 0.02f; };
++    Settings::AspectRatio ratio = Settings::AspectRatio::R16_9;
++    if (fill) {
++        ratio = Settings::AspectRatio::Stretch;
++    } else if (aspect == 0.0f) {
++        ratio = Settings::AspectRatio::Default;
++    } else if (close_to(16.0f / 10.0f)) {
++        ratio = Settings::AspectRatio::R16_10;
++    }
++    if (Settings::values.aspect_ratio.GetValue() != ratio) {
++        Settings::values.aspect_ratio = ratio;
++        LOG_INFO(Frontend, "Stars Deluxe: picture aspect follows the plugin's aspect = {}{}", value,
++                 fill ? fmt::format(" (fills the {:.3f} screen)", screen) : std::string{});
++        system.GPU().Renderer().UpdateCurrentFramebufferLayout(AndroidUtils::IsPortraitMode());
++    }
++    // The plugin's own aspect: the screen's shape when filling; 16:9 when a wide aspect is asked
++    // on a screen that isn't wide; otherwise the ini's value, which it read itself at start.
++    const float want = fill ? screen : (aspect > 2.0f ? 16.0f / 9.0f : aspect);
++    if (std::abs(want - g_stars_sent_aspect) > 0.004f &&
++        StarsSendPluginCommand(want == 0.0f ? std::string("aspect off")
++                                            : fmt::format("aspect {:.4f}", want))) {
++        g_stars_sent_aspect = want;
++    }
++}
 +
  extern "C" {
  
@@ -48218,6 +48344,7 @@ index fd52ce0..9ac8b22 100644
 +    if (!system.IsPoweredOn()) {
 +        found = 0;
 +        applied_panel = 0xFF;
++        g_stars_sent_aspect = -1.0f;
 +        return nullptr;
 +    }
 +    const auto process = system.Kernel().GetCurrentProcess();
@@ -48269,6 +48396,7 @@ index fd52ce0..9ac8b22 100644
 +                if (std::memcmp(page.data() + i, magic, sizeof(magic)) == 0 &&
 +                    (block_size = probe(addr + i)) != 0) {
 +                    found = addr + i;
++                    g_stars_sent_aspect = -1.0f; // a new game: its plugin read the ini itself
 +                    LOG_INFO(Frontend, "Stars Deluxe overlay block found at {:08X}, {} bytes", found,
 +                             block_size);
 +                    break;
@@ -48301,8 +48429,9 @@ index fd52ce0..9ac8b22 100644
 +    u32 host_flags;
 +    std::memcpy(&host_flags, block.data() + host_flags_offset, sizeof(host_flags));
 +    // 8: the touch screen spans the picture (no second display), so the plugin maps taps onto
-+    // its HD layers itself.
-+    const u32 want_flags = ((host_flags | 1u | 4u) & ~(2u | 8u)) | (command_waiting.load() ? 2u : 0u) |
++    // its HD layers itself. 16: the picture follows [display] aspect (StarsFollowAspect), so the
++    // plugin offers Options > Screen Shape.
++    const u32 want_flags = ((host_flags | 1u | 4u | 16u) & ~(2u | 8u)) | (command_waiting.load() ? 2u : 0u) |
 +                           (g_stars_second_screen.load() ? 0u : 8u);
 +    if (want_flags != host_flags) {
 +        memory.Write32(*process, found + host_flags_offset, want_flags);
@@ -48338,6 +48467,7 @@ index fd52ce0..9ac8b22 100644
 +        }
 +        system.GPU().Renderer().UpdateCurrentFramebufferLayout(AndroidUtils::IsPortraitMode());
 +    }
++    StarsFollowAspect(system, window.get());
 +
 +    jbyteArray result = env->NewByteArray(block_size);
 +    env->SetByteArrayRegion(result, 0, block_size, reinterpret_cast<const jbyte*>(block.data()));
@@ -48378,7 +48508,7 @@ index fd52ce0..9ac8b22 100644
  void Java_org_citra_citra_1emu_NativeLibrary_surfaceChanged(JNIEnv* env,
                                                              [[maybe_unused]] jobject obj,
                                                              jobject surf) {
-@@ -1238,6 +1431,33 @@ void Java_org_citra_citra_1emu_NativeLibrary_loadState([[maybe_unused]] JNIEnv*
+@@ -1238,6 +1560,33 @@ void Java_org_citra_citra_1emu_NativeLibrary_loadState([[maybe_unused]] JNIEnv*
      Core::System::GetInstance().SendSignal(Core::System::Signal::Load, slot);
  }
  
@@ -48405,8 +48535,8 @@ index fd52ce0..9ac8b22 100644
 +
 +void Java_org_citra_citra_1emu_NativeLibrary_setBuiltinRecolors([[maybe_unused]] JNIEnv* env,
 +                                                                [[maybe_unused]] jobject obj,
-+                                                                jboolean enabled) {
-+    VideoCore::SetBuiltinRecolorsEnabled(enabled == JNI_TRUE);
++                                                                jint looks_off) {
++    VideoCore::SetBuiltinRecolorsOff(static_cast<u8>(looks_off));
 +}
 +
  void Java_org_citra_citra_1emu_NativeLibrary_logDeviceInfo([[maybe_unused]] JNIEnv* env,
@@ -60063,10 +60193,10 @@ index 7aeb4bf..afdc18f 100644
      <enum>QAction::AboutRole</enum>
 diff --git a/src/citra_qt/stars_overlay.cpp b/src/citra_qt/stars_overlay.cpp
 new file mode 100644
-index 0000000..699277a
+index 0000000..51d6264
 --- /dev/null
 +++ b/src/citra_qt/stars_overlay.cpp
-@@ -0,0 +1,1830 @@
+@@ -0,0 +1,1831 @@
 +// Copyright Citra Emulator Project / Azahar Emulator Project
 +// Licensed under GPLv2 or any later version
 +// Refer to the license.txt file included.
@@ -61034,9 +61164,10 @@ index 0000000..699277a
 +    const qint64 now = clock.elapsed();
 +    bool changed = false;
 +    const int new_panel = b[24];
-+    reveal_per_second = RevealPerSecondFor(b[30] & 0x0F);
-+    // Bit 0x40: the plugin's Crystal Onix option is off (the emulator's built-in recolours).
-+    VideoCore::SetBuiltinRecolorsEnabled((b[30] & 0x40) == 0);
++    reveal_per_second = RevealPerSecondFor(b[30] & 0x07);
++    // Bits 0x40 / 0x10 / 0x20 / 0x80: the plugin's Crystal Onix & Steelix, White Gengar, Blue
++    // Dragonite and Purple Garchomp options are off (the emulator's built-in recolours).
++    VideoCore::SetBuiltinRecolorsOff(b[30] & 0xF8);
 +    const bool new_touching = b[25] != 0;
 +    const int new_x = S16(b, 26), new_y = S16(b, 28);
 +    if (new_panel != panel || new_touching != touching || new_x != cursor_x || new_y != cursor_y) {
@@ -63626,48 +63757,106 @@ index 98d4f30..8dabcbd 100644
  
  void Keyboard::PressKey(int key_code) {
 diff --git a/src/video_core/custom_textures/custom_tex_manager.cpp b/src/video_core/custom_textures/custom_tex_manager.cpp
-index 93a4ecf..11916dc 100644
+index 93a4ecf..0cb46e5 100644
 --- a/src/video_core/custom_textures/custom_tex_manager.cpp
 +++ b/src/video_core/custom_textures/custom_tex_manager.cpp
-@@ -2,6 +2,9 @@
+@@ -2,6 +2,10 @@
  // Licensed under GPLv2 or any later version
  // Refer to the license.txt file included.
  
 +#include <algorithm>
++#include <cmath>
 +#include <array>
 +#include <atomic>
  #include <json.hpp>
  #include "common/file_util.h"
  #include "common/literals.h"
-@@ -287,6 +290,158 @@ void CustomTexManager::DumpTexture(const SurfaceParams& params, u32 level, std::
+@@ -287,6 +291,242 @@ void CustomTexManager::DumpTexture(const SurfaceParams& params, u32 level, std::
      dumped_textures.insert(data_hash);
  }
  
 +namespace {
 +
-+// Stars Deluxe: the crystal shiny Onix (owner, 5 Dec). Each pass picks pixels by saturation and
-+// value (0..1, alpha > 0) and maps their brightness (2nd..98th percentile) onto a 3-stop ramp,
-+// as the texture tools' makepack.py "recolor" does (tools/maps/onix-crystal.json).
++// Stars Deluxe: the crystal shiny Onix (owner, 5 Dec) and Steelix (6 Dec). Each pass picks pixels
++// by hue (0..360, a range may wrap), saturation and value (0..1, alpha > 0) and maps their
++// brightness (2nd..98th percentile) onto a 3-stop ramp, as the texture tools' makepack.py
++// "recolor" does (tools/maps/onix-crystal.json, steelix-crystal.json).
 +struct RecolorPass {
 +    float stops[3][3];
 +    float sat_lo, sat_hi, val_lo, val_hi;
++    float hue_lo = 0.f, hue_hi = 360.f;
++    // The texture's dominant tone goes to the middle stop (a flat skin stays exactly that colour),
++    // the darker and lighter ones spread from it; otherwise the 2nd-98th percentiles span the ramp.
++    bool median = false;
++};
++// Which option turns a rule off: the plugin's bits in byte 30 of its block (set = off).
++enum RecolorLook : u8 {
++    LookCrystal = 0x40,
++    LookWhiteGengar = 0x10,
++    LookBlueDragonite = 0x20,
++    LookPurpleGarchomp = 0x80,
++    LookLavenderSlowpoke = 0x08,
 +};
 +struct RecolorRule {
 +    u64 hash;
 +    u32 width, height;
-+    std::array<RecolorPass, 2> passes;
++    std::array<RecolorPass, 4> passes;
 +    u32 count;
++    u8 look;
 +};
 +
 +constexpr RecolorPass CrystalBody{{{45, 120, 172}, {128, 196, 228}, {214, 244, 253}}, 0.f, 1.f, 0.12f, 1.f};
 +constexpr RecolorPass CrystalLids{{{50, 120, 170}, {110, 180, 220}, {190, 230, 248}}, 0.f, 0.2f, 0.15f, 0.78f};
 +constexpr RecolorPass CrystalWhites{{{168, 180, 194}, {212, 221, 231}, {238, 243, 249}}, 0.f, 0.12f, 0.8f, 1.f};
++// Steelix's gold eye frames (the red-ring irises, red filler and black pupils stay).
++constexpr RecolorPass CrystalGoldFrames{{{50, 120, 170}, {110, 180, 220}, {190, 230, 248}}, 0.2f, 1.f, 0.15f, 1.f, 30.f, 70.f};
 +
-+constexpr std::array<RecolorRule, 4> BuiltinRecolors{{
-+    {0x271BC2A5C76CAC0DULL, 128, 256, {CrystalBody, CrystalBody}, 1},
-+    {0x5059265ACB61C95BULL, 256, 256, {CrystalBody, CrystalBody}, 1},
-+    {0x5AED3E1084346C52ULL, 256, 256, {CrystalBody, CrystalBody}, 1},
-+    {0x3B191845B7A7F871ULL, 128, 128, {CrystalLids, CrystalWhites}, 2},
++// White shiny Gengar after hex (6hex): purple-grey skin to grey-white, the salmon eyes to pink-lilac,
++// dark eye lines to plum; tongue, teeth and mouth stay. Recipe: tools/maps/gengar-white.json.
++constexpr RecolorPass GengarSkin{{{96, 96, 96}, {223, 223, 223}, {236, 236, 236}}, 0.05f, 0.45f, 0.2f, 1.f, 200.f, 290.f, true};
++constexpr RecolorPass GengarTeethBand{{{205, 205, 205}, {223, 223, 223}, {230, 230, 230}}, 0.f, 0.05f, 0.4f, 0.62f, 0.f, 360.f, true};
++constexpr RecolorPass GengarLines{{{40, 20, 31}, {68, 35, 52}, {110, 70, 92}}, 0.05f, 0.45f, 0.08f, 0.33f, 200.f, 290.f, true};
++constexpr RecolorPass GengarLids{{{96, 96, 96}, {223, 223, 223}, {236, 236, 236}}, 0.05f, 0.45f, 0.34f, 1.f, 200.f, 290.f, true};
++constexpr RecolorPass GengarEyes{{{150, 96, 124}, {206, 152, 180}, {232, 186, 208}}, 0.2f, 0.9f, 0.3f, 1.f, 340.f, 40.f, true};
++// Blue shiny Dragonite: the green skin to baby blue (flat skin 133,177,222); cream belly, claws,
++// wing membranes and mouth stay. Recipe: tools/maps/dragonite-shiny.json.
++constexpr RecolorPass DragoniteSkin{{{78, 124, 176}, {133, 177, 222}, {170, 208, 242}}, 0.15f, 1.f, 0.12f, 1.f, 70.f, 170.f, true};
++
++// Purple shiny Garchomp after hex (6hex), the purple deeper than his (owner): the grey-blue skin
++// to purple, the orange fins to magenta; white, the yellow chest, claws, eyes and mouth stay.
++// Recipe: tools/maps/garchomp-purple.json.
++constexpr RecolorPass GarchompSkin{{{50, 20, 58}, {150, 62, 170}, {188, 110, 206}}, 0.12f, 0.45f, 0.2f, 0.65f, 190.f, 240.f, true};
++constexpr RecolorPass GarchompFins{{{170, 8, 146}, {238, 13, 204}, {250, 96, 226}}, 0.5f, 1.f, 0.55f, 1.f, 10.f, 38.f, true};
++// Shiny Slowpoke after hex (6 Dec): the game's pale-pink skin (hue ~338, low saturation) to his
++// lavender; the cream muzzle, white tail tip and claws, the mouth (saturation 0.3+) and the eyes'
++// whites and pupils stay as the game has them.
++constexpr RecolorPass SlowpokeSkin{
++    {{150, 94, 184}, {198, 129, 238}, {222, 170, 248}}, .06f, .26f, .3f, 1.f, 315.f, 350.f, true};
++
++constexpr std::array<RecolorRule, 18> BuiltinRecolors{{
++    // Onix (shiny-only colour textures)
++    {0x271BC2A5C76CAC0DULL, 128, 256, {CrystalBody, CrystalBody}, 1, LookCrystal},
++    {0x5059265ACB61C95BULL, 256, 256, {CrystalBody, CrystalBody}, 1, LookCrystal},
++    {0x5AED3E1084346C52ULL, 256, 256, {CrystalBody, CrystalBody}, 1, LookCrystal},
++    {0x3B191845B7A7F871ULL, 128, 128, {CrystalLids, CrystalWhites}, 2, LookCrystal},
++    // Steelix (shiny-only colour textures: gold -> the same crystal ramp)
++    {0x0B0E9C415342EA81ULL, 128, 256, {CrystalBody, CrystalBody}, 1, LookCrystal},
++    {0x83068368AD839DA0ULL, 256, 256, {CrystalBody, CrystalBody}, 1, LookCrystal},
++    {0x907BEC3419E34FCEULL, 256, 256, {CrystalBody, CrystalBody}, 1, LookCrystal},
++    {0x482C358E9E2EA8BBULL, 128, 128, {CrystalGoldFrames, CrystalWhites}, 2, LookCrystal},
++    // Gengar (shiny-only colour textures, RGBA8)
++    {0xA255F11492A6E2B7ULL, 128, 256, {GengarSkin, GengarTeethBand}, 2, LookWhiteGengar},
++    {0xCDF530E0B1FAC33CULL, 128, 256, {GengarLines, GengarLids, GengarEyes}, 3, LookWhiteGengar},
++    // Dragonite (shiny-only colour textures: head/mouth/wings, body/belly, the skin round the eyes)
++    {0xC18E229F29D570FFULL, 256, 256, {DragoniteSkin}, 1, LookBlueDragonite},
++    {0x867D030EABFCBEC1ULL, 256, 256, {DragoniteSkin}, 1, LookBlueDragonite},
++    {0x11B9920DD507A221ULL, 128, 256, {DragoniteSkin}, 1, LookBlueDragonite},
++    // Garchomp (shiny-only colour textures: body and arms, head and fins, the skin round the eyes)
++    {0x2AFE8EECF5AD0CB1ULL, 128, 256, {GarchompSkin, GarchompFins}, 2, LookPurpleGarchomp},
++    {0x5B4E9D422E427A20ULL, 256, 256, {GarchompSkin, GarchompFins}, 2, LookPurpleGarchomp},
++    {0xC59CEE48D4C4EEBDULL, 128, 256, {GarchompSkin}, 1, LookPurpleGarchomp},
++    {0xF74FFC4C2F17ADA3ULL, 256, 256, {SlowpokeSkin}, 1, LookLavenderSlowpoke},
++    {0x4DC7578F70953D4CULL, 128, 256, {SlowpokeSkin}, 1, LookLavenderSlowpoke},
 +}};
 +
 +void ApplyRecolor(std::vector<float>& rgb, std::span<const u8> rgba, const RecolorPass& pass) {
@@ -63684,6 +63873,24 @@ index 93a4ecf..11916dc 100644
 +        if (sat < pass.sat_lo || sat > pass.sat_hi || mx < pass.val_lo || mx > pass.val_hi) {
 +            continue;
 +        }
++        if (pass.hue_lo > 0.f || pass.hue_hi < 360.f) {
++            const float top = std::max({r, g, b}), d = top - std::min({r, g, b});
++            float hue = 0.f;
++            if (d > 0.f) {
++                if (top == r)
++                    hue = std::fmod((g - b) / d + 6.f, 6.f);
++                else if (top == g)
++                    hue = (b - r) / d + 2.f;
++                else
++                    hue = (r - g) / d + 4.f;
++                hue *= 60.f;
++            }
++            const bool in = pass.hue_lo <= pass.hue_hi ? hue >= pass.hue_lo && hue <= pass.hue_hi
++                                                       : hue >= pass.hue_lo || hue <= pass.hue_hi;
++            if (!in) {
++                continue;
++            }
++        }
 +        picked.push_back(static_cast<u32>(i));
 +        luma.push_back(r * 0.299f + g * 0.587f + b * 0.114f);
 +    }
@@ -63698,9 +63905,14 @@ index 93a4ecf..11916dc 100644
 +        const float f = at - static_cast<float>(i);
 +        return i + 1 < sorted.size() ? sorted[i] + (sorted[i + 1] - sorted[i]) * f : sorted[i];
 +    };
-+    const float lo = percentile(2.f), hi = percentile(98.f);
++    const float lo = percentile(2.f), hi = percentile(98.f), md = percentile(50.f);
 +    for (std::size_t k = 0; k < picked.size(); k++) {
-+        const float t = std::clamp((luma[k] - lo) / std::max(hi - lo, 1.f), 0.f, 1.f) * 2.f;
++        const float l = luma[k];
++        const float t = pass.median
++                            ? std::clamp(l >= md ? 1.f + (l - md) / std::max(hi - md, 8.f)
++                                                 : 1.f - (md - l) / std::max(md - lo, 8.f),
++                                         0.f, 2.f)
++                            : std::clamp((l - lo) / std::max(hi - lo, 1.f), 0.f, 1.f) * 2.f;
 +        for (int c = 0; c < 3; c++) {
 +            const float v = t < 1.f ? pass.stops[0][c] + (pass.stops[1][c] - pass.stops[0][c]) * t
 +                                    : pass.stops[1][c] + (pass.stops[2][c] - pass.stops[1][c]) * (t - 1.f);
@@ -63711,27 +63923,31 @@ index 93a4ecf..11916dc 100644
 +
 +} // Anonymous namespace
 +
-+static std::atomic<bool> g_builtin_recolors{true};
++static std::atomic<u8> g_builtin_looks_off{0};
 +
-+void SetBuiltinRecolorsEnabled(bool enabled) {
-+    if (g_builtin_recolors.exchange(enabled) != enabled) {
-+        LOG_INFO(Render, "Stars Deluxe: built-in recolours {}", enabled ? "on" : "off");
++void SetBuiltinRecolorsOff(u8 looks_off) {
++    looks_off &= LookCrystal | LookWhiteGengar | LookBlueDragonite | LookPurpleGarchomp | LookLavenderSlowpoke;
++    if (g_builtin_looks_off.exchange(looks_off) != looks_off) {
++        LOG_INFO(Render,
++                 "Stars Deluxe: built-in recolours: crystal {}, white Gengar {}, blue Dragonite {}, "
++                 "purple Garchomp {}, lavender Slowpoke {}",
++                 looks_off & LookCrystal ? "off" : "on", looks_off & LookWhiteGengar ? "off" : "on",
++                 looks_off & LookBlueDragonite ? "off" : "on",
++                 looks_off & LookPurpleGarchomp ? "off" : "on",
++                 looks_off & LookLavenderSlowpoke ? "off" : "on");
 +    }
 +}
 +
-+bool BuiltinRecolorsEnabled() {
-+    return g_builtin_recolors.load(std::memory_order_relaxed);
++static bool LookOn(u8 look) {
++    return (g_builtin_looks_off.load(std::memory_order_relaxed) & look) == 0;
 +}
 +
 +bool CustomTexManager::MayHaveBuiltinRecolor(const SurfaceParams& params) {
-+    if (!BuiltinRecolorsEnabled()) {
-+        return false;
-+    }
-+    if (params.pixel_format != PixelFormat::RGB8) {
++    if (params.pixel_format != PixelFormat::RGB8 && params.pixel_format != PixelFormat::RGBA8) {
 +        return false;
 +    }
 +    for (const RecolorRule& rule : BuiltinRecolors) {
-+        if (rule.width == params.width && rule.height == params.height) {
++        if (LookOn(rule.look) && rule.width == params.width && rule.height == params.height) {
 +            return true;
 +        }
 +    }
@@ -63740,17 +63956,17 @@ index 93a4ecf..11916dc 100644
 +
 +Material* CustomTexManager::GetBuiltinRecolor(const SurfaceParams& params,
 +                                              std::span<u8> upload_data, u64 new_hash) {
-+    if (const auto it = builtin_materials.find(new_hash); it != builtin_materials.end()) {
-+        return it->second.get();
-+    }
 +    const RecolorRule* rule = nullptr;
 +    for (const RecolorRule& r : BuiltinRecolors) {
 +        if (r.hash == new_hash && r.width == params.width && r.height == params.height) {
 +            rule = &r;
 +        }
 +    }
-+    if (!rule) {
++    if (!rule || !LookOn(rule->look)) {
 +        return nullptr;
++    }
++    if (const auto it = builtin_materials.find(new_hash); it != builtin_materials.end()) {
++        return it->second.get();
 +    }
 +    const u32 width = params.width, height = params.height;
 +    std::vector<u8> rgba(width * height * 4);
@@ -63799,17 +64015,17 @@ index 93a4ecf..11916dc 100644
      const auto it = material_map.find(data_hash);
      if (it == material_map.end()) {
 diff --git a/src/video_core/custom_textures/custom_tex_manager.h b/src/video_core/custom_textures/custom_tex_manager.h
-index ba8a6b5..266aef6 100644
+index ba8a6b5..6ff183e 100644
 --- a/src/video_core/custom_textures/custom_tex_manager.h
 +++ b/src/video_core/custom_textures/custom_tex_manager.h
 @@ -24,6 +24,11 @@ namespace VideoCore {
  
  class SurfaceParams;
  
-+/// Stars Deluxe: the built-in recolours (the crystal shiny Onix) on or off. The plugin's option
-+/// (crystal_onix), passed on by the host each frame. Applies to textures loaded after a change.
-+void SetBuiltinRecolorsEnabled(bool enabled);
-+bool BuiltinRecolorsEnabled();
++/// Stars Deluxe: which built-in recolours are off: the plugin's bits in byte 30 of its block, passed
++/// on by the host each frame (0x40 crystal Onix & Steelix, 0x10 white Gengar, 0x20 blue Dragonite,
++/// 0x80 purple Garchomp; set = off). Applies to textures loaded after a change.
++void SetBuiltinRecolorsOff(u8 looks_off);
 +
  struct AsyncUpload {
      const Material* material;

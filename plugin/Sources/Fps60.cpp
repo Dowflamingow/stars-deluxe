@@ -465,6 +465,15 @@ Fps60CurveC:
     vcmpe.f32 s6, s7
     vmrs    APSR_nzcv, fpscr
     bge     7f
+    vldr    s7, .Lturn                  @ and only an angle: both whole frames' values within a
+    vabs.f32 s6, s1                     @ turn of zero. A translation (a ledge jump's root height,
+    vcmpe.f32 s6, s7                    @ rising 4.5-8 a frame) was held for a frame mid-arc.
+    vmrs    APSR_nzcv, fpscr
+    bgt     7f
+    vabs.f32 s6, s2
+    vcmpe.f32 s6, s7
+    vmrs    APSR_nzcv, fpscr
+    bgt     7f
     vstr    s1, [r5]                    @ a full-turn wrap: the whole frame's value
     ldr     r0, =g_curveFixHits
     ldr     r1, [r0]
@@ -473,6 +482,7 @@ Fps60CurveC:
 7:  vpop    {d8}
     pop     {r4, r5, r6, pc}
 .Lone3: .float 1.0
+.Lturn: .float 6.6
 
     .global Fps60RotJoint
 Fps60RotJoint:                          @ replaces 0x36C7BC: ldrb r0,[r4,#813] (after the curve loops)
@@ -528,6 +538,40 @@ Fps60RailStep:                          @ replaces FieldRo 0x6FE418: ldr r1,[r0,
 1:  ldr     r1, [r0, #228]
     ldr     pc, =0x006FE41C
     .ltorg
+
+    .global Fps60JumpFrames
+Fps60JumpFrames:                        @ replaces FieldRo 0x764084: strh r0,[r4] (a ledge jump's
+    ldr     r1, =0x006A59C4             @ frame count, from the jump animation's length: each update
+    ldr     r1, [r1]                    @ moves the player 1/count of the way). At the engine's 60
+    cmp     r1, #0                      @ mode the animation plays at half steps, so the count is
+    beq     1f                          @ doubled: at 60 the move ended halfway up the arc and the
+    ldrb    r1, [r1, #9]                @ player dropped to the landing spot in one frame
+    cmp     r1, #0                      @ (Tiñin, beta.7: "looks like you teleport to the ground").
+    lsleq   r0, r0, #1
+1:  strh    r0, [r4]
+    ldr     pc, =0x00764088
+    .ltorg
+
+    .global Fps60JumpRoot
+Fps60JumpRoot:                          @ replaces 0x3AAC34: vldr s17,[sp,#56] (the character's
+    vldr    s17, [sp, #56]              @ forward root motion this update: one animation frame's
+    ldr     r1, =0x006A59C4             @ worth, whatever the step). Walking scales it by the move
+    ldr     r1, [r1]                    @ table's speed (halved at 60); a ledge jump (jump object
+    cmp     r1, #0                      @ +0x1F0, type 6) doesn't, so at 60 it went twice as far
+    beq     1f                          @ per frame. Halved there.
+    ldrb    r1, [r1, #9]
+    cmp     r1, #0
+    bne     1f
+    ldrb    r1, [r4, #0x1F4]
+    cmp     r1, #6
+    bne     1f
+    vpush   {s2}
+    ldr     r1, =0x3F000000             @ 0.5f
+    vmov    s2, r1
+    vmul.f32 s17, s17, s2
+    vpop    {s2}
+1:  ldr     pc, =0x003AAC38
+    .ltorg
     .text
 )");
 extern "C" void Fps60AnimStep(void);
@@ -538,6 +582,8 @@ extern "C" void Fps60RotJoint(void);
 extern "C" void Fps60CurveB(void);
 extern "C" void Fps60CurveC(void);
 extern "C" void Fps60RailStep(void);
+extern "C" void Fps60JumpFrames(void);
+extern "C" void Fps60JumpRoot(void);
 
 namespace OneScreen
 {
@@ -607,8 +653,9 @@ namespace OneScreen
     // whole frames on both sides differ by over half a turn, keep the earlier whole frame's value.
     // So half steps are right again (g_fps60Step 2), smooth at 60.
     // Caves (zero padding at the end of .text): "ldr pc,[pc,#-4]; .word target" to the asm above.
-    static const u32 CaveWords = 12;
+    static const u32 CaveWords = 16;
     static const u32 BlendStep = 0x0036F08C, BlendStepWord = 0xEE311A21;  // vadd.f32 s2,s2,s3
+    static const u32 JumpRoot = 0x003AAC34, JumpRootWord = 0xEDDD8A0E;     // vldr s17,[sp,#56]
     static const u32 RotJoint = 0x0036C7BC, RotJointWord = 0xE5D4032D;       // ldrb r0,[r4,#813]
     static const u32 RotStoreB = 0x0036C734, RotStoreBWord = 0xEDC11A00;   // vstr s3,[r1]
     static const u32 RotStoreC = 0x0036C7AC, RotStoreCWord = 0xEDC21A00;   // vstr s3,[r2]
@@ -630,7 +677,9 @@ namespace OneScreen
                                       0xE51FF004, (u32)&Fps60RotFixC,
                                       0xE51FF004, (u32)&Fps60RotJoint,
                                       0xE51FF004, (u32)&Fps60RailStep,
-                                      0xE51FF004, (u32)&Fps60BlendStep };
+                                      0xE51FF004, (u32)&Fps60BlendStep,
+                                      0xE51FF004, (u32)&Fps60JumpFrames,
+                                      0xE51FF004, (u32)&Fps60JumpRoot };
         for (u32 i = 0; i < CaveWords; i++)
             if (!Process::Patch(Cave + i * 4, cave[i]))
                 return false;
@@ -639,6 +688,8 @@ namespace OneScreen
             return false;
         if (*(const u32 *)BlendStep == BlendStepWord)
             Process::Patch(BlendStep, Branch(BlendStep, Cave + 40));
+        if (*(const u32 *)JumpRoot == JumpRootWord)
+            Process::Patch(JumpRoot, Branch(JumpRoot, Cave + 56));
         // The curve table (pointer-to-member pairs, type 4 and 5) in .data: our wrappers.
         static const u32 CurveTableB = 0x006A5C00, CurveTableC = 0x006A5C08;
         if (*(const u32 *)CurveTableB == 0x00369848 && *(const u32 *)CurveTableC == 0x00369804)
@@ -671,6 +722,23 @@ namespace OneScreen
             s_railPatches++;
     }
 
+    // The ledge jump in FieldRo (see Fps60JumpFrames): the store of its frame count branches to
+    // the cave's seventh slot. Same rules as the rail patch.
+    static const u32 JumpFrames = 0x00764084;
+    static const u32 JumpWords[3] = { 0xE2846004, 0xE1C400B0, 0xE5950000 };   // at JumpFrames - 8, -0, +4
+    static u32 s_jumpPatches = 0;
+    static bool s_jumpOn = true;     // debug: `fps60mode jump off`
+    static void PatchJump(void)
+    {
+        if (!s_jumpOn || !s_patched || !Process::CheckAddress(JumpFrames - 8, MEMPERM_READ) || !Process::CheckAddress(JumpFrames + 7, MEMPERM_READ))
+            return;
+        const u32 *w = (const u32 *)JumpFrames;
+        if (w[0] != JumpWords[1] || w[-2] != JumpWords[0] || w[1] != JumpWords[2])
+            return;
+        if (Process::Patch(JumpFrames, Branch(JumpFrames, Cave + 48)))
+            s_jumpPatches++;
+    }
+
     static u32 Manager(void)
     {
         u32 gm = 0;
@@ -700,6 +768,8 @@ namespace OneScreen
                 *(float *)(s_table + TableFirst + i * TableStride) = s_saved[i];
         s_table = 0;
     }
+
+    static int s_posTrace = 0;   // fps60mode trace N
 
     static bool ScaleTable(void)
     {
@@ -742,6 +812,15 @@ namespace OneScreen
         // because nothing but the player and model animation is rescaled.
         const bool want = enabled && scene == SceneField && fieldState == 0;
         const u32 gm = Manager();
+        // Debug (ledge hops, tester 7 Dec): field state changes and sudden player moves while on.
+        static int s_lastState = -2;
+        static float s_px = 0, s_py = 0, s_pz = 0;
+        std::string trace;
+        if (enabled && scene == SceneField && fieldState != s_lastState)
+        {
+            trace = Utils::Format("fps60 trace: field state %d -> %d (%s)", s_lastState, fieldState, s_on ? "on" : "off");
+            s_lastState = fieldState;
+        }
         if (want && !s_on)
         {
             if (gm == 0 || !InstallPatch() || !ScaleTable())
@@ -751,7 +830,7 @@ namespace OneScreen
             *(u8 *)(gm + ReqFrameMode) = 0;
             s_on = true;
             s_switches++;
-            return "fps60: on (overworld free roam)";
+            return (trace.empty() ? "" : trace + "\n") + "fps60: on (overworld free roam)";
         }
         if (!want && s_on)
         {
@@ -761,15 +840,37 @@ namespace OneScreen
             if (gm != 0 && *(const u8 *)(gm + FrameMode) == 0)
                 *(u8 *)(gm + ReqFrameMode) = 1;
             s_on = false;
-            return "fps60: off";
+            return (trace.empty() ? "" : trace + "\n") + "fps60: off";
         }
         if (scene == SceneField)
             PatchRail();
+            PatchJump();
+        // Debug ("fps60mode trace N"): the player's position every plugin frame for N frames, at
+        // 60 or 30, with the game's frame mode and the field state (ledge hops, 7 Dec).
+        if (s_posTrace > 0 && scene == SceneField)
+        {
+            s_posTrace--;
+            const WhereState w = ReadWhere();
+            if (w.valid)
+                trace += Utils::Format("%spos %.1f %.1f %.1f mode %u state %d vblank %lu", trace.empty() ? "" : "\n", (double)w.x, (double)w.y,
+                                       (double)w.z, gm != 0 ? (unsigned)*(const u8 *)(gm + FrameMode) : 9u, fieldState,
+                                       gm != 0 ? *(const u32 *)(gm + 0xC) : 0ul);
+        }
         if (s_on && gm != 0)
         {
             {
                 // The player's model block, for the NPC whole-step rule (see g_playerCtl).
                 const WhereState where = ReadWhere();
+                if (where.valid)
+                {
+                    const float dx = where.x - s_px, dy = where.y - s_py, dz = where.z - s_pz;
+                    const float h = dx * dx + dz * dz;
+                    if ((dy > 16.0f || dy < -16.0f || h > 90.0f * 90.0f) && h < 2000.0f * 2000.0f)
+                        trace += Utils::Format("%sfps60 trace: player moved %.1f %.1f %.1f in a frame (at %.0f %.0f %.0f)",
+                                               trace.empty() ? "" : "\n", (double)dx, (double)dy, (double)dz,
+                                               (double)where.x, (double)where.y, (double)where.z);
+                    s_px = where.x; s_py = where.y; s_pz = where.z;
+                }
                 u32 model = 0;
                 if (where.player != 0)
                     Process::Read32(where.player + 0x20, model);
@@ -811,7 +912,7 @@ namespace OneScreen
                 ScaleTable();
             }
         }
-        return {};
+        return trace;
     }
 
     std::string Fps60Test(float scale, int mode)
@@ -824,8 +925,29 @@ namespace OneScreen
 
     void Fps60SetPlayerSteady(bool steady) { s_playerSteady = steady; }
 
+    bool Fps60Active(void) { return s_on; }
+
     std::string Fps60StepMode(const std::string &mode)
     {
+        if (mode == "table")
+        {   // debug: the player's move table, first 16 words of each entry (floats; ints shown as #N)
+            const u32 t = MoveTable();
+            if (t == 0) return "fps60 table: none";
+            std::string out = Utils::Format("fps60 table %08lX:", t);
+            for (u32 i = 0; i < TableEntries; i++)
+            {
+                out += Utils::Format("\n  %2lu:", i);
+                for (u32 k = 0; k < 16; k++)
+                {
+                    const u32 w = *(const u32 *)(t + TableFirst + i * TableStride + k * 4);
+                    const float f = *(const float *)(t + TableFirst + i * TableStride + k * 4);
+                    if (w < 0x10000) out += Utils::Format(" #%lu", w);
+                    else out += Utils::Format(" %.3f", (double)f);
+                }
+            }
+            return out;
+        }
+        if (mode.compare(0, 6, "trace ") == 0) { s_posTrace = std::atoi(mode.c_str() + 6); return Utils::Format("fps60 trace: %d frames", s_posTrace); }
         if (mode == "half") s_alternate = 2;
         else if (mode == "auto") s_alternate = 3;
         else if (mode == "alternate") s_alternate = 1;
@@ -908,6 +1030,20 @@ namespace OneScreen
         }
         else if (mode == "rail on") s_railOn = true;
         else if (mode == "rail off") s_railOn = false;
+        else if (mode == "jump on")
+        {
+            s_jumpOn = true;
+            if (s_patched && *(const u32 *)JumpRoot == JumpRootWord)
+                Process::Patch(JumpRoot, Branch(JumpRoot, Cave + 56));
+        }
+        else if (mode == "jump off")
+        {   // and put the game's own instructions back (both halves of the fix)
+            s_jumpOn = false;
+            if (Process::CheckAddress(JumpFrames, MEMPERM_READ) && *(const u32 *)JumpFrames == Branch(JumpFrames, Cave + 48))
+                Process::Patch(JumpFrames, JumpWords[1]);
+            if (*(const u32 *)JumpRoot == Branch(JumpRoot, Cave + 56))
+                Process::Patch(JumpRoot, JumpRootWord);
+        }
         else if (mode.compare(0, 6, "limit ") == 0) g_rotFixLimit = (float)std::atof(mode.c_str() + 6);
         else if (mode.compare(0, 5, "mask ") == 0) g_rotFixMask = (u32)std::strtoul(mode.c_str() + 5, nullptr, 16);
         if (s_on) g_fps60Step = StepFor(s_playerSteady ? 1u : s_alternate);
@@ -935,6 +1071,8 @@ namespace OneScreen
                              (double)s_scale, (double)speed, s_table, s_switches)
                + Utils::Format(" | rail patched %lu times (%s)", s_railPatches,
                                Process::CheckAddress(RailStep, MEMPERM_READ) && *(const u32 *)RailStep == Branch(RailStep, Cave + 32) ? "in now" : "not in now")
+               + Utils::Format(" | jump patched %lu times (%s)", s_jumpPatches,
+                               Process::CheckAddress(JumpFrames, MEMPERM_READ) && *(const u32 *)JumpFrames == Branch(JumpFrames, Cave + 48) ? "in now" : "not in now")
                + Utils::Format(" | mismatch: slow %lu frames (longest %lu), fast %lu (longest %lu)", s_slowFrames,
                                s_slowMax, s_fastFrames, s_fastMax);
     }

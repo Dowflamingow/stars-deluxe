@@ -3,6 +3,7 @@
 #include <cstdio>
 
 #include "UI/Layout.hpp"
+#include "UI/Record.hpp"
 #include "UI/Theme.hpp"
 
 namespace OneScreen
@@ -37,24 +38,44 @@ namespace OneScreen
     static const char *const RotomLabel = "Rotom";
     static const char *const RotomValues[3] = { "Game art", "Vector", "Pixel" };
     static int RotomValue(void) { return GetSettings().rotomStyle <= 2 ? GetSettings().rotomStyle : 0; }
-    // The Crystal Onix row (owner, 5 Dec: "we will make it an optional toggle").
-    void (*g_optionsSetCrystalOnix)(bool on) = nullptr;
-    static const char *const CrystalLabel = "Crystal Onix";
-    static const char *const CrystalValues[2] = { "On", "Off" };
-    static int CrystalValue(void) { return GetSettings().crystalOnix ? 0 : 1; }
-    // Our own rows after the game's: 1 Battle Size, 2 Menu Size, 3 Rotom, 4 Crystal Onix.
-    static constexpr int ExtraRows = 4;
-    static int ExtraValue(int extra) { return extra == 4 ? CrystalValue() : extra == 3 ? RotomValue() : extra == 2 ? MenuSizeValue() : BattleSizeValue(); }
-    static int ExtraCount(int extra) { return extra == 4 ? 2 : extra == 3 ? 3 : extra == 2 ? MenuSizeCount : BattleSizeCount; }
-    static const char *ExtraName(int extra, int v) { return extra == 4 ? CrystalValues[v] : extra == 3 ? RotomValues[v] : extra == 2 ? MenuSizeValues[v] : BattleSizeValues[v]; }
-    static const char *ExtraLabel(int extra) { return extra == 4 ? CrystalLabel : extra == 3 ? RotomLabel : extra == 2 ? MenuSizeLabel : BattleSizeLabel; }
+    // The shiny-look rows (owner, 5 Dec: "we will make it an optional toggle"; 6 Dec: Steelix under
+    // the crystal one, White Gengar, Blue Dragonite and Purple Garchomp each their own): rows 4-7.
+    void (*g_optionsSetShinyLook)(int look, bool on) = nullptr;
+    static constexpr int FirstLookRow = 4, LookRows = 5;
+    static const char *const LookLabels[LookRows] = { "Crystal Onix & Steelix", "White Gengar", "Blue Dragonite", "Purple Garchomp",
+                                                          "Lavender Slowpoke" };
+    static const char *const LookValues[2] = { "On", "Off" };
+    static bool IsLookRow(int extra) { return extra >= FirstLookRow && extra < FirstLookRow + LookRows; }
+    static int LookValue(int extra)
+    {
+        const Settings &s = GetSettings();
+        const int look = extra - FirstLookRow;
+        return (look == 0 ? s.crystalOnix : look == 1 ? s.whiteGengar : look == 2 ? s.blueDragonite
+                : look == 3 ? s.purpleGarchomp : s.lavenderSlowpoke) ? 0 : 1;
+    }
+    // The Screen Shape row (owner, 6 Dec: Android follows the plugin's aspect like Windows): the
+    // 16:9 picture, or filling a wider screen. Only where the host follows [display] aspect (host
+    // flag 16, the Android app); elsewhere a wide aspect would squeeze the picture.
+    void (*g_optionsSetScreenShape)(bool fill) = nullptr;
+    static constexpr int ShapeRow = FirstLookRow + LookRows;
+    static const char *const ShapeLabel = "Screen Shape";
+    static const char *const ShapeValues[2] = { "16:9", "Fill" };
+    static int ShapeValue(void) { return GetSettings().aspect > 2.0f ? 1 : 0; }
+    // Our own rows after the game's: 1 Battle Size, 2 Menu Size, 3 Rotom, 4-7 the shiny looks,
+    // 8 Screen Shape (where offered).
+    static int ExtraRows(void) { return ShapeRow - 1 + (UI::Record::HostFollowsAspect() ? 1 : 0); }
+    static int ExtraValue(int extra) { return extra == ShapeRow ? ShapeValue() : IsLookRow(extra) ? LookValue(extra) : extra == 3 ? RotomValue() : extra == 2 ? MenuSizeValue() : BattleSizeValue(); }
+    static int ExtraCount(int extra) { return extra == ShapeRow || IsLookRow(extra) ? 2 : extra == 3 ? 3 : extra == 2 ? MenuSizeCount : BattleSizeCount; }
+    static const char *ExtraName(int extra, int v) { return extra == ShapeRow ? ShapeValues[v] : IsLookRow(extra) ? LookValues[v] : extra == 3 ? RotomValues[v] : extra == 2 ? MenuSizeValues[v] : BattleSizeValues[v]; }
+    static const char *ExtraLabel(int extra) { return extra == ShapeRow ? ShapeLabel : IsLookRow(extra) ? LookLabels[extra - FirstLookRow] : extra == 3 ? RotomLabel : extra == 2 ? MenuSizeLabel : BattleSizeLabel; }
     // The list scrolls (owner, 5 Dec: "make that like scrollable"): seven rows show; the window
     // keeps the cursor's row in view with one row below it where there is one.
-    static constexpr int TotalRows = OptionRows + ExtraRows, VisibleRows = 7;
+    static constexpr int VisibleRows = 7;
+    static int TotalRows(void) { return OptionRows + ExtraRows(); }
     static int TopRow(int cur)
     {
         int top = cur - (VisibleRows - 2);
-        if (top > TotalRows - VisibleRows) top = TotalRows - VisibleRows;
+        if (top > TotalRows() - VisibleRows) top = TotalRows() - VisibleRows;
         return top < 0 ? 0 : top;
     }
 
@@ -349,7 +370,7 @@ namespace OneScreen
             }
             if (key == ScreenKey::Down)
             {
-                if (m_extra < ExtraRows)
+                if (m_extra < ExtraRows())
                 {
                     m_extra++;
                     log.push_back(std::string("options: row ") + ExtraLabel(m_extra));
@@ -367,8 +388,10 @@ namespace OneScreen
                     g_optionsSetMenuSize((MenuSize)next);
                 if (m_extra == 3 && g_optionsSetRotomStyle != nullptr)
                     g_optionsSetRotomStyle(next);
-                if (m_extra == 4 && g_optionsSetCrystalOnix != nullptr)
-                    g_optionsSetCrystalOnix(next == 0);
+                if (m_extra == ShapeRow && g_optionsSetScreenShape != nullptr)
+                    g_optionsSetScreenShape(next == 1);
+                if (IsLookRow(m_extra) && g_optionsSetShinyLook != nullptr)
+                    g_optionsSetShinyLook(m_extra - FirstLookRow, next == 0);
                 log.push_back(std::string("options: ") + ExtraLabel(m_extra) + " " + ExtraName(m_extra, next));
                 return nullptr;
             }
@@ -426,7 +449,7 @@ namespace OneScreen
         const int top = TopRow(cur0);
         const s32 slot = (y - (area.y + 6)) / pitch;
         const s32 row = top + slot;
-        if (y < area.y + 6 || slot < 0 || slot >= VisibleRows || row > TotalRows - 1 || (y - (area.y + 6)) % pitch >= rowH)
+        if (y < area.y + 6 || slot < 0 || slot >= VisibleRows || row > TotalRows() - 1 || (y - (area.y + 6)) % pitch >= rowH)
             return 0;
         const UI::Rect r = { area.x + 6, area.y + 6 + slot * pitch, area.w - 12, rowH };
         if (x < r.x || x >= r.Right())
@@ -474,7 +497,9 @@ namespace OneScreen
         key = key * 7 + (u32)m_extra * 3u + (u32)BattleSizeValue();
         key = key * 5 + (u32)MenuSizeValue();
         key = key * 3 + (u32)RotomValue();
-        key = key * 3 + (u32)CrystalValue();
+        for (int look = 0; look < LookRows; look++)
+            key = key * 3 + (u32)LookValue(FirstLookRow + look);
+        key = key * 3 + (u32)ShapeValue() + (UI::Record::HostFollowsAspect() ? 1u : 0u) * 7u;
         return key;
     }
 
@@ -513,10 +538,10 @@ namespace OneScreen
             const UI::Rect track = { area.Right() - 5, trackY, 3, trackH };
             canvas.Group(79);
             canvas.FillRoundRect(track, 1, UI::Rgb(0xFF, 0xFF, 0xFF, 0x30));
-            const s32 thumbH = trackH * VisibleRows / TotalRows, thumbY = trackY + (trackH - thumbH) * top / (TotalRows - VisibleRows);
+            const s32 thumbH = trackH * VisibleRows / TotalRows(), thumbY = trackY + (trackH - thumbH) * top / (TotalRows() - VisibleRows);
             canvas.FillRoundRect(UI::Rect{ track.x, thumbY, 3, thumbH }, 1, UI::Rgb(0xFF, 0xFF, 0xFF, 0xB0));
         }
-        for (int row = top; row < top + VisibleRows && row < TotalRows; row++)
+        for (int row = top; row < top + VisibleRows && row < TotalRows(); row++)
         {
             const UI::Rect r = { area.x + 6, area.y + 6 + (row - top) * pitch, area.w - 12, rowH };
             if (row >= OptionRows)
@@ -589,11 +614,23 @@ namespace OneScreen
             { "Rotom beside the text box when it talks:", "smooth HD art." },
             { "Rotom beside the text box when it talks:", "a pixel sprite, like the classic games." } };
         const int sizeNow = ExtraValue(m_extra) < ExtraCount(m_extra) ? ExtraValue(m_extra) : 0;
-        static const char *const crystalDesc[2][2] = {
-            { "Shiny Onix is a crystal Onix: ice-blue", "faceted crystal (from the next Onix you meet)." },
-            { "Shiny Onix keeps the game's own shiny", "colours (from the next Onix you meet)." } };
-        const std::string desc1 = m_extra == 4 ? crystalDesc[sizeNow][0] : m_extra == 3 ? rotomDesc[sizeNow][0] : m_extra == 2 ? menuDesc[sizeNow][0] : m_extra ? sizeDesc[sizeNow][0] : m_desc1;
-        const std::string desc2 = m_extra == 4 ? crystalDesc[sizeNow][1] : m_extra == 3 ? rotomDesc[sizeNow][1] : m_extra == 2 ? menuDesc[sizeNow][1] : m_extra ? sizeDesc[sizeNow][1] : m_desc2;
+        static const char *const lookDesc[LookRows][2][2] = {
+            { { "Shiny Onix and Steelix in ice-blue crystal", "(from the next one you meet)." },
+              { "Shiny Onix and Steelix keep the game's own", "shiny colours (from the next one you meet)." } },
+            { { "Shiny Gengar in white, after hex's look", "(from the next one you meet)." },
+              { "Shiny Gengar keeps the game's own shiny", "colours (from the next one you meet)." } },
+            { { "Shiny Dragonite in baby blue", "(from the next one you meet)." },
+              { "Shiny Dragonite keeps the game's own green", "shiny colours (from the next one you meet)." } },
+            { { "Shiny Garchomp in purple with magenta fins,", "after hex's look (from the next one you meet)." },
+              { "Shiny Garchomp keeps the game's own shiny", "colours (from the next one you meet)." } },
+            { { "Shiny Slowpoke in lavender, after hex's look", "(from the next one you meet)." },
+              { "Shiny Slowpoke keeps the game's own pink", "shiny colours (from the next one you meet)." } } };
+        static const char *const shapeDesc[2][2] = {
+            { "The game's 16:9 picture, with bars at the", "sides of a wider screen." },
+            { "The picture fills a screen wider than 16:9", "(most phones); the 3D view widens to match." } };
+        const int look = IsLookRow(m_extra) ? m_extra - FirstLookRow : 0;
+        const std::string desc1 = m_extra == ShapeRow ? shapeDesc[sizeNow][0] : IsLookRow(m_extra) ? lookDesc[look][sizeNow][0] : m_extra == 3 ? rotomDesc[sizeNow][0] : m_extra == 2 ? menuDesc[sizeNow][0] : m_extra ? sizeDesc[sizeNow][0] : m_desc1;
+        const std::string desc2 = m_extra == ShapeRow ? shapeDesc[sizeNow][1] : IsLookRow(m_extra) ? lookDesc[look][sizeNow][1] : m_extra == 3 ? rotomDesc[sizeNow][1] : m_extra == 2 ? menuDesc[sizeNow][1] : m_extra ? sizeDesc[sizeNow][1] : m_desc2;
         if (!m_shown.dialog && !(desc1.empty() && desc2.empty()))
         {
             const s32 boxTop = area.y + 6 + VisibleRows * pitch + 1;

@@ -43,4 +43,5 @@ namespace OneScreen
 
     WhereState ReadWhere(void);
     std::string DescribeWhere(const WhereState &state);
+    std::string ZoneDump(u32 from, u32 to);   // debug
 }

@@ -300,7 +300,11 @@ static void TestCommand(void)
     busy.menu = GameMenu::None;
     menu.Update(busy, 0);
     CHECK(menu.Page() == BattlePage::Hidden && !menu.Pending());
+    // The command menu stays hidden for a moment after a choice was sent (the game shows it
+    // for a few frames before its message), then comes back fresh.
     menu.Update(snap, 0);
+    CHECK(menu.Page() == BattlePage::Hidden);
+    Idle(menu, snap, 61);
     CHECK(menu.Page() == BattlePage::Command && menu.Cursor() == 0);
 
     // Each command's action, after the menu has settled.
@@ -340,7 +344,7 @@ static void TestCommand(void)
     trapped.Update(snap, BattleKeys::DUp);
     CHECK(trapped.Update(snap, BattleKeys::A).action != nullptr);
     Idle(trapped, snap, BattleMenu::PendingFrames + 1);
-    CHECK(trapped.Note() == "Can't escape! (trapped?)");
+    CHECK(trapped.Note() == "You can't escape!");
 }
 
 static void TestMoves(void)
@@ -953,6 +957,29 @@ static void TestTarget(void)
     CHECK(spread.Update(target, BattleKeys::A).tap == nullptr && !spread.Busy());
     for (u8 i = 0; i < TargetCount; i++)
         CHECK(FindLayoutButton(TargetButton(i))->verified == LayoutVerified::Tap);
+}
+
+// SOS battle (tester, beta.7): Rowlet's self move had "You" greyed and nothing else to pick.
+static void TestMoveTargetKinds(void)
+{
+    TargetSlot slots[4];
+    slots[0].live = slots[0].foe = true;                    // Yungoos
+    slots[1].live = slots[1].foe = true;                    // Gumshoos
+    slots[2].live = true; slots[2].self = true;             // Rowlet, "You"
+    slots[3].live = false;                                  // no ally in SOS
+    CHECK(FirstTarget(slots, TargetSelf) == 2 && NextTarget(slots, 2, 1, TargetSelf) == 2);
+    CHECK(!TargetSelectable(slots[0], TargetSelf) && SelfOnlyTarget(TargetSelf));
+    CHECK(FirstTarget(slots) == 0 && !TargetSelectable(slots[2]));       // unknown: foes only
+    CHECK(FirstTarget(slots, TargetAdjacent) == 0 && !TargetSelectable(slots[2], TargetAdjacent));
+    CHECK(TargetSelectable(slots[1], TargetAllFoes) && SpreadTarget(TargetAllFoes));
+    CHECK(TargetSelectable(slots[2], TargetField) && TargetSelectable(slots[0], TargetField));
+    CHECK(FirstTarget(slots, TargetAlly) == 0xFF);                     // no ally to help
+    CHECK(FirstTarget(slots, TargetAllyOrSelf) == 2);
+    slots[3].live = true;                                   // a double: the ally is there
+    CHECK(TargetSelectable(slots[3], TargetAlly) && TargetSelectable(slots[3], TargetAdjacent));
+    CHECK(!TargetSelectable(slots[3], TargetAllFoes) && !TargetSelectable(slots[3], TargetSelf));
+    slots[2].live = false;
+    CHECK(FirstTarget(slots, TargetSelf) == 0xFF);
 }
 
 static void TestFoeRules(void)
@@ -2002,6 +2029,7 @@ int main(int argc, char **argv)
     TestZCrystals();
     TestZProbeFalsePositive();
     TestTypeEffect();
+    TestMoveTargetKinds();
     if (argc > 1)
         s_previewDir = argv[1];
     TestZListNoticeGrace();

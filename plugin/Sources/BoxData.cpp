@@ -84,6 +84,30 @@ namespace OneScreen
         return BoxNavMove();
     }
 
+    BoxNavMove BoxNavTo(u32 target)
+    {
+        return StepOnto(target);
+    }
+
+    u32 BoxNavPick(u32 dirs)
+    {
+        for (u32 dir : { (u32)BoxNavUp, (u32)BoxNavDown, (u32)BoxNavLeft, (u32)BoxNavRight })
+            if (dirs & dir)
+                return dir;
+        return 0;
+    }
+
+    u32 BoxNavStickDir(int x, int y)
+    {
+        const int dead = 40;
+        const int ax = x < 0 ? -x : x, ay = y < 0 ? -y : y;
+        if (ax <= dead && ay <= dead)
+            return 0;
+        if (ay >= ax)
+            return y > 0 ? BoxNavUp : BoxNavDown;
+        return x > 0 ? BoxNavRight : BoxNavLeft;
+    }
+
     u32 BoxNavCaptured(u32 cursor)
     {
         u32 keys = 0;
@@ -98,7 +122,8 @@ namespace OneScreen
         switch (offset)
         {
         case BoxCroIdle:     return BoxMode::Idle;
-        case BoxCroModal:    return BoxMode::Modal;
+        case BoxCroModal:
+        case BoxCroMessage:  return BoxMode::Modal;
         case BoxCroCarrying: return BoxMode::Carrying;
         default:             return BoxMode::Unknown;
         }

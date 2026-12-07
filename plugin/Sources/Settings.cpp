@@ -438,6 +438,15 @@ namespace OneScreen
             else if (v == "off" || v == "false" || v == "0") s.crystalOnix = false;
             else return "bad crystal_onix '" + value + "' (use on or off)";
         }
+        else if (k == "white_gengar" || k == "blue_dragonite" || k == "purple_garchomp" || k == "lavender_slowpoke")
+        {
+            const std::string v = Squash(value);
+            bool &look = k == "white_gengar" ? s.whiteGengar : k == "blue_dragonite" ? s.blueDragonite
+                        : k == "purple_garchomp" ? s.purpleGarchomp : s.lavenderSlowpoke;
+            if (v == "on" || v == "true" || v == "1") look = true;
+            else if (v == "off" || v == "false" || v == "0") look = false;
+            else return "bad " + k + " '" + value + "' (use on or off)";
+        }
         else if (k == "rotom_style")
         {
             const std::string v = Squash(value);
@@ -583,9 +592,22 @@ namespace OneScreen
             "; game's Pokedex), vector (smooth HD drawing) or pixel (a pixel sprite). X menu > Options >\n"
             "; Rotom saves it here.\n"
             "rotom_style = game\n"
-            "; Shiny Onix as a crystal Onix (on, default) or the game's own shiny colours (off). X menu >\n"
-            "; Options > Crystal Onix saves it here; it applies from the next Onix you meet.\n"
+            "; Shiny Onix and shiny Steelix in crystal (on, default) or the game's own shiny colours\n"
+            "; (off). X menu > Options > Crystal Onix & Steelix saves it here; it applies from the next\n"
+            "; one you meet.\n"
             "crystal_onix = on\n"
+            "; Shiny Gengar in white, after hex's look (on, default), or the game's own shiny colours\n"
+            "; (off). X menu > Options > White Gengar saves it here; it applies from the next one you meet.\n"
+            "white_gengar = on\n"
+            "; Shiny Dragonite in baby blue (on, default) or the game's own green shiny (off).\n"
+            "; X menu > Options > Blue Dragonite saves it here; it applies from the next one you meet.\n"
+            "blue_dragonite = on\n"
+            "; Shiny Garchomp in purple with magenta fins, after hex's look (on, default), or the game's\n"
+            "; own shiny colours (off). X menu > Options > Purple Garchomp saves it here.\n"
+            "purple_garchomp = on\n"
+            "; Shiny Slowpoke in lavender, after hex's look (on, default), or the game's own pink shiny\n"
+            "; (off). X menu > Options > Lavender Slowpoke saves it here.\n"
+            "lavender_slowpoke = on\n"
             "; Shiny odds, 1 in this many per roll: 4096 is the game's own; 8192 rarer, 2048, 1365\n"
             "; (the Shiny Charm's), 1024 or 512 more often. The Shiny Charm and SOS chains still add\n"
             "; their extra rolls. The Select menu's \"Shiny odds\" entry changes it and saves it here.\n"

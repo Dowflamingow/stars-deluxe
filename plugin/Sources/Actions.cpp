@@ -57,10 +57,14 @@ namespace OneScreen
         u8 r, g, b;
     };
 
+    // The Save bar at the bottom right: its notebook icon, and the bar's blue above the word.
+    // The word's own row is no good: "Guardar" (Spanish) reaches x 262 where "Save" leaves the
+    // bar blue, so in Spanish the menu was never seen (tester, Windows, beta.7: the HD menu went
+    // after a moment, the press retry closed the game's menu, the next X showed it in the corner).
     static const PixelProbe XMenuProbe[] =
     {
         { 300, 225, 229, 255, 246 },
-        { 260, 230, 2, 183, 255 },
+        { 240, 213, 72, 204, 253 },
     };
     static const PixelProbe XMenuBackground[] =
     {

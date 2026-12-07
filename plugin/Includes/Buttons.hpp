@@ -27,6 +27,9 @@ namespace OneScreen
     u32 ButtonFromName(const std::string &name);
 
     std::string ButtonsStatus(void);
+    void ButtonsRealPress(u32 key, u32 delayReads, u32 holdReads);
+    std::string ButtonsPadLog(void);
+    void ButtonsDeferSet(bool on);
 
     // Keys held in the game's latest pad read: real input plus anything
     // injected, after capture. Used to follow what the game itself reacts to.

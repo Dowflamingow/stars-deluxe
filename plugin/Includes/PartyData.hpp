@@ -48,6 +48,7 @@ namespace OneScreen
         u8  pp[4] = {};
         u8  ppUps[4] = {};          // PP Ups used on each move (0x66), 0-3
         bool isEgg = false;
+        u8  friendship = 0;         // OT friendship (0xCA); an egg's hatch counter (egg cycles left)
         u8  ball = 0;               // Poké Ball it was caught in (0xDC; 1-16 = item ID)
         bool calcValid = false;     // the party stats decoded to something plausible
         u32 status = 0;             // status condition word, raw
