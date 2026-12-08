@@ -1,8 +1,14 @@
 # Pokémon Stars Deluxe
 
 A single-screen, 16:9, HD modernization of Pokémon Ultra Sun for Android phones and handhelds
-(built on the AYN Thor Pro; phones play with the on-screen buttons) and Apple-silicon Macs.
-Unofficial fan project.
+(built on the AYN Thor Pro; phones play with the on-screen buttons) and Apple-silicon Macs,
+with a Windows community build. Unofficial fan project.
+
+**Windows (community build).** The Windows version is made by HXW (Waysel07 on GitHub), a
+member of our community who ported Stars Deluxe to Windows on their own and has kept improving
+it since. It isn't a port we planned or built ourselves, and it has had less testing than
+Android and Mac, so expect rough edges and tell us (and HXW) in #bug-reports with "Windows" in
+the title. Thank you, HXW: without you there would be no Windows version.
 
 - [docs/PLAYING.md](docs/PLAYING.md): install, controls, settings and known limits (for players).
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): feasibility assessment, chosen route, roadmap, risks.

@@ -125,5 +125,10 @@ namespace OneScreen
     // Answer `i`'s pill inside RotomArea(view).
     UI::Rect RotomAnswerRect(const RotomView &view, int i);
 
+    // What a click or tap at (x, y) does in `view` (400 x 240, the layers' drawing space): on a
+    // question, Answer with `answer` set to the pill under it; on a Roto Loto box, Next anywhere on
+    // the box, as A does. None elsewhere, and whenever the keys would do nothing (busy, fading).
+    RotomKey RotomTap(const RotomView &view, int x, int y, int &answer);
+
     void DrawRotomPrompt(UI::Canvas &canvas, const RotomView &view);
 }

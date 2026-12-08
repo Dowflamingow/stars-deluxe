@@ -1,5 +1,7 @@
 #include "SettingsFile.hpp"
 
+#include <algorithm>
+
 #include <vector>
 
 namespace OneScreen
@@ -251,5 +253,54 @@ namespace OneScreen
         case BattleLayout::Bar:     return BattleLayout::Rail;
         default:                    return BattleLayout::Classic;
         }
+    }
+
+    bool MigrateOldRotomDefault(std::string &text)
+    {
+        static const char *const Old[] = {
+            "; Rotom beside the text box when Rotom talks: vector (default, smooth HD art) or pixel",
+            "; (a pixel sprite). X menu > Options > Rotom saves it here.",
+        };
+        static const char *const New[] = {
+            "; Rotom beside the text box when Rotom talks: game (default: the Rotom Dex art from your",
+            "; game's Pokedex), vector (smooth HD drawing) or pixel (a pixel sprite). X menu > Options >",
+            "; Rotom saves it here.",
+            "rotom_style = game",
+        };
+        const size_t at = text.find(Old[0]);
+        if (at == std::string::npos || (at > 0 && text[at - 1] != '\n'))
+            return false;
+        // The three lines after `at`: the two comments and the value, each with its line ending.
+        size_t pos = at;
+        std::string eol;
+        std::string lines[3];
+        for (int i = 0; i < 3; i++)
+        {
+            const size_t nl = text.find('\n', pos);
+            const size_t end = nl == std::string::npos ? text.size() : nl;
+            std::string line = text.substr(pos, end - pos);
+            if (!line.empty() && line.back() == '\r')
+            {
+                line.pop_back();
+                if (i == 0) eol = "\r\n";
+            }
+            else if (i == 0)
+                eol = "\n";
+            lines[i] = line;
+            pos = nl == std::string::npos ? text.size() : nl + 1;
+        }
+        std::string value = lines[2];
+        value.erase(std::remove(value.begin(), value.end(), ' '), value.end());
+        value.erase(std::remove(value.begin(), value.end(), '\t'), value.end());
+        if (lines[1] != Old[1] || value != "rotom_style=vector")
+            return false;
+        std::string replacement;
+        for (const char *line : New)
+            replacement += std::string(line) + eol;
+        // Keep the file's own ending when the value line was its last one, unterminated.
+        if (pos == text.size() && (text.empty() || text.back() != '\n'))
+            replacement.resize(replacement.size() - eol.size());
+        text = text.substr(0, at) + replacement + text.substr(pos);
+        return true;
     }
 }

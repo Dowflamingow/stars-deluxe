@@ -2,7 +2,9 @@
 #include <cstdint>
 namespace OneScreen {
 // Screenshot-confirmed, normal move-screen power buttons only. No item inference.
-enum class BattlePower : uint8_t { None, Mega, Z };
+// Burst: Necrozma's Ultra Burst button. It sits where the Mega button does and is tapped the same
+// way (battle_moves.mega), so the action layer sees it as Mega; only the HD label differs.
+enum class BattlePower : uint8_t { None, Mega, Z, Burst };
 struct BattlePowerPixel { uint8_t r, g, b; };
 struct BattlePowerPoint { int x, y; };
 inline constexpr BattlePowerPoint BattlePowerPoints[2][8] = {
@@ -43,6 +45,24 @@ inline BattlePower ProbeBattlePower(const BattlePowerPixel *pixels, BattlePower 
     const unsigned z = BattleZScore(pixels);
     if (z >= 6 || (z >= 3 && previous == BattlePower::Z)) return BattlePower::Z;
     return BattlePower::None;
+}
+// Ultra Burst: the white diamond outline and the black diamond inside it, above the lettering
+// ("Ultra Burst" in English; other languages differ). Still across frames (6 shots, 12/12);
+// 156 other bottom screens: at most 5 of 12. 10 of 12 must match.
+inline constexpr BattlePowerPoint BattleBurstPoints[12] = {
+    {12,20},{24,25},{32,29},{63,43},{68,45},{67,67},{53,52},{66,78},{47,90},{23,101},{87,110},{40,70}};
+inline constexpr BattlePowerPixel BattleBurstReference[12] = {
+    {251,251,250},{253,253,252},{251,251,249},{255,255,253},{255,255,253},{247,247,246},
+    {14,14,6},{1,1,1},{18,18,18},{4,4,4},{5,5,5},{0,0,0}};
+inline bool ProbeBattleBurst(const BattlePowerPixel *pixels) {
+    if (!pixels) return false;
+    unsigned score = 0;
+    for (unsigned i = 0; i < 12; ++i) {
+        const auto near = [](int a, int b) { return a - b <= 16 && b - a <= 16; };
+        const auto &a = pixels[i]; const auto &b = BattleBurstReference[i];
+        score += near(a.r,b.r) && near(a.g,b.g) && near(a.b,b.b);
+    }
+    return score >= 10;
 }
 // Gold Z bars retain their original row (centres y41/95/145/195).
 // Sample below move names, away from the type/effectiveness plates.
@@ -123,6 +143,9 @@ inline bool IsSpreadMove(unsigned move) {
 // the trainer refusal (Battle+0x92C84), so it is refused here as in trainer battles.
 inline bool BattleCanRun(BattleKind kind) { return kind != BattleKind::Trainer && kind != BattleKind::Royal; }
 inline bool BattleHasBag(BattleKind kind) { return kind != BattleKind::Royal; }
+// The battle facilities (type 2 the Battle Tree, 3 the others) allow no items: the game's command
+// screen has no Bag there (Battle Tree double, 8 Dec: Pokemon / Fight / Run only).
+inline bool BattleHasBag(BattleKind kind, uint8_t type) { return BattleHasBag(kind) && (type < 2 || type == 255); }
 inline unsigned CaughtByte(unsigned species) { return (species - 1) >> 3; }
 inline unsigned CaughtMask(unsigned species) { return 1u << ((species - 1) & 7); }
 inline bool CaughtBit(unsigned species, uint8_t byte) {

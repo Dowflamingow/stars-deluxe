@@ -1195,11 +1195,115 @@ namespace OneScreen
         }
     }
 
+    // --- The after-catch swap picker ---
+    // "Please select a Pokemon to swap from your party.": with a full party, "Add to your party"
+    // opens the game's PokeList app in its pick mode (scene vtable 0x648394), which still showed
+    // as the old 3DS screen (owner, 7 Dec). The HD list covers it: the D-pad moves the HD cursor,
+    // A or a tap on a card picks; the game's own cursor is walked there (a key at a time, the
+    // capture lifted for it) and A pressed. B goes to the game, which goes back to its question.
+    static const char *const ScenePick = "main:00648394";
+    static bool s_inPick = false;
+    static bool s_pickFromDex = false;   // opened from the Pokedex after a catch: "Swap"; else "Choose"
+    static bool s_pickArmed = false;
+    static u32 s_pickStepAt = 0, s_pickOpenUntil = 0, s_pickSteps = 0, s_pickOpenKey = 0;
+    static u32 s_pickPending = 0, s_pickPressAt = 0;
+    // A key dropped from the capture stays hidden until the game sees it up (MaskPadSamples), so
+    // it is let through a couple of frames before it is pressed.
+    static void PickPress(u32 key, u32 keys, u32 wait)
+    {
+        s_pickOpenKey = key;
+        SetCapture(keys & ~key);
+        s_pickPending = key;
+        s_pickPressAt = s_frames + 2;
+        s_pickOpenUntil = s_frames + 9;
+        s_pickStepAt = s_frames + wait;
+    }
+
+    static void PickInput(u32 sceneManager, std::vector<std::string> &log)
+    {
+        const int count = Count();
+        s_takesTaps = UI::Record::HostTapsOnPicture();
+        CursorHideTouch(16, s_takesTaps);
+        const u32 keys = (u32)Key::DPadUp | (u32)Key::DPadDown | (u32)Key::DPadLeft | (u32)Key::DPadRight
+                         | (u32)Key::CPad | (u32)Key::A;
+        // Only the key being passed on is let through (an A pressed while the cursor walks must
+        // not reach the game on the wrong Pokemon).
+        SetCapture(s_frames < s_pickOpenUntil ? keys & ~s_pickOpenKey : keys);
+        bool isCard = false;
+        const int tapped = TappedTarget(isCard);
+        u32 pressed = PressedKeys() | s_promptKey;
+        if (s_frames < s_pickOpenUntil)
+            pressed &= ~s_pickOpenKey;              // our own walk key, read back
+        s_promptKey = 0;
+        if (!s_promptLog.empty()) { log.push_back(s_promptLog); s_promptLog.clear(); }
+        if (pressed & PartyKey::B)
+            ButtonsPress((u32)Key::B, 3);           // a tapped "B Back": the game goes back
+        int cursor = s_menu.Cursor();
+        if (!s_pickArmed && count > 0)
+        {
+            if (tapped >= 0 && isCard && tapped < count)
+            {
+                cursor = tapped;
+                s_pickArmed = true;
+                log.push_back(Utils::Format("party-ui: pick tap on card %d", tapped + 1));
+            }
+            else
+            {
+                const int dx = (pressed & PartyKey::Right) ? 1 : (pressed & PartyKey::Left) ? -1 : 0;
+                const int dy = (pressed & PartyKey::Down) ? 1 : (pressed & PartyKey::Up) ? -1 : 0;
+                if (dx != 0 || dy != 0)
+                    cursor = PartyDocked() ? PartyListMove(cursor, dx, dy, count) : PartyMove(cursor, dx, dy, count);
+                if (pressed & PartyKey::A)
+                    s_pickArmed = true;
+            }
+        }
+        if (cursor != s_menu.Cursor())
+        {
+            s_menu.SetCursor(cursor, count);
+            s_pickSteps = 0;
+            log.push_back(Utils::Format("party-ui: pick cursor %d (%s)", s_menu.Cursor() + 1, NameAt(s_menu.Cursor()).c_str()));
+        }
+        if (s_pickPending != 0 && s_frames >= s_pickPressAt)
+        {
+            ButtonsPress(s_pickPending, 3);
+            s_pickPending = 0;
+        }
+        if (ActionRunning() || s_frames < s_pickStepAt)
+            return;
+        const int game = PartyGameCursor(sceneManager);
+        const int want = s_menu.Cursor();
+        if (game < 0)
+            return;
+        // A key still held from the player stays hidden from the game while held: our press of
+        // the same key would merge with it and never be seen. Wait for it to come up.
+        const u32 realHeld = CaptureRealHeld();
+        if (game != want && s_pickSteps < 24 && !(realHeld & ((u32)Key::DPadUp | (u32)Key::DPadDown | (u32)Key::DPadLeft | (u32)Key::DPadRight | (u32)Key::CPad)))
+        {
+            // The game's grid: two columns, screen position = row * 2 + column.
+            const u32 key = (game % 2) != (want % 2) ? (want % 2 > game % 2 ? (u32)Key::DPadRight : (u32)Key::DPadLeft)
+                            : (want > game ? (u32)Key::DPadDown : (u32)Key::DPadUp);
+            PickPress(key, keys, 11);
+            s_pickSteps++;
+        }
+        else if (game == want && s_pickArmed && !(realHeld & (u32)Key::A))
+        {
+            PickPress((u32)Key::A, keys, 30);
+            s_pickArmed = false;
+            log.push_back(Utils::Format("party-ui: pick %d (%s)", want + 1, NameAt(want).c_str()));
+        }
+        else if (game != want && s_pickArmed)
+        {
+            s_pickArmed = false;
+            log.push_back(Utils::Format("party-ui: pick FAILED: the game's cursor stays on %d, not %d", game + 1, want + 1));
+        }
+    }
+
     // --- Views ---
 
     static void PublishParty(void)
     {
         PartyView view;
+        view.battlePrompts = s_inPick ? (s_pickFromDex ? 3 : 4) : 0;
         view.mons = s_mons;
         {
             u16 wanted[6] = {};
@@ -1328,6 +1432,16 @@ namespace OneScreen
     {
         s_frames++;
         const bool inParty = scene == SceneParty;
+        const bool inPick = s_enabled && scene == ScenePick && UI::Record::HostActive();
+        if (inPick != s_inPick)
+        {
+            s_inPick = inPick;
+            s_pickFromDex = inPick && s_lastScene == "Zukan";
+            s_pickArmed = false;
+            s_pickSteps = 0;
+            log.push_back(!inPick ? "party-ui: picker closed"
+                          : s_pickFromDex ? "party-ui: swap picker (after a catch)" : "party-ui: picker (from " + s_lastScene + ")");
+        }
         if (!scene.empty() && scene != s_lastScene)
         {
             // The summary counts as ours only when it came from the Party screen.
@@ -1363,7 +1477,7 @@ namespace OneScreen
         const bool gap = scene.empty() && (s_lastScene == SceneParty || (s_lastScene == SceneStatus && s_fromParty)
                                            || ((s_lastScene == SceneBag || following) && ours));
         const bool expecting = s_frames < s_expectUntil;
-        const bool here = inParty || inStatus || inBag || inTeach || elsewhere || gap;
+        const bool here = inParty || inPick || inStatus || inBag || inTeach || elsewhere || gap;
         if (!here && !expecting)
             s_yield = false;
 
@@ -1407,6 +1521,8 @@ namespace OneScreen
         {
             s_showLayer = false;
             s_ringWanted = false;
+            s_takesTaps = false;
+            CursorHideTouch(16, false);
             SetCapture(0);
             s_prevScene = scene;
             return;
@@ -1477,6 +1593,13 @@ namespace OneScreen
             }
             PublishSummary(sceneManager, log);
             s_showLayer = !s_summaryHidden;
+        }
+        else if (inPick)
+        {
+            s_ringWanted = false;
+            PickInput(sceneManager, log);
+            PublishParty();
+            s_showLayer = true;
         }
         else
         {

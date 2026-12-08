@@ -57,6 +57,7 @@ static void TestDefaultsMatchOldBehaviour(void)
 
     CHECK(ModeForScene(s, "TitleMenu", false) == SceneMode::Off);
     CHECK(ModeForScene(s, "BattleRoyalResult", false) == SceneMode::Off);   // standings on the top screen
+    CHECK(ModeForScene(s, "GameOver", false) == SceneMode::Off);   // blacking out: no panel into the Pokemon Center
     CHECK(ModeForScene(s, "MyAlbum", false) == SceneMode::Panel);           // the photo stays visible
     CHECK(ModeForScene(s, "EggHatching", false) == SceneMode::Off);
     CHECK(ModeForScene(s, "EndRoll", false) == SceneMode::Off);

@@ -1041,8 +1041,10 @@ namespace OneScreen
         {
             // The game's Party scene shows a plain pattern behind the menu (not the world):
             // a frosted navy veil over it, then the dock.
-            // (Not in battle: there the battlefield is behind it and stays in view.)
-            if (view.battlePrompts == 0)
+            // (Not in battle: there the battlefield is behind it and stays in view. The
+            // after-catch swap picker, 3, is like the field's: the one shown is the one that would go
+            // to a Box.)
+            if (view.battlePrompts == 0 || view.battlePrompts >= 3)
             {
                 canvas.FillRoundRect(UI::Rect{ PartyDockLayer.x, PartyDockLayer.y, PartyDock.x - PartyDockLayer.x + 14, PartyDockLayer.h },
                                      14, Rgb(0x0E, 0x1B, 0x2E, 0xC8));
@@ -1194,7 +1196,11 @@ namespace OneScreen
             switch (view.page)
             {
             case PartyPage::List:
-                if (view.battlePrompts == 2)
+                if (view.battlePrompts == 3)        // the after-catch swap picker
+                    DrawPrompts(canvas, { { Theme::Button::A, "Swap" }, { Theme::Button::B, "Back" } });
+                else if (view.battlePrompts == 4)   // the same game picker opened elsewhere
+                    DrawPrompts(canvas, { { Theme::Button::A, "Choose" }, { Theme::Button::B, "Back" } });
+                else if (view.battlePrompts == 2)
                     DrawPrompts(canvas, { { Theme::Button::A, "Send out" } });
                 else if (view.battlePrompts == 1)
                     DrawPrompts(canvas, { { Theme::Button::A, "Switch" }, { Theme::Button::B, "Back" } });
@@ -1487,7 +1493,8 @@ namespace OneScreen
     {
         std::string k = Format("%d/%d", (int)v.page, v.cursor) + Format("/%d/%d", v.menuCursor, v.swapFrom)
                       + Format("/%d/%d", (int)v.pocket, v.itemCursor) + Format("/%d/%d", v.giving, v.askCursor)
-                      + "/" + v.busy + "/" + v.note + "/" + v.ask.title + (v.ask.moves ? "m" : "");
+                      + "/" + v.busy + "/" + v.note + "/" + v.ask.title + (v.ask.moves ? "m" : "")
+                      + Format("/p%d", v.battlePrompts);
         for (const PartyMonView &m : v.mons)
             k += "#" + MonKey(m) + (m.iconReady ? "i" : "");
         for (const PartyBagItem &i : v.items)

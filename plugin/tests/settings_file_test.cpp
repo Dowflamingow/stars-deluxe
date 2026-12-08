@@ -175,6 +175,48 @@ static void TestLayoutNames(void)
     CHECK(NextBattleLayout(BattleLayout::Rail) == BattleLayout::Classic);
 }
 
+// beta.4-6's default Rotom (vector, under their comment) becomes the game's art once.
+static void TestOldRotomDefault(void)
+{
+    const std::string head = "[display]\nmenu_size = medium\n";
+    const std::string oldBlock =
+        "; Rotom beside the text box when Rotom talks: vector (default, smooth HD art) or pixel\n"
+        "; (a pixel sprite). X menu > Options > Rotom saves it here.\n"
+        "rotom_style = vector\n";
+    const std::string tail = "crystal_onix = on\n";
+    std::string text = head + oldBlock + tail;
+    CHECK(MigrateOldRotomDefault(text));
+    std::vector<std::string> warnings;
+    CHECK(ParseSettings(text, warnings).rotomStyle == 0);
+    CHECK(text.find("rotom_style = game\n") != std::string::npos);
+    CHECK(text.find(head) == 0 && text.size() >= tail.size() && text.compare(text.size() - tail.size(), tail.size(), tail) == 0);
+    // The result is the current default's block, and it is not migrated twice.
+    const std::string def = DefaultSettingsText();
+    const size_t a = text.find("; Rotom beside"), b = text.find("rotom_style = game\n");
+    CHECK(a != std::string::npos && def.find(text.substr(a, b - a)) != std::string::npos);
+    CHECK(!MigrateOldRotomDefault(text));
+    // A later Vector from Options (value only) stays.
+    std::string chosen = SetIniValue(text, "display", "rotom_style", "vector");
+    CHECK(!MigrateOldRotomDefault(chosen));
+    CHECK(ParseSettings(chosen, warnings).rotomStyle == 1);
+    // Pixel under the old comment, and the fresh default, are left alone.
+    std::string pixel = head + oldBlock.substr(0, oldBlock.size() - std::string("rotom_style = vector\n").size())
+                        + "rotom_style = pixel\n" + tail;
+    const std::string pixelBefore = pixel;
+    CHECK(!MigrateOldRotomDefault(pixel) && pixel == pixelBefore);
+    std::string fresh = DefaultSettingsText();
+    CHECK(!MigrateOldRotomDefault(fresh) && fresh == DefaultSettingsText());
+    // CRLF files keep CRLF; an unterminated last line stays unterminated.
+    std::string crlf = "[display]\r\n; Rotom beside the text box when Rotom talks: vector (default, smooth HD art) or pixel\r\n"
+                       "; (a pixel sprite). X menu > Options > Rotom saves it here.\r\nrotom_style = vector\r\n";
+    CHECK(MigrateOldRotomDefault(crlf));
+    CHECK(crlf.find("rotom_style = game\r\n") != std::string::npos);
+    CHECK(crlf.find("\n;") == std::string::npos || crlf.find("\r\n;") != std::string::npos);
+    std::string last = head + oldBlock.substr(0, oldBlock.size() - 1);
+    CHECK(MigrateOldRotomDefault(last));
+    CHECK(last.size() >= 18 && last.compare(last.size() - 18, 18, "rotom_style = game") == 0);
+}
+
 int main(void)
 {
     TestReplaceExisting();
@@ -184,6 +226,7 @@ int main(void)
     TestTopLevelSection();
     TestDefaultFile();
     TestLayoutNames();
+    TestOldRotomDefault();
 
     std::printf("%d checks, %d failed\n", s_checks, s_failures);
     return s_failures == 0 ? 0 : 1;

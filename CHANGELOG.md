@@ -6,6 +6,120 @@ All notable changes to Stars Deluxe, one section per release
 
 ## [Unreleased]
 
+## [0.1.0-beta.10]
+
+The first public beta since 0.1.0-beta.2, and the first with Windows. Since beta.2, testers
+played through the story on Android, Mac and Windows, and we went through the game area by area
+(battles, menus, the overworld, Festival Plaza, the Battle Tree and Agency, saving and updating)
+fixing what we found. This build adds fixes for Double Battles in the Battle Tree, the Pokédex
+search, the Ride Pager, Festival Plaza, the Photo Club camera and more. English is the supported
+language; other game languages work but are at your own risk. Installs over any earlier beta;
+your saves stay.
+
+**Windows is here, as a community build.** HXW (Waysel07) ported Stars Deluxe to Windows on
+their own and has improved it build after build: one window instead of two, full screen that
+keeps the HD interface, window capture for streaming, and 21:9 ultrawide. It's newer and less
+tested than Android and Mac, and it isn't perfect yet, so please report what you find. Huge
+thanks to HXW for creating the Windows version and for all the help along the way.
+
+### Fixed
+- Double Battles: when the game asked for your second Pokémon's move, the HD battle screen still
+  treated the first one as the one choosing: its outline, "You" on the target page, the
+  effectiveness labels and the move list's basis. It now follows the Pokémon the game asks about.
+- Double Battles: B on your second Pokémon's commands did nothing. It goes back to the first
+  Pokémon's commands, as in the game, and the Run row reads "Back" there (the game's back arrow).
+- Double Battles, target page: your own Pokémon showed their species ("Incineroar") instead of
+  their nicknames, and a move aimed at or spread onto your partner showed no effectiveness. Both
+  now read as on the game's own buttons ("Hobbes", "Not very effective").
+- Battle Tree and the other facilities: the HD command menu offered Bag, which the game doesn't
+  have there (choosing it ended in "No answer from the game"). Bag is left out, as in the game.
+- Ride Pager: Lapras Paddle and Sharpedo Jet show the game's line ("This Lapras allows you to fish on the water."), and the Pokémon you ride on water says "You can't get down from this Pokémon here." instead of the call refusal.
+- Pokédex search: after a search, the HD list still showed every entry by number instead of the
+  search results (a Fire search sorted heaviest first showed Rowlet, not Turtonator). The HD
+  list now shows the game's own results in the game's order, cursor included. The Sort value
+  ("Heaviest→Lightest") on the search card is no longer cut short either.
+- Pokédex search: pressing B after changing something asks "Do you want to exit without changing
+  your settings?", but the question was hidden behind the HD search card, so B seemed to do
+  nothing. The card now shows the question with Yes / No and the cursor, and says "B Back".
+- Festival Plaza: SELECT ("Leave" on the bar at the bottom) did nothing; only tapping "Leave"
+  worked. SELECT leaves the Plaza again.
+- Photo Club camera: the large bottom-screen window covered most of the picture you were
+  framing. The camera page now uses the corner window (its menus stay large), and L / R are left
+  to the game there, as in the Poké Finder.
+- X menu, Menu Size Small: short names like "Bag" and "Album" came out bigger than "Pokémon" and
+  "Options" next to them. All the buttons' names are one size now.
+- PC Marking: moving the cursor to Confirm or Cancel closed the HD marking card and showed the
+  game's own screen in a window. The card stays now, with Confirm and Cancel under the marks, one
+  above the other as the game has them.
+- Ride Pager: the game's line about the highlighted ride ("This Stoutland can search for buried
+  items.", "You can't call this Pokémon here.") was missing from the HD pager. It now shows at
+  the top of the list.
+- Trainer Passport: a 12-letter trainer name was cut short ("ABCDEFGH..."). The name column now
+  starts right after its label, so the whole name shows.
+- After blacking out (all your Pokémon fainted), the bottom-screen window with Rotom's map
+  showed over the Pokémon Center while the nurse spoke. The blackout screen now keeps it closed.
+- Poké Pelago: after tapping a Pokémon on an isle to see it, or in Mohn's menu ("Did you want
+  to do something?"), nothing worked any more (Tiñin, Windows). The HD message box hid the game's
+  back arrow there, and B does nothing on those pages. Now the arrow shows, B goes back ("B Back"
+  above Mohn's name), and B picks No on his Yes/No questions. If you're stuck on beta.9 or older:
+  click or tap the bottom-left corner of the bottom-screen panel, where the hidden arrow is.
+- Typing a name felt slow (th4rk1e, Windows): each letter is typed into the game's own keyboard
+  one at a time, about 0.2 s each, and the HD name only showed a letter once the game had it. Now
+  the HD name shows each letter the moment you press it; the game catches up behind it.
+- Several level-ups in a row (PuggyPup asked us to test many levels at once): after you kept or
+  replaced a move, the HD result ("Rowlet did not learn Peck.") stayed up for 4 seconds, over
+  the next level-ups. It now goes when the game moves on. Checked: Lv. 3 to 12 in one battle with
+  three moves offered in a row (learn one, skip two).
+- Android: the on-screen stick sat under the HD battle plate at the bottom left (Zadamuza). The
+  default layout now has the stick higher, clear of the plate, and the D-pad above it. Already
+  installed? The app keeps your saved layout: in the in-game menu, Overlay Options > Reset Overlay
+  gives you the new one. Edit Layout, Adjust Scale and Adjust Opacity are there too.
+- The "Caught!" card kept the species name after you gave the Pokémon a nickname ("Lillipup"
+  after naming it "Pup"). It shows the new name.
+- After a catch with a full party, "Add to your party" opened the game's old 3DS party screen
+  ("Please select a Pokémon to swap from your party"). It now has the HD Party look: the list at the
+  right, the highlighted Pokémon's card at the left, A or a tap on a card swaps it, B goes back to
+  the question.
+- Touch: a tap on the HD message box now moves on after a catch, in an evolution and in the
+  intro, as it does in the field. Before, a touch-only player was stuck at "Please select a Pokémon
+  to swap from your party."
+- After a catch where one of your Pokémon evolved from the battle's experience, the catch's
+  questions (nickname, and with a full party where to send it) and the "Caught!" card didn't show:
+  the game runs the evolution first and only then the catch's Pokédex page, and the HD questions
+  only looked for the Pokédex straight after a battle. They now also follow an evolution (one or
+  more), once the question shows; an evolution's own Pokédex page is left alone. (HXW / Waysel07)
+- Rotom's questions: the answers look like buttons but could only be picked with the D-pad and A,
+  so a click (PC, Mac) or tap (phones) on them did nothing (PuggyPup, Windows: "cant click on rotom
+  dialogue options"). A click or tap on an answer now picks it, and one on a Roto Loto box goes
+  on, as A does. The game doesn't see the click, so it can't land on Rotom's face underneath.
+  (HXW / Waysel07)
+- A long answer to Rotom's question was cut short ("We've got a ways t..."): the answers are as
+  wide as the longer one needs.
+- Touch: the X menu's button hints ("A Open", "B Close") can be tapped, as on the HD Party, Bag
+  and Options. Before, a tap on them did nothing.
+- Necrozma's Ultra Burst can be used from the HD move list: R reads "Ultra Burst" and turns it on, as
+  Mega Evolution does. Before, the HD move list said "Power button not confirmed" and only the
+  game's own screen (L + R) could do it.
+- The "Caught!" card after a catch still showed the battle's stat changes as badges (PuggyPup:
+  Atk+3, Def+3 and Spe-3 on a caught Slowpoke). They end with the battle, so the card drops them;
+  a status condition, which the caught Pokemon keeps, still shows.
+- Rotom beside the text box was still the drawn Rotom, not the game's own Rotom Dex art, for
+  players who had installed beta.4, 5 or 6 (PuggyPup, PC). Those builds wrote `rotom_style =
+  vector` as the default in `usum-onescreen.ini`, and updating keeps that file. When the file
+  still has that old default, the game's art is now used and the line is updated once; choosing
+  Vector or Pixel in Options > Rotom afterwards stays.
+- `usum-onescreen.log` is no longer lost when the game restarts: the last session's log is kept
+  as `usum-onescreen.prev.log`. And lines now reach the file about 10 seconds after they happen
+  (before, they could wait in memory for a long time, so a copied log could miss the minutes
+  before a bug).
+- HD text in a Japanese, Korean or Chinese game: the mod only had the Latin letters and kana of
+  the game's font, so Korean and Chinese words in the HD screens were missing or blank and
+  Japanese was partly missing. The HD screens now use the full font the game loads for its
+  language, so names, moves and items show in every language, Chinese Pokémon names included.
+- A battle message that needs three lines in the HD message box showed only two (HXW: Kukui's
+  catching tip ended at "lobbing a Poké", without "Ball at it!"). The box was already sized for
+  three lines; the third is now drawn.
+
 ## [0.1.0-beta.9]
 
 Fixes from testers: Z-Moves and Mega Evolution in HD battles in every game language, full speed

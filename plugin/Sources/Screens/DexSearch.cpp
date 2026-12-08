@@ -40,8 +40,15 @@ namespace OneScreen
         u8 rowType[7] = {};
         u8 rowAlpha[7] = {};
         int rowCount = 0, pickCursor = -1;
+        // The game's question over the form (B with changes: "Do you want to exit without
+        // changing your settings?") and its Yes / No.
+        bool ask = false;
+        std::string ask1, ask2;
+        std::vector<std::string> choices;
+        int choice = -1;
         bool operator!=(const Search &o) const
         {
+            if (ask != o.ask || ask1 != o.ask1 || ask2 != o.ask2 || choices != o.choices || choice != o.choice) return true;
             if (on != o.on || cursor != o.cursor || picker != o.picker || title != o.title || rowCount != o.rowCount
                 || pickCursor != o.pickCursor || type1 != o.type1 || type2 != o.type2) return true;
             for (int i = 0; i < rowCount; i++)
@@ -128,6 +135,10 @@ namespace OneScreen
         }
         if (!now.on)
             now = Search();
+        if (now.on && !now.picker && CommandQuestion(now.ask1, now.ask2, now.choices, now.choice))
+            now.ask = true;
+        else
+            now.ask1.clear(), now.ask2.clear(), now.choices.clear(), now.choice = -1;
         // A picker closing with A: its row under the cursor is the new value.
         if (now.picker)
         {
@@ -229,11 +240,55 @@ namespace OneScreen
         T::DrawButtonPrompt(canvas, px, py, T::Button::B, "Back");
     }
 
+    // The game's question (it hid the form behind its own box): the two lines, then its
+    // choices as rows with the cursor.
+    static void DrawQuestion(UI::Canvas &canvas, const Search &s)
+    {
+        T::DrawSurface(canvas, Area, 14);
+        T::TextStyle head;
+        head.size = T::TextSize::Small;
+        head.color = UI::Rgb(0xA8, 0xB6, 0xCC);
+        T::DrawText(canvas, "SEARCH", UI::Rect{ Area.x + 12, Area.y + 6, 120, 16 }, head);
+        T::TextStyle text;
+        text.size = T::TextSize::Small;
+        text.color = T::WindowText;
+        const UI::Rect line = { Area.x + 12, Area.y + 30, Area.w - 24, 16 };
+        text.fit = T::MeasureText(s.ask1, text.size) > line.w;
+        T::DrawText(canvas, s.ask1, line, text);
+        text.fit = T::MeasureText(s.ask2, text.size) > line.w;
+        T::DrawText(canvas, s.ask2, UI::Rect{ line.x, line.y + 18, line.w, 16 }, text);
+        s32 y = Area.y + 82;
+        const s32 x = Area.x + 8, w = Area.w - 16;
+        for (size_t i = 0; i < s.choices.size(); i++)
+        {
+            const UI::Rect r = { x, y, w, 24 };
+            canvas.FillRoundRect(r, 9, T::SurfaceRaised);
+            canvas.StrokeRoundRect(r, 9, T::SurfaceEdge, 1);
+            if ((int)i == s.choice)
+            {
+                canvas.Tag(597, 110);
+                canvas.StrokeRoundRect(UI::Inset(r, -1), 10, T::SunGold, 2);
+            }
+            T::TextStyle t = text;
+            t.fit = false;
+            t.align = UI::Align::Center;
+            T::DrawText(canvas, s.choices[i], UI::Rect{ r.x + 6, r.y + 4, r.w - 12, 16 }, t);
+            y += 28;
+        }
+        const s32 py = Area.Bottom() - 6 - T::PromptHeight;
+        T::DrawButtonPrompt(canvas, Area.x + 10, py, T::Button::A, "Choose");
+    }
+
     static void Draw(UI::Canvas &canvas, const Search &s)
     {
         if (s.picker)
         {
             DrawPicker(canvas, s);
+            return;
+        }
+        if (s.ask)
+        {
+            DrawQuestion(canvas, s);
             return;
         }
         T::DrawSurface(canvas, Area, 14);
@@ -272,7 +327,12 @@ namespace OneScreen
             else
             {
                 const std::string v = s.values[i].empty() || s.values[i] == "?" ? std::string("-") : s.values[i];
-                T::DrawText(canvas, v, UI::Rect{ r.x + 74, r.y + 3, r.w - 84, 16 }, value);
+                // From just after the label ("Sort" is short), so "Heaviest->Lightest" fits whole;
+                // shrunk only if it still doesn't.
+                const s32 x = r.x + 10 + std::min<s32>(64, T::MeasureText(s.labels[i], label.size)) + 10;
+                const UI::Rect box = { x, r.y + 3, r.Right() - 10 - x, 16 };
+                value.fit = T::MeasureText(v, value.size) > box.w;
+                T::DrawText(canvas, v, box, value);
             }
             y += pitch;
         }
@@ -282,7 +342,9 @@ namespace OneScreen
         s32 px = Area.x + 10;
         px += T::DrawButtonPrompt(canvas, px, py, T::Button::A, "Change") + 6;
         T::DrawButtonPrompt(canvas, px, py, T::Button::X, "Reset");
-        T::DrawButtonPrompt(canvas, Area.x + 10, py + T::PromptHeight + 2, T::Button::Y, "Search");
+        px = Area.x + 10;
+        px += T::DrawButtonPrompt(canvas, px, py + T::PromptHeight + 2, T::Button::Y, "Search") + 6;
+        T::DrawButtonPrompt(canvas, px, py + T::PromptHeight + 2, T::Button::B, "Back");
     }
 
     bool DexSearchOnScreen(const Screen &screen)

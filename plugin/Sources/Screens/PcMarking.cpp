@@ -38,7 +38,7 @@ namespace OneScreen
     static bool s_dirty = false;
     static UI::Layer s_layer;
     // Above the message strip ("Choose a mark."), which says what to do; the footer has A / B.
-    static constexpr UI::Rect Area = { 124, 16, 152, 152 };
+    static constexpr UI::Rect Area = { 124, 16, 152, 168 };
 
     void PcMarkingUpdate(const std::string &scene)
     {
@@ -124,12 +124,13 @@ namespace OneScreen
             DrawMark(canvas, i, r.x + r.w / 2.f, r.y + r.h / 2.f, m.state[i] == 1 ? blue : m.state[i] == 2 ? red : off);
         }
         canvas.Group(0);
-        // Confirm and Cancel, as the game's two buttons under the marks.
+        // Confirm and Cancel, as the game's two buttons under the marks: stacked, as the game
+        // has them (Down from Confirm goes to Cancel).
         const s32 by = y0 + 3 * (cellH + 4) + 2;
         static const char *const labels[2] = { "Confirm", "Cancel" };
         for (int i = 0; i < 2; i++)
         {
-            const UI::Rect r = { x0 + i * (cellW + gap), by, cellW, 22 };
+            const UI::Rect r = { x0, by + i * 24, 2 * cellW + gap, 20 };
             const bool at = m.cursor == 6 + i;
             canvas.Group((u16)(106 + i));
             canvas.FillRoundRect(r, 11, at ? T::SunGold : T::SurfaceRaised);
@@ -141,7 +142,7 @@ namespace OneScreen
             label.size = T::TextSize::Small;
             label.align = UI::Align::Center;
             label.color = at ? T::ListText : T::WindowText;
-            T::DrawText(canvas, labels[i], UI::Rect{ r.x, r.y + 3, r.w, 16 }, label);
+            T::DrawText(canvas, labels[i], UI::Rect{ r.x, r.y + 2, r.w, 16 }, label);
         }
         canvas.Group(0);
     }

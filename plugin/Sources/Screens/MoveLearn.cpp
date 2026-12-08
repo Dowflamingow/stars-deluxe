@@ -19,6 +19,7 @@
 #include "UI/Layer.hpp"
 #include "UI/Theme.hpp"
 #include "UI/ScreenBuffer.hpp"
+#include "Widescreen.hpp"
 
 namespace OneScreen
 {
@@ -459,8 +460,41 @@ namespace OneScreen
                 s_menu.ActionDone(false);
         }
 
+        // In battle the result page went with a timer only (4 s), so with several level-ups in a
+        // row it stayed over the next ones ("Rowlet did not learn Peck." under "Rowlet grew to
+        // Lv. 10!", PuggyPup's many-levels test). The game says the result itself next; once its
+        // message has changed twice since our page came up (the question, then the result), the
+        // game has moved on and so does the page.
+        {
+            static bool s_doneWatch = false;
+            static int s_doneChanges = 0;
+            static std::string s_doneMsg;
+            if (s_menu.Page() == Screens::LearnPage::Done && inBattle)
+            {
+                std::string l1, l2;
+                const std::string msg = BattleMessageLines(l1, l2) ? l1 + "\n" + l2 : std::string();
+                if (!s_doneWatch)
+                {
+                    s_doneWatch = true;
+                    s_doneChanges = 0;
+                    s_doneMsg = msg;
+                }
+                else if (!msg.empty() && msg != s_doneMsg)
+                {
+                    s_doneMsg = msg;
+                    if (++s_doneChanges >= 2)
+                    {
+                        s_menu.DismissDone();
+                        log.push_back("move-learn: result page closed, the game went on (" + l1 + ")");
+                    }
+                }
+            }
+            else
+                s_doneWatch = false;
+        }
+
         // The result page after a TM / Rare Candy: gone once the Bag (a main-program scene) or the
-        // field is back. In battle it stays its full time.
+        // field is back.
         if (s_menu.Page() == Screens::LearnPage::Done && !inBattle)
         {
             const std::string scene = SceneModule(sceneManager);

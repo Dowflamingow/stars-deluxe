@@ -36,7 +36,7 @@ namespace OneScreen
 
     // While true the game reads no touch (a screen hit-tests the taps itself; CaptureRealTouch
     // still sees them). A touch held when it ends stays hidden until lifted.
-    // `owner`: a bit per screen (1 field choices, 2 battle menu, 4 field message box, 8 X menu, 16 field Party, 32 field Bag, 64 HD sub-screens: Ride Pager..., 128 move learning).
+    // `owner`: a bit per screen (1 field choices, 2 battle menu, 4 field message box, 8 X menu, 16 field Party, 32 field Bag, 64 HD sub-screens: Ride Pager..., 128 move learning, 256 / 2048 title screen, 512 Pokedex, 1024 PC boxes, 4096 Rotom's boxes).
     void CursorHideTouch(u32 owner, bool hide);
 
     // A touch (bottom-screen coordinates, the touch screen spanning the picture: host flag 8)

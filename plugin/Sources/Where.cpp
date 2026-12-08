@@ -92,6 +92,9 @@ namespace OneScreen
             // boutique / salon share it: Hau'oli 66, Konikoni 144, Heahea 152, Malie 226).
             out += Utils::Format("\n  %lu type %u parent %u name %u area %u point %ld %ld", z, Read16(e), Read16(e + ZoneParent), Read16(e + ZoneName),
                                  Read8(e + ZoneMapArea), (s32)Read32(e + ZoneMapPoint), (s32)Read32(e + ZoneMapPoint + 4));
+            out += " raw";
+            for (u32 k = 0; k < ZoneEntrySize; k += 2)
+                out += Utils::Format(" %04X", Read16(e + k));
         }
         return out;
     }

@@ -94,6 +94,7 @@ namespace OneScreen
     static bool s_forcedOff = false, s_yield = false, s_capturing = false;
     static std::deque<int> s_queue;
     static int  s_running = -1;                 // key whose tap is running, -1 none
+    static KeyboardGame s_runFrom;              // the game when that tap started
     static const char *s_message = nullptr;
     static u32  s_messageUntil = 0;
     static u32  s_repeatKey = 0, s_repeatAt = 0;
@@ -327,7 +328,18 @@ namespace OneScreen
     static void Publish(void)
     {
         KeyboardView view;
-        view.game = s_game;
+        // Keys not typed yet show at once (KeyboardEcho): the running tap until the game's text
+        // or shift changes, then the queue.
+        {
+            int pending[QueueMax + 1];
+            int n = 0;
+            if (s_running >= 0 && s_game.length == s_runFrom.length && s_game.shift == s_runFrom.shift)
+                pending[n++] = s_running;
+            for (int i : s_queue)
+                if (n < (int)(sizeof(pending) / sizeof(pending[0])))
+                    pending[n++] = i;
+            view.game = KeyboardEcho(s_game, pending, n);
+        }
         view.cursor = s_cursor;
         view.message = s_frames < s_messageUntil ? s_message : nullptr;
         if (!s_game.qwerty)
@@ -507,7 +519,10 @@ namespace OneScreen
         const int index = s_queue.front();
         s_queue.pop_front();
         if (ActionStart(KeyboardAction(index), sceneManager, log))
+        {
             s_running = index;
+            s_runFrom = s_game;
+        }
     }
 
     void KeyboardUpdate(u32 sceneManager, std::vector<std::string> &log)
@@ -639,6 +654,24 @@ namespace OneScreen
         }
         else if (args == "status")
             log.push_back(KeyboardStatus());
+        else if (args.compare(0, 5, "keys ") == 0)
+        {
+            // Test: queue presses of the named keys at once, as fast typing would ("keys p u p").
+            size_t at = 5;
+            while (at < args.size())
+            {
+                const size_t end = args.find(' ', at);
+                const std::string name = args.substr(at, end == std::string::npos ? std::string::npos : end - at);
+                const int index = KeyboardFind(name);
+                if (index >= 0)
+                    Press(index, log);
+                else if (!name.empty())
+                    log.push_back("keyboard: no key " + name);
+                if (end == std::string::npos)
+                    break;
+                at = end + 1;
+            }
+        }
         else if (args == "read")
         {
             // Finds the game's keyboard now, whether or not the screen shows.
@@ -665,9 +698,10 @@ namespace OneScreen
 
     std::string KeyboardStatus(void)
     {
-        return Utils::Format("keyboard: %s, %s, cursor %s, text \"%s\" (%d of %d), %u queued%s%s%s",
+        return Utils::Format("keyboard: %s, %s, cursor %s, text \"%s\" (%d of %d), shown \"%s\", %u queued%s%s%s",
                              s_enabled ? "on" : "off", s_shown ? "shown" : "hidden", KeyName(s_cursor),
-                             GameText(s_game).c_str(), s_game.length, s_game.max, (unsigned)s_queue.size(),
+                             GameText(s_game).c_str(), s_game.length, s_game.max, GameText(s_published.game).c_str(),
+                             (unsigned)s_queue.size(),
                              s_yield ? ", panel on by hand" : "", s_forcedOff ? ", holding panel off" : "",
                              s_capturing ? ", input captured" : "")
                + Utils::Format(" | scan: %lu, StrInput module %08lX, heap %08lX-%08lX", (unsigned long)s_scans,

@@ -1,6 +1,7 @@
 #include "Battle.hpp"
 
 #include <3ds.h>
+#include <cstring>
 #include <CTRPluginFramework.hpp>
 
 #include <vector>
@@ -139,6 +140,56 @@ namespace OneScreen
             mon.maxPp[i] = Read8(move + 3);
         }
         return true;
+    }
+
+    // Test only (`foemoves A B C D`): the wild foe's moves in battle (each foe record of
+    // client 1), full PP. Teleport (100) makes it flee (BUG-HUNT C4), status moves test B5.
+    std::string EditFoeMovesForTest(u32 sceneManager, const u16 *moves)
+    {
+        // Test only (BUG-HUNT C4: a foe that flees with Teleport). The record read here is one
+        // of two copies of each battler: the engine decides from another one (found 7 Dec in the
+        // battle heap, same move block), so every copy of the foe's move block is patched. Each
+        // slot (0x0E) holds the current move (+0: id, pp, max) and the original one (+6).
+        const BattleState state = ReadBattle(sceneManager);
+        if (!state.valid)
+            return "foemoves: not in a battle";
+        const u32 BlockLen = 4 * MoveStride, HeapStart = 0x30000000, HeapEnd = 0x30080000;
+        int records = 0, copies = 0;
+        for (u32 r = 0; r < 6; r++)
+        {
+            const BattleMon &m = state.clients[1][r];
+            if (m.address == 0 || m.species == 0)
+                continue;
+            u8 block[BlockLen];
+            // The plugin runs in the game's process: battle memory reads directly.
+            std::memcpy(block, reinterpret_cast<const void *>(m.address + MonMoves), BlockLen);
+            records++;
+            static u8 chunk[0x1000 + BlockLen];
+            for (u32 base = HeapStart; base < HeapEnd; base += 0x1000)
+            {
+                if (!Process::CheckAddress(base, MEMPERM_READ) || !Process::CheckAddress(base + 0x1000 + BlockLen - 1, MEMPERM_READ))
+                    continue;
+                std::memcpy(chunk, reinterpret_cast<const void *>(base), 0x1000 + BlockLen);
+                for (u32 off = 0; off < 0x1000; off += 2)
+                {
+                    if (std::memcmp(chunk + off, block, BlockLen) != 0)
+                        continue;
+                    for (u32 i = 0; i < 4; i++)
+                    {
+                        const u32 at = base + off + i * MoveStride;
+                        for (u32 half = 0; half < 2; half++)
+                        {
+                            Process::Write16(at + half * 6, moves[i]);
+                            Process::Write8(at + half * 6 + 2, moves[i] ? 20 : 0);
+                            Process::Write8(at + half * 6 + 3, moves[i] ? 20 : 0);
+                        }
+                    }
+                    copies++;
+                }
+            }
+        }
+        return Utils::Format("foemoves: %d foe(s), %d cop%s set to %u %u %u %u", records, copies, copies == 1 ? "y" : "ies",
+                             moves[0], moves[1], moves[2], moves[3]);
     }
 
     BattleState ReadBattle(u32 sceneManager)

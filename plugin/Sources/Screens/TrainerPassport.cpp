@@ -1,5 +1,6 @@
 #include "Screens/TrainerPassport.hpp"
 
+#include <algorithm>
 #include <cstdio>
 
 #include "UI/Layout.hpp"
@@ -186,14 +187,23 @@ namespace OneScreen
         constexpr UI::Color Label     = UI::Rgb(0xE6, 0xD3, 0xA8);   // field labels on the dark window
     }
 
-    static void DrawField(UI::Canvas &canvas, const UI::Rect &r, const std::string &label, const std::string &value)
+    // labelW: the column's widest label, so a long value (a 12-letter name) gets the rest of the
+    // column, and is shrunk to fit there rather than cut to "ABCDEFGH...".
+    static void DrawField(UI::Canvas &canvas, const UI::Rect &r, s32 labelW, const std::string &label, const std::string &value)
     {
         using namespace UI::Theme;
         TextStyle l, v;
         l.color = Modern(canvas) ? UI::Rgb(0x9F, 0xB3, 0xD1) : PassportStyle::Label;
         v.color = WindowText;
-        DrawText(canvas, label, UI::Rect{ r.x, r.y, 84, r.h }, l);
-        DrawText(canvas, value, UI::Rect{ r.x + 88, r.y, r.w - 88, r.h }, v);
+        v.fit = MeasureText(value, v.size) > r.w - labelW - 8;   // fit centres, so only when needed
+        DrawText(canvas, label, UI::Rect{ r.x, r.y, labelW, r.h }, l);
+        DrawText(canvas, value, UI::Rect{ r.x + labelW + 8, r.y, r.w - labelW - 8, r.h }, v);
+    }
+
+    static s32 LabelColumn(const std::string &a, const std::string &b)
+    {
+        using namespace UI::Theme;
+        return std::min<s32>(84, std::max(MeasureText(a, TextSize::Body), MeasureText(b, TextSize::Body)) + 4);
     }
 
     static void DrawPageArrow(UI::Canvas &canvas, s32 x, s32 centerY, bool left)
@@ -237,12 +247,15 @@ namespace OneScreen
         const UI::Rect fields = UI::Inset(card, WindowPad + 4, WindowPad + 2, WindowPad + 4, WindowPad + 2);
         const s32 colW = fields.w / 2 - 4;
         auto pick = [](const std::string &s, const char *fallback) { return s.empty() ? std::string(fallback) : s; };
-        DrawField(canvas, UI::Rect{ fields.x, fields.y, colW, lineH }, pick(d.labelName, "Name"), d.found ? d.name : "?");
-        DrawField(canvas, UI::Rect{ fields.x, fields.y + lineH, colW, lineH }, pick(d.labelId, "ID No."),
+        const std::string lName = pick(d.labelName, "Name"), lId = pick(d.labelId, "ID No."),
+                          lMoney = pick(d.labelMoney, "Money"), lTime = pick(d.labelTime, "Play time");
+        const s32 leftW = LabelColumn(lName, lId), rightW = LabelColumn(lMoney, lTime);
+        DrawField(canvas, UI::Rect{ fields.x, fields.y, colW, lineH }, leftW, lName, d.found ? d.name : "?");
+        DrawField(canvas, UI::Rect{ fields.x, fields.y + lineH, colW, lineH }, leftW, lId,
                   d.idValid ? FormatTrainerId(d.id) : "?");
-        DrawField(canvas, UI::Rect{ fields.x + colW + 8, fields.y, colW, lineH }, pick(d.labelMoney, "Money"),
+        DrawField(canvas, UI::Rect{ fields.x + colW + 8, fields.y, colW, lineH }, rightW, lMoney,
                   d.moneyValid ? FormatMoney(d.money) : "?");
-        DrawField(canvas, UI::Rect{ fields.x + colW + 8, fields.y + lineH, colW, lineH }, pick(d.labelTime, "Play time"),
+        DrawField(canvas, UI::Rect{ fields.x + colW + 8, fields.y + lineH, colW, lineH }, rightW, lTime,
                   d.timeValid ? FormatPlayTime(d.hours, d.minutes) : "?");
 
         // The stamp page: name plate, text strip, page number, arrows.

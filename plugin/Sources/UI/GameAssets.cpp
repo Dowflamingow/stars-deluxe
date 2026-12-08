@@ -371,6 +371,49 @@ namespace UI
 
     bool GameFont::Load(const FileRead &read, u32 fileSize, std::string &error)
     {
+        return LoadImpl(read, fileSize, error, 0);
+    }
+
+    static void Put32(u8 *p, u32 v)
+    {
+        p[0] = (u8)v; p[1] = (u8)(v >> 8); p[2] = (u8)(v >> 16); p[3] = (u8)(v >> 24);
+    }
+
+    bool GameFont::LoadResident(u32 finf, std::string &error)
+    {
+        if (finf < 0x14)
+        {
+            error = "no resident font";
+            return false;
+        }
+        const u32 base = finf - 0x14;
+        const FileRead memoryRead = [base](u32 at, void *dst, u32 n) {
+            std::memcpy(dst, reinterpret_cast<const void *>((uintptr_t)(base + at)), n);
+            return true;
+        };
+        return LoadImpl(memoryRead, 0x01000000, error, base);
+    }
+
+    bool GameFont::StillResident(void) const
+    {
+        if (m_reloc == 0)
+            return true;
+        const u8 *finf = reinterpret_cast<const u8 *>((uintptr_t)(m_reloc + 0x14));
+        const u8 *tglp = reinterpret_cast<const u8 *>((uintptr_t)(m_reloc + m_info.glyphAt - 8));
+        return std::memcmp(finf, "FINF", 4) == 0 && std::memcmp(tglp, "TGLP", 4) == 0
+               && Get32(tglp + 8 + 20) == m_reloc + m_info.sheetData;
+    }
+
+    u32 GameFont::CountCodes(u32 first, u32 last) const
+    {
+        u32 n = 0;
+        for (const auto &m : m_map)
+            n += m.first >= first && m.first <= last;
+        return n;
+    }
+
+    bool GameFont::LoadImpl(const FileRead &read, u32 fileSize, std::string &error, u32 reloc)
+    {
         *this = GameFont();
         u8 head[0x60];
         if (fileSize < sizeof(head) || !read(0, head, sizeof(head)))
@@ -378,11 +421,25 @@ namespace UI
             error = "can't read the font header";
             return false;
         }
+        // Loaded by the game: its header's magic is gone and the block offsets (FINF's TGLP, CWDH
+        // and CMAP, TGLP's sheet data) are addresses; as a file again they parse as usual.
+        const auto unreloc = [reloc](u32 v) { return reloc != 0 && v >= reloc ? v - reloc : v; };
+        if (reloc != 0)
+        {
+            std::memcpy(head, "FFNT", 4);
+            head[4] = 0xFF; head[5] = 0xFE; head[6] = 0x14; head[7] = 0;
+            for (u32 at : { 0x28u, 0x2Cu, 0x30u })
+                Put32(head + at, unreloc(Get32(head + at)));
+            const u32 glyphAt = Get32(head + 0x28);
+            if (glyphAt + 24 <= sizeof(head))
+                Put32(head + glyphAt + 20, unreloc(Get32(head + glyphAt + 20)));
+        }
         if (!ParseFfntHeader(head, sizeof(head), m_info, error))
             return false;
         const FfntInfo &f = m_info;
-        const u32 limit = std::min<u32>((u32)f.cellsPerRow * std::min<u32>(f.cellRows, MaxRows),
-                                        (u32)f.cellsPerRow * f.cellRows);
+        const u32 limit = reloc != 0 ? (u32)f.cellsPerRow * f.cellRows * std::max<u32>(f.sheetCount, 1)
+                                     : std::min<u32>((u32)f.cellsPerRow * std::min<u32>(f.cellRows, MaxRows),
+                                                     (u32)f.cellsPerRow * f.cellRows);
 
         // Character map: a chain of CMAP blocks (direct range, table, or
         // scan list). Only glyphs inside the rows we keep are mapped.
@@ -435,7 +492,7 @@ namespace UI
                 for (u32 k = 0; k < n && 2 + k * 4 + 4 <= block.size(); k++)
                     add(Get16(&block[2 + k * 4]), Get16(&block[4 + k * 4]));
             }
-            at = Get32(h + 0x10);
+            at = unreloc(Get32(h + 0x10));
         }
         if (map.empty())
         {
@@ -478,7 +535,30 @@ namespace UI
                     return false;
                 }
             }
-            at = Get32(h + 0x0C);
+            at = unreloc(Get32(h + 0x0C));
+        }
+
+        if (reloc != 0)
+        {
+            // The game's sheets, in place.
+            m_map.swap(map);
+            m_reloc = reloc;
+            m_source.sheets = reinterpret_cast<const u8 *>((uintptr_t)(reloc + f.sheetData));
+            m_source.sheetSize = f.sheetSize;
+            m_source.sheetCount = std::max<u16>(f.sheetCount, 1);
+            m_source.sheetFormat = f.sheetFormat;
+            m_source.sheetW = f.sheetW;
+            m_source.sheetH = f.sheetH;
+            m_source.cellsPerRow = f.cellsPerRow;
+            m_source.cellRows = f.cellRows;
+            m_source.cellW = f.cellW;
+            m_source.cellH = f.cellH;
+            m_source.baseline = (u8)f.baseline;
+            m_source.lineFeed = (u8)f.lineFeed;
+            m_source.indexOf = nullptr;
+            m_source.widths = nullptr;
+            m_ready = true;
+            return true;
         }
 
         // The rows of sheet 0 that hold those glyphs: whole 8-pixel tile rows
@@ -532,8 +612,9 @@ namespace UI
         out.sheetH = m_source.sheetH;
         out.cellsPerRow = m_source.cellsPerRow;
         out.cellRows = m_source.cellRows;
-        out.sheet = (uint32_t)(uintptr_t)m_band.data();
-        out.sheetBytes = (uint32_t)m_band.size();
+        out.sheet = (uint32_t)(uintptr_t)m_source.sheets;
+        out.sheetBytes = m_reloc != 0 ? m_source.sheetSize * m_source.sheetCount : (uint32_t)m_band.size();
+        out.sheetCount = (uint8_t)m_source.sheetCount;
         out.glyphs = m_glyphs;
         out.map = (uint32_t)(uintptr_t)m_map.data();
         out.mapCount = (uint32_t)m_map.size();
@@ -1167,6 +1248,18 @@ namespace UI
     void PublishGameAssets(const GameAssets *assets)
     {
         s_published = assets;
+    }
+
+    static const GameFont *volatile s_fontOverride = nullptr;
+
+    void SetGameFontOverride(const GameFont *font)
+    {
+        s_fontOverride = font;
+    }
+
+    const GameFont *GameFontOverride(void)
+    {
+        return s_fontOverride;
     }
 }
 }

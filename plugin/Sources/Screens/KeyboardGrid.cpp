@@ -216,6 +216,44 @@ namespace OneScreen
         }
     }
 
+    KeyboardGame KeyboardEcho(const KeyboardGame &game, const int *pending, int count)
+    {
+        const std::vector<KeyboardKey> &keys = KeyboardKeys();
+        KeyboardGame out = game;
+        const int cap = (int)(sizeof(out.text) / sizeof(out.text[0]));
+        const int max = out.max > 0 && out.max < cap ? out.max : cap - 1;
+        for (int n = 0; n < count; n++)
+        {
+            const int i = pending[n];
+            if (i < 0 || i >= (int)keys.size())
+                continue;
+            const KeyboardKey &k = keys[i];
+            switch (k.kind)
+            {
+            case KeyKind::Char:
+            case KeyKind::Space:
+                if (out.length < max)
+                {
+                    out.text[out.length++] = out.shift ? k.upper : k.lower;
+                    out.text[out.length] = 0;
+                    if (k.kind == KeyKind::Char)
+                        out.shift = false;
+                }
+                break;
+            case KeyKind::Delete:
+                if (out.length > 0)
+                    out.text[--out.length] = 0;
+                break;
+            case KeyKind::Shift:
+                out.shift = !out.shift;
+                break;
+            default:
+                break;
+            }
+        }
+        return out;
+    }
+
     static std::vector<ActionDef> MakeKeyboardActions(void)
     {
         const std::vector<KeyboardKey> &keys = KeyboardKeys();

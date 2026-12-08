@@ -32,6 +32,12 @@ namespace Screens
     // only while no menu is up (the menu is hidden then), so the command bar
     // and the move list stay right of x 166 and below y 36. The Pokémon list
     // and the Bag cover the scene, as the game's own do on the bottom screen.
+    // Doubles, the second Pokemon: the game has a back arrow where Run is (B goes back too).
+    static std::string CommandShown(const BattleSnapshot &snap, BattleCommand command)
+    {
+        return command == BattleCommand::Run && snap.choosing == 1 ? "Back" : CommandLabel(command);
+    }
+
     static constexpr Rect CommandArea  = { 222, 48, 174, 188 };
     static constexpr Rect MovesArea    = { 186, 36, 210, 202 };
     static constexpr Rect BarCommandArea = { 170, 166, 226, 70 };
@@ -124,8 +130,8 @@ namespace Screens
         for (u8 i = 0; i < (u8)BattleCommand::Count; i++)
         {
             const Rect pill = { area.x + 8, head.Bottom() + 6 + i * 32, area.w - 16, Theme::OptionHeight + 2 };
-            std::string label = i == (u8)BattleCommand::Bag && !BattleHasBag(snap.kind)
-                                ? "" : CommandLabel((BattleCommand)i);
+            std::string label = i == (u8)BattleCommand::Bag && !BattleHasBag(snap.kind, snap.battleType)
+                                ? "" : CommandShown(snap, (BattleCommand)i);
             if (i == menu.Cursor() && menu.Pending())
                 label += "...";
             Theme::DrawRow(canvas, pill, Theme::RowKind::Option, label, i == menu.Cursor());
@@ -154,7 +160,7 @@ namespace Screens
         if (menu.ZMode()) return "Z-Power: gold rows only";
         const BattlePower power = menu.PowerSelected() != BattlePower::None ? menu.PowerSelected() : snap.power;
         if (power == BattlePower::None) return "";
-        return Theme::FormatPromptText(std::string("R ") + (power == BattlePower::Mega ? "Mega Evolve" : "Z-Power")
+        return Theme::FormatPromptText(std::string("R ") + (power == BattlePower::Mega ? "Mega Evolve" : power == BattlePower::Burst ? "Ultra Burst" : "Z-Power")
             + (menu.PowerSent() ? " sent" : menu.PowerSelected() != BattlePower::None ? " ON" : " OFF"));
     }
 
@@ -494,9 +500,7 @@ namespace Screens
         // Fight up, Bag right, Run down, Pokemon left (BattleMenu.cpp maps the d-pad the same).
         static const u8 dirOf[4] = { 0, 1, 3, 2 };   // command -> direction
         // A Battle Royal has no Bag: its direction is left out (it read "N/A").
-        const bool bag = BattleHasBag(snap.kind);
-        bool present[4] = { true, true, true, true };
-        present[dirOf[(u8)BattleCommand::Bag]] = bag;
+        const bool bag = BattleHasBag(snap.kind, snap.battleType);
         // Alola colours, as on the game's own command buttons: Fight coral red, Bag sun yellow,
         // Pokemon green, Run ocean blue (by direction: up, right, down, left).
         static const Color dirFill[4] = { Rgb(0xF0, 0x3E, 0x5C), Rgb(0xF2, 0xA0, 0x18), Rgb(0x2A, 0x86, 0xE6), Rgb(0x22, 0xB0, 0x5C) };
@@ -513,7 +517,7 @@ namespace Screens
             const bool sent = on && menu.Pending();
             // No running from a trainer or a Battle Royal: Run is greyed (still selectable, a
             // note says why).
-            const bool dim = i == (u8)BattleCommand::Run && !BattleCanRun(snap.kind);
+            const bool dim = i == (u8)BattleCommand::Run && !BattleCanRun(snap.kind) && snap.choosing != 1;
             const Rect r = PillRect(d, g);
             canvas.Group((u16)(30 + d));
             Theme::DrawAlolaPill(canvas, r, dirFill[d], on, !dim, 240);
@@ -526,7 +530,7 @@ namespace Screens
             }
             // Sent to the game: the name turns lagoon (a colour reads better than "...").
             const s32 tx = (s32)(ix + is + 4);
-            PillText(canvas, CommandLabel((BattleCommand)i), Rect{ tx, r.y + 3, r.Right() - 7 - tx, H - 6 },
+            PillText(canvas, CommandShown(snap, (BattleCommand)i), Rect{ tx, r.y + 3, r.Right() - 7 - tx, H - 6 },
                      dirFill[d], sent ? Rgb(0xB8, 0xF6, 0xF0) : Rgb(255, 255, 255), Theme::TextSize::Small);
             canvas.Group(0);
         }
@@ -648,7 +652,7 @@ namespace Screens
             // Stars Deluxe: the power as a toggle chip at the right: the R button, then a pill
             // that fills gold when it is on ("Z-Power" / "Mega Evolve"), with L Info before it.
             const bool on = menu.PowerSelected() != BattlePower::None;
-            const std::string name = std::string(power == BattlePower::Mega ? "Mega Evolve" : "Z-Power") + (menu.PowerSent() ? " sent" : "");
+            const std::string name = std::string(power == BattlePower::Mega ? "Mega Evolve" : power == BattlePower::Burst ? "Ultra Burst" : "Z-Power") + (menu.PowerSent() ? " sent" : "");
             const s32 textW = Theme::MeasureText(name, Theme::TextSize::Small);
             const s32 pillW = textW + 12, h = 14, y = top.y - 16;
             const s32 rW = Theme::PromptWidth(Theme::Button::R, "");
@@ -728,8 +732,8 @@ namespace Screens
                 if (on)
                     Theme::DrawCursor(canvas, pill.x + 18, pill.y + pill.h / 2);
             }
-            std::string label = i == (u8)BattleCommand::Bag && !BattleHasBag(snap.kind)
-                                ? "" : CommandLabel((BattleCommand)i);
+            std::string label = i == (u8)BattleCommand::Bag && !BattleHasBag(snap.kind, snap.battleType)
+                                ? "" : CommandShown(snap, (BattleCommand)i);
             if (on && menu.Pending())
                 label += "...";
             CompactText(canvas, label, Rect{ pill.x + (bar ? 3 : 31), pill.y + (bar ? 7 : 4),
@@ -1263,7 +1267,8 @@ namespace Screens
                 // (by the type chart), after the level.
                 const u8 m = menu.LastMove();
                 const bool damaging = m < snap.moveCount && snap.moves[m].category != 0 && snap.moves[m].type < 18;
-                const u8 effect = damaging && slot.foe ? TypeEffect(snap.moves[m].type, slot.types) : 1;
+                // Allies too: the game rates a move on its partner ("Not very effective").
+                const u8 effect = damaging ? TypeEffect(snap.moves[m].type, slot.types) : 1;
                 // In place of the level, as the game's own buttons (which show no level).
                 if (effect == 1)
                     CompactText(canvas, Format("Lv.%u", (unsigned)slot.level), Rect{ cells[i].x + 4, cells[i].y + 16, cells[i].w - 8, 12 },

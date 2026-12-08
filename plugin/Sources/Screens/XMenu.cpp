@@ -106,6 +106,7 @@ namespace OneScreen
     // --- OSD callback ---
 
     static Mutex s_layoutLock;
+    static std::vector<UI::Theme::PromptHit> s_prompts;   // the footer's prompts (HandleTouch)
     static UI::Layer s_layer;
     static u32 s_drawnVersion = ~0u;
     // The layer draws in the shared screen buffer (UI/ScreenBuffer.hpp),
@@ -195,7 +196,11 @@ namespace OneScreen
             s_layoutLock.Lock();
             view.enabled = s_enabledMask;
             UI::Canvas canvas = s_layer.Begin();
+            std::vector<UI::Theme::PromptHit> hits;
+            UI::Theme::CapturePrompts(&hits);
             DrawXMenu(canvas, view);
+            UI::Theme::CapturePrompts(nullptr);
+            s_prompts = hits;
             s_layoutLock.Unlock();
             s_drawnVersion = version;
             s_drawnGameFont = gameFont;
@@ -392,6 +397,9 @@ namespace OneScreen
     // Taps on the HD dock (phones, Mac; host flag 8): the game's touch screen spans the picture,
     // so touch is hidden from the game (its own menu is under the dock) and a tap on an entry
     // does what A on it does.
+    // The footer's prompts as last drawn ("A Open", "B Close", "Y Save", L / "R Page"): a tap on
+    // one does what its button does, as on the HD Party and Bag (B goes to the game, which closes
+    // its own menu). s_prompts, under s_layoutLock.
     static bool s_takesTaps = false;
     bool XMenuTakesTaps(void) { return s_takesTaps; }
     static void HandleTouch(u32 sceneManager, std::vector<std::string> &log)
@@ -406,6 +414,27 @@ namespace OneScreen
         float fx, fy;
         TouchToLayer(tx, ty, fx, fy);
         const int x = (int)fx, y = (int)fy;
+        {
+            UI::Theme::Button button;
+            s_layoutLock.Lock();
+            const bool onPrompt = UI::Theme::HitPrompt(s_prompts, x, y, button);
+            s_layoutLock.Unlock();
+            if (onPrompt)
+            {
+                using UI::Theme::Button;
+                log.push_back(Utils::Format("xmenu: tap %d,%d on prompt %d", x, y, (int)button));
+                if (button == Button::B)
+                    ButtonsPress(Key::B, 3);
+                else if (button == Button::Y
+                         || (button == Button::A && std::string(EntryName(s_cursor.Index())) == "save"))
+                    SaveFromMenu(sceneManager, log);
+                else if (button == Button::A)
+                    Open(s_cursor.Index(), sceneManager, log);
+                else if (button == Button::L || button == Button::R)
+                    MoveTo(XMenuFlipPage(s_cursor.Index(), button == Button::R ? 1 : 0, ~0u), log);
+                return;
+            }
+        }
         for (int i = 0; i < (int)XMenuEntries().size(); i++)
         {
             const UI::Rect r = XMenuCellRect(i);

@@ -138,6 +138,7 @@ namespace OneScreen
             { "FinderStudioCapture", SceneMode::Panel },  // Photo Club camera
             { "MyAlbum",       SceneMode::Panel },    // Photo Album: the photo is on the top screen; a large window hid most of it
             { "BattleRoyalResult", SceneMode::Off },  // the standings are on the top screen; its touch screen is only water
+            { "GameOver",      SceneMode::Off },      // blacking out: a black screen; as "default" its panel stayed over the Pokémon Center
             { "default",       SceneMode::Full },
         };
     };

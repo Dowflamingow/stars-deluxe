@@ -9,13 +9,24 @@
 using namespace OneScreen;
 static int failures = 0;
 #define CHECK(c) do { if (!(c)) { std::printf("FAIL line %d: %s\n", __LINE__, #c); ++failures; } } while (0)
+// The screen also samples Mohn's back arrow (pl-menu / pl-isle: bright; beige where a Yes/No
+// shows instead). Pads 12 bottom samples to the screen's 15.
+static const Sample ArrowBright[] = {{148,206,255}, {99,186,255}, {74,182,255}};
+static const Sample ArrowNone[] = {{247,231,198}, {247,231,198}, {247,231,198}};
+static const Sample ArrowDimmed[] = {{38,53,65}, {25,47,65}, {19,46,65}}; // pl-develop
+static std::vector<Sample> Full(std::vector<Sample> s, const Sample *arrow = ArrowBright)
+{
+    if (s.size() == PelagoBottomSampleCount) s.insert(s.end(), arrow, arrow + 3);
+    return s;
+}
 static std::vector<Sample> Isle()
 {
-    return {std::begin(PelagoCaptures::IsleBottom), std::end(PelagoCaptures::IsleBottom)};
+    return Full({std::begin(PelagoCaptures::IsleBottom), std::end(PelagoCaptures::IsleBottom)});
 }
 
-static void Feed(PelagoScreen &screen, const std::vector<Sample> &s, std::vector<std::string> &log)
+static void Feed(PelagoScreen &screen, const std::vector<Sample> &raw, std::vector<std::string> &log)
 {
+    const std::vector<Sample> s = Full(raw);
     for (int i = 0; i < 3; ++i) screen.Sampled(s.data(), log);
 }
 static void Captures()
@@ -165,13 +176,45 @@ static void Keys()
         CHECK(screen.Key(keys[i], log) == nullptr); // busy cannot enqueue
         screen.ActionDone(log); CHECK(!screen.Ready()); Feed(screen, isle, log);
     }
-    std::vector<Sample> ask(std::begin(PelagoCaptures::AskBottom), std::end(PelagoCaptures::AskBottom));
+    std::vector<Sample> ask = Full({std::begin(PelagoCaptures::AskBottom), std::end(PelagoCaptures::AskBottom)}, ArrowNone);
     CHECK(DecodePelago(ask.data()) == PelagoView::Ask);
+    CHECK(DecodePelagoScreen(ask.data()) == PelagoView::Ask);
     screen.Sampled(ask.data(), log); CHECK(!screen.Ready()); CHECK(screen.CaptureKeys() == 0);
     CHECK(screen.Key(ScreenKey::B, log) == nullptr);
+    // A Yes/No the player reached (not the leave action): B is No.
+    screen.Sampled(ask.data(), log); screen.Sampled(ask.data(), log);
+    CHECK(screen.Ready()); CHECK(screen.CaptureKeys() == ScreenKey::B);
+    CHECK(screen.Key(ScreenKey::A, log) == nullptr);
+    {
+        const ActionDef *def = screen.Key(ScreenKey::B, log);
+        CHECK(def && CheckAction(*def).empty() && std::strcmp(def->steps[0].button, "pelago.no") == 0);
+        const auto *b = FindLayoutButton("pelago.no");
+        CHECK(b && b->tapX == 160 && b->tapY == 151);
+        screen.ActionDone(log);
+    }
     ask[8] = ask[9] = {220,255,255}; // a third menu pill is not Yes/No
     CHECK(DecodePelago(ask.data()) == PelagoView::Other);
     CHECK(!PelagoClear(ask.data()));
+    // Mohn's menu: three pills and the game's back arrow. B taps the arrow (Tinin, beta.9: B did
+    // nothing and the menu could not be left).
+    std::vector<Sample> menu(ask.begin(), ask.begin() + PelagoBottomSampleCount);
+    menu = Full(menu, ArrowBright);
+    CHECK(DecodePelagoScreen(menu.data()) == PelagoView::Menu);
+    CHECK(DecodePelago(menu.data()) == PelagoView::Other); // the world flags are unchanged
+    Feed(screen, menu, log);
+    CHECK(screen.Ready()); CHECK(screen.CaptureKeys() == ScreenKey::B);
+    for (u32 k : {ScreenKey::A, ScreenKey::L, ScreenKey::R, ScreenKey::Start}) CHECK(screen.Key(k, log) == nullptr);
+    {
+        const ActionDef *def = screen.Key(ScreenKey::B, log);
+        CHECK(def && CheckAction(*def).empty() && std::strcmp(def->steps[0].button, "pelago.back") == 0);
+        CHECK(screen.Key(ScreenKey::B, log) == nullptr); // busy
+        screen.ActionDone(log); CHECK(!screen.Ready());
+    }
+    // Under Mohn's message dimmer the arrow is dark: the game's own controls.
+    std::vector<Sample> dimmed(menu.begin(), menu.begin() + PelagoBottomSampleCount);
+    dimmed = Full(dimmed, ArrowDimmed);
+    CHECK(DecodePelagoScreen(dimmed.data()) == PelagoView::Other);
+    Feed(screen, dimmed, log); CHECK(!screen.Ready()); CHECK(screen.CaptureKeys() == 0);
     Feed(screen, {std::begin(PelagoCaptures::AfterNoBottom), std::end(PelagoCaptures::AfterNoBottom)}, log);
     CHECK(screen.Ready());
 

@@ -378,6 +378,12 @@ namespace OneScreen
     static u16 s_treeMsg[96], s_treeItem[24], s_treeCmd[4][16];
     static volatile u32 s_treeMsgSeen = 0, s_treeItemSeen = 0, s_treeCmdSeen[4] = {};
     static volatile float s_treeCmdY[4] = {};
+    // The commands' own x (All < Command_0N) and the cursor sitting on them: a screen can have a
+    // second Cur_Main (the Pokedex search's rows) at another x, so the commands' one is told
+    // apart by x.
+    static volatile float s_treeCmdX[4] = {};
+    static volatile float s_cmdCurY = 0;
+    static volatile u32 s_cmdCurSeen = 0;
     static volatile u32 s_teamAskSeen[2] = {};
     // The opening movie's game logo (TitleLogo_00 visible).
     static volatile u32 s_introLogoSeen = 0;
@@ -424,7 +430,12 @@ namespace OneScreen
             for (int i = 0; i < 8; i++)
             {
                 if (now - s_markPosSeen[i] > 3) continue;
-                const float d = std::fabs(s_markX[i] - s_markCurX) + std::fabs(s_markY[i] - s_markCurY);
+                // On Confirm / Cancel (wide buttons, stacked under the marks) the game's cursor
+                // sits at the button's left end, 57 px left of its centre (measured 7 Dec: button
+                // 94,-38, cursor 37,-37). Both axes still count: the boxes' own cursor is a
+                // RootPane > Cursor too, and a height-only match took it for Confirm.
+                const float x = i >= 6 ? s_markX[i] - 57.f : s_markX[i];
+                const float d = std::fabs(x - s_markCurX) + std::fabs(s_markY[i] - s_markCurY);
                 if (d < best)
                 {
                     best = d;
@@ -443,9 +454,24 @@ namespace OneScreen
 
     float BoxMarkingScale(void) { return s_markScale; }
 
+    std::string BoxMarkingPositions(void)
+    {
+        std::string out = Utils::Format("cur %.1f,%.1f age %lu |", (double)s_markCurX, (double)s_markCurY,
+                                        (unsigned long)(s_tick - s_markCurSeen));
+        for (int i = 0; i < 8; i++)
+            out += Utils::Format(" %d:%.1f,%.1f/%lu", i, (double)s_markX[i], (double)s_markY[i],
+                                 (unsigned long)(s_tick - s_markPosSeen[i]));
+        return out;
+    }
+
     // The Pokedex habitat page (A on an entry): its bottom screen has the zoom button.
     static volatile u32 s_habitatSeen = 0;
     bool DexHabitatShown(void) { return s_tick - s_habitatSeen <= 3; }
+
+    // The Photo Club's camera page (its bottom screen has the "Reset" button, ResetButton): the
+    // Photo Club runs in the game's main code, so its scene has no module name to go by.
+    static volatile u32 s_studioCamSeen = 0;
+    bool PhotoStudioCamera(void) { return s_studioCamSeen != 0 && s_tick - s_studioCamSeen <= 10; }
 
     // The Pokedex search's pickers (A on a search row, bottom screen): the title
     // (list_null_01's sibling TextBox_S_00), seven recycled rows Frame_S_00..06 > Main > Item >
@@ -686,6 +712,26 @@ namespace OneScreen
         for (char c : line1) letters = letters || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
         if (!letters) line1.clear(), line2.clear();
         return !line1.empty();
+    }
+
+    bool CommandQuestion(std::string &line1, std::string &line2, std::vector<std::string> &labels, int &cursor)
+    {
+        const u32 now = s_tick;
+        labels.clear();
+        cursor = -1;
+        if (!TeamSelectQuestion(line1, line2))
+            return false;
+        float best = 1e9f;
+        for (int k = 0; k < 4; k++)
+        {
+            if (s_treeCmdSeen[k] == 0 || now - s_treeCmdSeen[k] > 3) continue;
+            const std::string label = Utf8(s_treeCmd[k], 16);
+            if (label.empty()) continue;
+            const float d = std::fabs(s_treeCmdY[k] - s_cmdCurY);
+            if (s_cmdCurSeen != 0 && now - s_cmdCurSeen <= 3 && d < 6.f && d < best) { best = d; cursor = (int)labels.size(); }
+            labels.push_back(label);
+        }
+        return labels.size() >= 2;
     }
 
     bool TeamSelectRead(std::string &name, std::string levels[6], std::string &message)
@@ -1408,7 +1454,8 @@ namespace OneScreen
             {
                 std::string t = " \"";
                 for (int k = 0; k < 20 && e.text[k]; k++)
-                    t += e.text[k] >= 32 && e.text[k] < 127 ? (char)e.text[k] : '?';
+                    t += e.text[k] >= 32 && e.text[k] < 127 ? std::string(1, (char)e.text[k])
+                                                             : Utils::Format("\\u%04X", (unsigned)e.text[k]);
                 out += t + "\"";
             }
         }
@@ -1934,6 +1981,7 @@ namespace OneScreen
                     const int k = up2[9] - '0';
                     std::memcpy(s_treeCmd[k], (const void *)text, 30); s_treeCmd[k][15] = 0;
                     s_treeCmdY[k] = *reinterpret_cast<const float *>(pane + 0x64);
+                    s_treeCmdX[k] = *reinterpret_cast<const float *>(grand + 0x54);
                     s_treeCmdSeen[k] = (pane[PaneFlags] & 1) && (grand[PaneFlags] & 1) && grand[0x46] > 0 ? s_tick : 0;
                 }
                 if (std::memcmp(name, "TextBox_2", 10) == 0 && parentOk && std::memcmp(up, "Null_Pos", 9) == 0
@@ -1951,6 +1999,12 @@ namespace OneScreen
                 }
                 if (std::memcmp(name, "Cur_Main", 9) == 0 && (pane[PaneFlags] & 1))
                 {
+                    if (std::fabs(*reinterpret_cast<const float *>(pane + 0x54) - s_treeCmdX[0]) < 2.f && s_treeCmdSeen[0] != 0
+                        && s_tick - s_treeCmdSeen[0] <= 3)
+                    {
+                        s_cmdCurY = *reinterpret_cast<const float *>(pane + 0x64);
+                        s_cmdCurSeen = s_tick;
+                    }
                     s_treeCurX = *reinterpret_cast<const float *>(pane + 0x54);
                     s_treeCurY = *reinterpret_cast<const float *>(pane + 0x64);
                     s_treeCurSeen = s_tick;
@@ -2215,6 +2269,8 @@ namespace OneScreen
             }
             if (std::memcmp(name, "Btn_Zoom", 9) == 0 && (pane[PaneFlags] & 1) && pane[0x46] > 0)
                 s_habitatSeen = s_tick;
+            if (std::memcmp(name, "ResetButton", 12) == 0 && (pane[PaneFlags] & 1) && pane[0x46] > 0)
+                s_studioCamSeen = s_tick;
             // The PC's Marking window (see BoxMarking).
             if (grandOk && std::memcmp(name, "Icon_Mark", 10) == 0 && std::memcmp(up, "Main", 5) == 0
                 && std::memcmp(up2, "Btn_Mark_0", 10) == 0 && up2[10] >= '0' && up2[10] <= '5' && up2[11] == 0)
@@ -2235,10 +2291,16 @@ namespace OneScreen
                 else if (std::memcmp(up, "Btn_Command_0", 13) == 0 && (up[13] == '0' || up[13] == '1') && up[14] == 0
                          && std::memcmp(up2, "Null_Command", 13) == 0)
                     slot = 6 + up[13] - '0';
+                const float y = *reinterpret_cast<const float *>(pane + 0x64);
+                // The slot menu beside the window (Move, Summary...) has Btn_Command_00/01 too, and
+                // read after the window's it took over Confirm / Cancel's place: with the cursor on
+                // Confirm the HD card then went (7 Dec). Only the pair under the marks counts.
+                if (slot >= 6 && !(s_tick - s_markPosSeen[4] <= 3 && y < s_markY[4] - 10.f))
+                    slot = -1;
                 if (slot >= 0)
                 {
                     s_markX[slot] = *reinterpret_cast<const float *>(pane + 0x54);
-                    s_markY[slot] = *reinterpret_cast<const float *>(pane + 0x64);
+                    s_markY[slot] = y;
                     s_markPosSeen[slot] = s_tick;
                 }
             }

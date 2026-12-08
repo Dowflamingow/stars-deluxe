@@ -103,7 +103,9 @@ namespace OneScreen
     // (0-5 a mark, 6 Confirm, 7 Cancel, -1 unknown); false if it is not up.
     bool BoxMarking(unsigned char state[6], int &cursor);
     float BoxMarkingScale(void);   // debug: the window's scale
+    std::string BoxMarkingPositions(void);   // debug: button and cursor positions
     bool DexHabitatShown(void);    // the Pokedex habitat page (its map on the bottom screen)
+    bool PhotoStudioCamera(void);  // the Photo Club's camera page (scene main:00647758)
     // The Bag's party pick: the game's "Able!" / "Unable!" for party slot `slot` (0-5).
     bool BagAbleLabel(int slot, std::string &out);
     bool ShopMoney(std::string &money);
@@ -215,6 +217,9 @@ namespace OneScreen
     bool PickScreenRead(PickView &out);
     // Its question after A ("You'll battle with your Team 1." / "Is it OK?"), while it is up.
     bool TeamSelectQuestion(std::string &line1, std::string &line2);
+    // A two-line question (Null_Pos > Null_Text1 > TextBox_1a / 1b) with its command list
+    // (All < Command_0N > TextBox_00, e.g. Yes / No) and the cursor on it (-1 unknown).
+    bool CommandQuestion(std::string &line1, std::string &line2, std::vector<std::string> &labels, int &cursor);
     // Debug: log every text pane that says "later" or "day" (the story captions), once each.
     void SetTextWatch(bool on, const char *word = nullptr);   // word: any text containing it
     std::string TextWatchReport(void);

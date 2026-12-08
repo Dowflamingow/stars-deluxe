@@ -32,6 +32,20 @@ namespace OneScreen
         return id < RidePagerRows ? names[id] : "Unknown ride";
     }
 
+    // The game's line under its list for the highlighted ride (English, read off the game's
+    // screen 7 Dec). Lapras and Sharpedo's own lines only show on water: until they are read
+    // there, the header just says RIDE for them.
+    const char *RidePagerHint(unsigned id, bool available)
+    {
+        if (!available)
+            return "You can't call this Pok\xC3\xA9mon here.";
+        static const char *const hints[] = { "This Tauros's charge can break rocks.",
+            "This Stoutland can search for buried items.", "This Mudsdale can run over rocky terrain.",
+            "This Machamp can move heavy boulders.", "This Lapras allows you to fish on the water.",
+            "This Sharpedo's tackle can break rocks.", "This Charizard flies you to other places." };
+        return id < RidePagerRows ? hints[id] : nullptr;
+    }
+
     const char *RidePagerRowButton(unsigned row)
     {
         static const char *const buttons[] = { "ride_pager.row_0", "ride_pager.row_1", "ride_pager.row_2",
@@ -320,7 +334,15 @@ namespace OneScreen
             TextStyle head;
             head.size = TextSize::Small;
             head.color = UI::Rgb(0xA8, 0xB6, 0xCC);
-            DrawText(canvas, "RIDE", UI::Rect{ a.x + 12, a.y + 4, 80, 16 }, head);
+            // The highlighted ride's line from the game (no room under a full list), else RIDE.
+            // The ride you're on, greyed (on water): the game says you can't get down here.
+            const bool riddenHere = m_state.cursor < m_state.count && m_state.current == m_state.ids[m_state.cursor]
+                && !Available(m_state.cursor);
+            const char *hint = riddenHere ? "You can't get down from this Pok\xC3\xA9mon here."
+                : m_state.cursor < m_state.count ? RidePagerHint(m_state.ids[m_state.cursor], Available(m_state.cursor)) : nullptr;
+            const UI::Rect headBox = { a.x + 12, a.y + 4, a.w - 20, 16 };
+            head.fit = hint && MeasureText(hint, head.size) > headBox.w;
+            DrawText(canvas, hint ? hint : "RIDE", headBox, head);
             for (unsigned r = 0; r < m_state.count && r < RidePagerRows; ++r)
             {
                 const UI::Rect row = { a.x + 6, a.y + 22 + (s32)(26 * r), a.w - 12, 24 };

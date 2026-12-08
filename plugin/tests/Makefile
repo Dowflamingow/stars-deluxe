@@ -13,7 +13,7 @@ OUT      := build
 PYTHON   ?= python3
 CODE_BIN ?=
 
-TESTS    := $(OUT)/record_test $(OUT)/photo_mode_test $(OUT)/quick_save_test $(OUT)/image_test $(OUT)/hires_test $(OUT)/band_column_test $(OUT)/layer_runs_test $(OUT)/pillarbox_test $(OUT)/input_capture_test $(OUT)/settings_test $(OUT)/settings_file_test $(OUT)/ui_host_test $(OUT)/party_data_test $(OUT)/action_queue_test $(OUT)/xmenu_test $(OUT)/battle_menu_test $(OUT)/keyboard_test $(OUT)/pokedex_test $(OUT)/native_screens_test $(OUT)/bag_test $(OUT)/map_test $(OUT)/party_menu_test $(OUT)/boxes_test $(OUT)/field_settle_test $(OUT)/pc_anywhere_test $(OUT)/move_learn_test $(OUT)/rotom_prompt_test $(OUT)/theme_test $(OUT)/screen_buffer_test $(OUT)/poke_icons_test $(OUT)/festival_plaza_test $(OUT)/pelago_test $(OUT)/side_panels_test $(OUT)/battle_widescreen_test $(OUT)/field_fov_test
+TESTS    := $(OUT)/record_test $(OUT)/photo_mode_test $(OUT)/quick_save_test $(OUT)/image_test $(OUT)/hires_test $(OUT)/band_column_test $(OUT)/layer_runs_test $(OUT)/pillarbox_test $(OUT)/input_capture_test $(OUT)/settings_test $(OUT)/settings_file_test $(OUT)/ui_host_test $(OUT)/party_data_test $(OUT)/action_queue_test $(OUT)/xmenu_test $(OUT)/battle_menu_test $(OUT)/keyboard_test $(OUT)/pokedex_test $(OUT)/native_screens_test $(OUT)/bag_test $(OUT)/map_test $(OUT)/party_menu_test $(OUT)/boxes_test $(OUT)/field_settle_test $(OUT)/catch_scenes_test $(OUT)/pc_anywhere_test $(OUT)/move_learn_test $(OUT)/rotom_prompt_test $(OUT)/theme_test $(OUT)/screen_buffer_test $(OUT)/poke_icons_test $(OUT)/festival_plaza_test $(OUT)/pelago_test $(OUT)/side_panels_test $(OUT)/battle_widescreen_test $(OUT)/field_fov_test
 
 .DEFAULT_GOAL := all
 
@@ -65,6 +65,10 @@ $(OUT)/input_capture_test: input_capture_test.cpp ../Sources/InputCapture.cpp ..
 $(OUT)/field_settle_test: field_settle_test.cpp ../Includes/FieldSettle.hpp
 	@mkdir -p $(OUT)
 	$(CXX) $(CXXFLAGS) field_settle_test.cpp -o $@
+
+$(OUT)/catch_scenes_test: catch_scenes_test.cpp ../Includes/CatchScenes.hpp
+	@mkdir -p $(OUT)
+	$(CXX) $(CXXFLAGS) catch_scenes_test.cpp -o $@
 
 SETTINGS_SRCS := ../Sources/Settings.cpp ../Sources/SettingsFile.cpp
 SETTINGS_HDRS := ../Includes/Settings.hpp ../Includes/SettingsFile.hpp
@@ -264,6 +268,7 @@ run: $(TESTS)
 	./$(OUT)/settings_test
 	./$(OUT)/settings_file_test
 	./$(OUT)/field_settle_test
+	./$(OUT)/catch_scenes_test
 	./$(OUT)/quick_save_test
 	./$(OUT)/record_test
 	./$(OUT)/pc_anywhere_test

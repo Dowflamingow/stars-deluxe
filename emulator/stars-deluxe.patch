@@ -44882,10 +44882,10 @@ index b2ae300..f028f7c 100644
                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/GameFontHd.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/GameFontHd.kt
 new file mode 100644
-index 0000000..bbb1056
+index 0000000..af8041d
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/GameFontHd.kt
-@@ -0,0 +1,335 @@
+@@ -0,0 +1,355 @@
 +// Copyright 2026 Stars Deluxe
 +// Licensed under GPLv2 or any later version
 +// Refer to the license.txt file included.
@@ -44924,6 +44924,8 @@ index 0000000..bbb1056
 +    private var altIndex = 0
 +    private var sheetW = 0
 +    private var cellsPerRow = 0
++    private var cellRows = 0
++    private var sheetCount = 1
 +    private var glyphs = 0
 +    private var defLeft = 0
 +    private var defGlyphW = 0
@@ -44962,6 +44964,10 @@ index 0000000..bbb1056
 +        altIndex = b.getShort(10).toInt() and 0xFFFF
 +        sheetW = b.getShort(12).toInt() and 0xFFFF
 +        cellsPerRow = b.getShort(16).toInt() and 0xFFFF
++        // Stars Deluxe 0.1.0-beta.10: the game's own font (every sheet) for Japanese, Korean and
++        // Chinese; byte 47 is the sheet count (0 from older plugins: one), cellRows per sheet.
++        cellRows = b.getShort(18).toInt() and 0xFFFF
++        sheetCount = (head[47].toInt() and 0xFF).let { if (it == 0) 1 else it }
 +        val sheetAt = b.getInt(20)
 +        val sheetBytes = b.getInt(24)
 +        glyphs = b.getInt(28)
@@ -44972,14 +44978,25 @@ index 0000000..bbb1056
 +        defGlyphW = head[45].toInt() and 0xFF
 +        defCharW = head[46].toInt() and 0xFF
 +        if (format != 0xB || cellW <= 0 || cellH <= 0 || cellW > 64 || cellH > 64 || glyphs <= 0 ||
-+            glyphs > 4096 || mapCount <= 0 || mapCount > 8192 || sheetBytes <= 0 || sheetBytes > 1 shl 20 ||
++            glyphs > 65536 || mapCount <= 0 || mapCount > 65536 || sheetBytes <= 0 || sheetBytes > 1 shl 23 ||
 +            lineFeed <= 0 || sheetW <= 0 || cellsPerRow <= 0) return false
 +        val map = read(mapAt, mapCount * 4) ?: return false
 +        val m = ByteBuffer.wrap(map).order(ByteOrder.LITTLE_ENDIAN)
 +        codes = IntArray(mapCount) { m.getShort(it * 4).toInt() and 0xFFFF }
 +        indexes = IntArray(mapCount) { m.getShort(it * 4 + 2).toInt() and 0xFFFF }
 +        widths = read(widthsAt, glyphs * 3) ?: return false
-+        sheet = read(sheetAt, sheetBytes) ?: return false
++        // In pieces: a whole Chinese font is 2 MB and one memory read stops at 1 MB (the font
++        // was refused and the system font drew everything; names came out as boxes).
++        val all = ByteArray(sheetBytes)
++        var done = 0
++        while (done < sheetBytes) {
++            val n = minOf(sheetBytes - done, 512 * 1024)
++            val part = read(sheetAt + done, n) ?: return false
++            if (part.size < n) return false
++            System.arraycopy(part, 0, all, done, n)
++            done += n
++        }
++        sheet = all
 +        ready = true
 +        return true
 +    }
@@ -45018,14 +45035,17 @@ index 0000000..bbb1056
 +        cells[index]?.let { return it }
 +        if (index < 0 || index >= glyphs) return null
 +        val out = FloatArray(cellW * cellH)
-+        val cellX = 1 + (index % cellsPerRow) * (cellW + 1)
-+        val cellY = 1 + (index / cellsPerRow) * (cellH + 1)
++        val perSheet = if (sheetCount > 1 && cellRows > 0) cellsPerRow * cellRows else 0
++        val sheetBase = if (perSheet > 0) (index / perSheet) * (sheet.size / sheetCount) else 0
++        val local = if (perSheet > 0) index % perSheet else index
++        val cellX = 1 + (local % cellsPerRow) * (cellW + 1)
++        val cellY = 1 + (local / cellsPerRow) * (cellH + 1)
 +        val tilesPerRow = sheetW / 8
 +        var ty = cellY / 8
 +        while (ty * 8 < cellY + cellH) {
 +            var tx = cellX / 8
 +            while (tx * 8 < cellX + cellW) {
-+                val tile = (ty * tilesPerRow + tx) * 32
++                val tile = sheetBase + (ty * tilesPerRow + tx) * 32
 +                for (i in 0 until 64) {
 +                    val px = (i and 1) or ((i shr 1) and 2) or ((i shr 2) and 4)
 +                    val py = ((i shr 1) and 1) or ((i shr 2) and 2) or ((i shr 3) and 4)
@@ -60193,10 +60213,10 @@ index 7aeb4bf..afdc18f 100644
      <enum>QAction::AboutRole</enum>
 diff --git a/src/citra_qt/stars_overlay.cpp b/src/citra_qt/stars_overlay.cpp
 new file mode 100644
-index 0000000..51d6264
+index 0000000..a3fa077
 --- /dev/null
 +++ b/src/citra_qt/stars_overlay.cpp
-@@ -0,0 +1,1831 @@
+@@ -0,0 +1,1850 @@
 +// Copyright Citra Emulator Project / Azahar Emulator Project
 +// Licensed under GPLv2 or any later version
 +// Refer to the license.txt file included.
@@ -60370,6 +60390,10 @@ index 0000000..51d6264
 +        alt_index = U16(b, 10);
 +        sheet_w = U16(b, 12);
 +        cells_per_row = U16(b, 16);
++        // Stars Deluxe 0.1.0-beta.10: the game's own font (every sheet) for Japanese, Korean and
++        // Chinese; byte 47 is the sheet count (0 from older plugins: one), cellRows per sheet.
++        cell_rows = U16(b, 18);
++        sheet_count = b[47] != 0 ? b[47] : 1;
 +        const u32 sheet_at = U32(b, 20), sheet_bytes = U32(b, 24);
 +        glyphs = static_cast<int>(U32(b, 28));
 +        const u32 map_at = U32(b, 32), map_count = U32(b, 36), widths_at = U32(b, 40);
@@ -60377,8 +60401,8 @@ index 0000000..51d6264
 +        def_glyph_w = b[45];
 +        def_char_w = b[46];
 +        if (format != 0xB || cell_w <= 0 || cell_h <= 0 || cell_w > 64 || cell_h > 64 || glyphs <= 0 ||
-+            glyphs > 4096 || map_count == 0 || map_count > 8192 || sheet_bytes == 0 ||
-+            sheet_bytes > (1u << 20) || line_feed <= 0 || sheet_w <= 0 || cells_per_row <= 0)
++            glyphs > 65536 || map_count == 0 || map_count > 65536 || sheet_bytes == 0 ||
++            sheet_bytes > (1u << 23) || line_feed <= 0 || sheet_w <= 0 || cells_per_row <= 0)
 +            return false;
 +        const auto map = read(map_at, map_count * 4);
 +        if (map.size() < map_count * 4)
@@ -60390,9 +60414,20 @@ index 0000000..51d6264
 +            indexes[i] = U16(map.data(), i * 4 + 2);
 +        }
 +        widths = read(widths_at, glyphs * 3);
-+        sheet = read(sheet_at, sheet_bytes);
-+        if (widths.size() < static_cast<size_t>(glyphs * 3) || sheet.size() < sheet_bytes)
++        if (widths.size() < static_cast<size_t>(glyphs * 3))
 +            return false;
++        // In pieces: a whole Chinese font is 2 MB and one memory read stops at 1 MB (the font
++        // was refused and the system font drew everything; names came out as boxes).
++        sheet.clear();
++        sheet.reserve(sheet_bytes);
++        for (u32 done = 0; done < sheet_bytes;) {
++            const u32 n = std::min<u32>(sheet_bytes - done, 512 * 1024);
++            const auto part = read(sheet_at + done, n);
++            if (part.size() < n)
++                return false;
++            sheet.insert(sheet.end(), part.begin(), part.end());
++            done += n;
++        }
 +        ready = true;
 +        return true;
 +    }
@@ -60484,12 +60519,15 @@ index 0000000..51d6264
 +        if (index < 0 || index >= glyphs)
 +            return nullptr;
 +        std::vector<float> out(cell_w * cell_h, 0.0f);
-+        const int cell_x = 1 + (index % cells_per_row) * (cell_w + 1);
-+        const int cell_y = 1 + (index / cells_per_row) * (cell_h + 1);
++        const int per_sheet = sheet_count > 1 && cell_rows > 0 ? cells_per_row * cell_rows : 0;
++        const size_t sheet_base = per_sheet > 0 ? (size_t)(index / per_sheet) * (sheet.size() / sheet_count) : 0;
++        const int local = per_sheet > 0 ? index % per_sheet : index;
++        const int cell_x = 1 + (local % cells_per_row) * (cell_w + 1);
++        const int cell_y = 1 + (local / cells_per_row) * (cell_h + 1);
 +        const int tiles_per_row = sheet_w / 8;
 +        for (int ty = cell_y / 8; ty * 8 < cell_y + cell_h; ty++) {
 +            for (int tx = cell_x / 8; tx * 8 < cell_x + cell_w; tx++) {
-+                const int tile = (ty * tiles_per_row + tx) * 32;
++                const size_t tile = sheet_base + (size_t)(ty * tiles_per_row + tx) * 32;
 +                for (int i = 0; i < 64; i++) {
 +                    const int px = (i & 1) | ((i >> 1) & 2) | ((i >> 2) & 4);
 +                    const int py = ((i >> 1) & 1) | ((i >> 2) & 2) | ((i >> 3) & 4);
@@ -60628,6 +60666,7 @@ index 0000000..51d6264
 +    std::function<std::vector<u8>(u32, u32)> read;
 +    u32 address = 0;
 +    int cell_w = 0, cell_h = 0, line_feed = 0, alt_index = 0, sheet_w = 0, cells_per_row = 0, glyphs = 0;
++    int cell_rows = 0, sheet_count = 1;
 +    int def_left = 0, def_glyph_w = 0, def_char_w = 0;
 +    std::vector<u32> codes, indexes;
 +    std::vector<u8> widths, sheet;
@@ -64186,3 +64225,28 @@ index de747c2..648be45 100644
      if (auto* texture = material->textures[u32(MapType::Normal)]) {
          upload(Type::Custom, texture);
      }
+diff --git a/src/android/app/src/main/res/values/integers.xml b/src/android/app/src/main/res/values/integers.xml
+index 5843e67..2d89586 100644
+--- a/src/android/app/src/main/res/values/integers.xml
++++ b/src/android/app/src/main/res/values/integers.xml
+@@ -12,7 +12,8 @@
+     <integer name="N3DS_BUTTON_Y_X">810</integer>
+     <integer name="N3DS_BUTTON_Y_Y">620</integer>
+     <integer name="N3DS_BUTTON_UP_X">15</integer>
+-    <integer name="N3DS_BUTTON_UP_Y">470</integer>
++    <!-- Stars Deluxe: the D-pad higher, to make room for the stick above the HD battle plate. -->
++    <integer name="N3DS_BUTTON_UP_Y">230</integer>
+     <integer name="N3DS_TRIGGER_L_X">13</integer>
+     <integer name="N3DS_TRIGGER_L_Y">0</integer>
+     <integer name="N3DS_BUTTON_ZL_X">13</integer>
+@@ -24,7 +25,9 @@
+     <integer name="N3DS_STICK_C_X">740</integer>
+     <integer name="N3DS_STICK_C_Y">770</integer>
+     <integer name="N3DS_STICK_MAIN_X">100</integer>
+-    <integer name="N3DS_STICK_MAIN_Y">670</integer>
++    <!-- Stars Deluxe: the stick ends above the HD battle plate at the bottom left (Zadamuza,
++         beta.9: the plate covered it at 670). -->
++    <integer name="N3DS_STICK_MAIN_Y">500</integer>
+     <integer name="N3DS_BUTTON_SELECT_X">470</integer>
+     <integer name="N3DS_BUTTON_SELECT_Y">850</integer>
+     <integer name="N3DS_BUTTON_START_X">550</integer>

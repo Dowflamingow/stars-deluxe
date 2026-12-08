@@ -930,6 +930,21 @@ namespace OneScreen
             // One line, never taller than the pill less a margin.
             const int h = std::min<int>(line, r.h - 8);
             style.maxHeight = h;
+            if (small)
+            {
+                // One size for every button: each label shrunk on its own made "Bag" and "Album"
+                // bigger than "Pokemon" and "Options" beside them. The longest label sets it.
+                float ratio = 1.0f;
+                for (const XMenuEntry &o : XMenuEntries())
+                {
+                    const std::string label = ShortLabel(o);
+                    const int w = r.Right() - textX - (std::string(o.name) == "save" ? badgeD + 8 : (int)(rad * 0.55f) + 2);
+                    const int m = Theme::MeasureText(label, style.size);
+                    if (m > 0 && w > 0)
+                        ratio = std::min(ratio, (float)w / (float)m);
+                }
+                style.maxHeight = std::max<int>(8, std::min<int>(h, (int)(line * ratio)));
+            }
             Theme::DrawText(canvas, one, UI::Rect{ box.x, r.y + (r.h - h) / 2, box.w, h }, style);
         }
         else

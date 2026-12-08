@@ -30,4 +30,8 @@ namespace OneScreen
     bool RotomPromptCommand(const std::string &args, u32 sceneManager, std::vector<std::string> &log);
 
     std::string RotomPromptStatus(void);
+
+    // True while a Rotom box takes clicks and taps itself (its answers, Roto Loto): the host
+    // passes them on instead of keeping them, and the game doesn't see them (main.cpp).
+    bool RotomPromptTakesTaps(void);
 }

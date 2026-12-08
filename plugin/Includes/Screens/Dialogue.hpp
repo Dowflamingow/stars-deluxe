@@ -9,7 +9,7 @@ namespace OneScreen
     // Stars Deluxe: the field's dialogue box, redrawn by the host in HD. The game's own
     // window keeps running (timing, A to continue, choices) and is only hidden; its text is
     // read each frame (Widescreen.cpp, FieldDialogueLines).
-    void DialogueUpdate(const std::string &scene);                    // plugin thread
+    void DialogueUpdate(u32 sceneManager, const std::string &scene);  // plugin thread
     bool DialogueOnScreen(const CTRPluginFramework::Screen &screen);  // OSD callback
 
     // The place-name banner shown on entering an area, as a small HD tag at the top left.

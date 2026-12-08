@@ -107,6 +107,21 @@
           "does": "confirm leaving; follow with A",
           "verified": "tap",
           "evidence": "rp-leave/rp-p1; task brief supplies both arrow taps; original research did not exercise previous"
+        },
+        "no": {
+          "rect": [
+            16,
+            138,
+            303,
+            164
+          ],
+          "tap": [
+            160,
+            151
+          ],
+          "does": "No on Mohn's Yes/No (stay on the isle); the HD bar's B No",
+          "verified": "tap",
+          "evidence": "fix-ask -> fix-afterno, 7 Dec: 'Do you want to leave Poke Pelago?' then No, back on the isle"
         }
       },
       "notes": [
@@ -408,6 +423,7 @@
         "pokemon": {"rect": [0, 32, 67, 107], "tap": [35, 75], "does": "battle party list", "verified": "tap", "evidence": "re5-b-pkmn"},
         "bag": {"rect": [0, 130, 73, 211], "tap": [35, 165], "does": "battle bag", "verified": "tap", "evidence": "re5-b-bag, re5-b3-bag"},
         "run": {"rect": [60, 193, 259, 239], "tap": [160, 225], "does": "runs; with a wild Pokemon it escaped to the field without needing A (log Battle -> (none) -> FieldRo)", "verified": "tap", "evidence": "re5-b-prerun -> re5-b-run; second battle re5-b2-run"},
+        "back": {"rect": [0, 206, 36, 239], "tap": [16, 224], "does": "doubles, second Pokemon: back to the first Pokemon's commands (B does the same; the plugin presses B)", "verified": "measured", "why": "B used instead", "evidence": "Battle Tree double 2026-12-08, b4back-bottom.png"},
         "quick_ball": {"rect": [0, 0, 28, 28], "tap": [12, 12], "does": "(Y) throws a Poke Ball", "verified": "measured", "why": "would use an item"},
         "power_buttons": {"rect": null, "tap": null, "does": "Mega / Z buttons belong to battle_moves; see its measured entries", "verified": "measured", "why": "shown in postgame research, absent in early save"}
       },

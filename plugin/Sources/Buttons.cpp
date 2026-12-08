@@ -302,6 +302,7 @@ namespace OneScreen
             { "start", Key::Start }, { "select", Key::Select },
             { "up", Key::DPadUp }, { "down", Key::DPadDown },
             { "left", Key::DPadLeft }, { "right", Key::DPadRight },
+            { "lr", Key::L | Key::R },   // test: L + R together (the game's own screen)
         };
         for (const auto &k : keys)
             if (name == k.name)

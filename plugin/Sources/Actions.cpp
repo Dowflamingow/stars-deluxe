@@ -458,7 +458,13 @@ namespace OneScreen
         // (6+) in the last 30 frames still counts, so the HD Z-Power chip does not flicker.
         static u32 zClear = 0;
         if (BattleZScore(pixels) >= 6) zClear = s_frames;
-        const BattlePower probed = ProbeBattlePower(pixels, candidate);
+        BattlePowerPixel burst[12];
+        for (unsigned i = 0; i < 12; ++i)
+            DecodePixel(fb.origin + BattleBurstPoints[i].x * fb.stepX + BattleBurstPoints[i].y * fb.stepY, fb.format,
+                        burst[i].r, burst[i].g, burst[i].b);
+        BattlePower probed = ProbeBattlePower(pixels, candidate);
+        if (probed == BattlePower::None && ProbeBattleBurst(burst))
+            probed = BattlePower::Burst;
         const BattlePower power = probed == BattlePower::None && candidate == BattlePower::Z && s_frames - zClear < 30
                                   ? BattlePower::Z : probed;
         for (unsigned i = 0; i < 16; ++i) s_powerPixels[i] = pixels[i];
@@ -496,7 +502,7 @@ namespace OneScreen
             const BattleState battle = s_world.scene == SceneBattle ? ReadBattle(sceneManager) : BattleState();
             const BattleMenu menu = battle.menu;
             if (!BattleCanRun(battle.kind)) s_world.flags |= WorldTrainerBattle;
-            if (!BattleHasBag(battle.kind)) s_world.flags |= WorldRoyalBattle;
+            if (!BattleHasBag(battle.kind, battle.battleType)) s_world.flags |= WorldRoyalBattle;
             if (menu == BattleMenu::Command)
                 s_world.flags |= WorldBattleCommand;
             if (menu == BattleMenu::Moves)
@@ -535,6 +541,11 @@ namespace OneScreen
         return out;
     }
 
+    bool ActionPowerIsBurst(void)   // the Mega flag is Ultra Burst's button
+    {
+        return s_frames - s_powerFrame <= 2 && s_powerSeen == BattlePower::Burst;
+    }
+
     u32 ActionProbeFlags(void)
     {
         const bool fresh = s_frames - s_powerFrame <= 2;
@@ -542,7 +553,8 @@ namespace OneScreen
         const u8 slots = fresh ? s_zSlotsSeen : 0;
         return (s_xmenuSeen ? WorldXMenu : 0) | (s_page2Seen ? WorldXMenuPage2 : 0)
                | (s_partyListSeen ? WorldPartyList : 0)
-               | (power == BattlePower::Mega ? WorldBattleMega : power == BattlePower::Z ? WorldBattleZ : 0)
+               | (power == BattlePower::Mega || power == BattlePower::Burst ? WorldBattleMega
+                  : power == BattlePower::Z ? WorldBattleZ : 0)
                | (slots ? WorldBattleZList | ((u32)slots << 12) : 0);
     }
 

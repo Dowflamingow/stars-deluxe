@@ -106,8 +106,17 @@ def overlay(sdmc, name, timeout=5):
         try:
             from PIL import Image
             f = Image.open(frame).convert("RGBA")
-            o = Image.open(out).convert("RGBA").resize(f.size)
-            Image.alpha_composite(f, o).save(SHOTS / f"{name}-full.png")
+            o = Image.open(out).convert("RGBA")
+            # The overlay covers the top screen only ("top WxH at X,Y" in usum-overlay.txt). In
+            # the panel views the frame is wider than that (a band at the left): place the
+            # overlay where the top screen is instead of stretching it over the whole frame.
+            m = re.search(r"top (\d+)x(\d+) at (-?\d+),(-?\d+)", txt.read_text() if txt.exists() else "")
+            if o.size != f.size and m and o.height == f.height:
+                k = o.width / int(m.group(1))
+                f.alpha_composite(o, (round(int(m.group(3)) * k), round(int(m.group(4)) * k)))
+                f.save(SHOTS / f"{name}-full.png")
+            else:
+                Image.alpha_composite(f, o.resize(f.size)).save(SHOTS / f"{name}-full.png")
         except Exception as e:  # no Pillow in this Python: the two parts are saved anyway
             print(f"(no composite: {e})")
     return out, txt.read_text().strip() if txt.exists() else ""

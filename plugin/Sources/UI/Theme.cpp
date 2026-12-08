@@ -82,7 +82,8 @@ namespace Theme
     static GameTextCache *CacheFor(TextSize size)
     {
         const GameAssets *assets = GetGameAssets();
-        const GameFont *font = assets != nullptr && assets->font.Ready() ? &assets->font : nullptr;
+        const GameFont *own = assets != nullptr ? GameFontOverride() : nullptr;
+        const GameFont *font = own != nullptr ? own : assets != nullptr && assets->font.Ready() ? &assets->font : nullptr;
         GameTextCache &cache = size == TextSize::Small ? s_small : s_body;
         cache.SetFont(font);
         return font != nullptr ? &cache : nullptr;

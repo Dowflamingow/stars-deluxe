@@ -6,7 +6,7 @@ an unofficial fan project and contains no game files: you need your own copy of 
 ## What you need
 
 - An Android phone or handheld (Android 10 or newer), an Apple-silicon Mac, or a 64-bit
-  Windows 10/11 PC (community build, testers only: see below). On a phone the on-screen buttons
+  Windows 10/11 PC (community build by HXW: see below). On a phone the on-screen buttons
   stand in for a controller (see step 6 of the Android install); on a Mac or PC use a controller or the
   keyboard. Built and tested on the AYN Thor and on M-series Macs; other devices may work but
   haven't been tested as much.
@@ -73,14 +73,19 @@ About This Mac. If those are fine and the app closes on its own, the Console app
 (the newest "azahar" entry) and `azahar_log.txt` from `~/Library/Application Support/Stars
 Deluxe/log/` tell us why: attach both to your report.
 
-## Install on Windows (community build, testers only)
+## Install on Windows (community build)
 
-> **Community build.** The Windows version is a community port by Waysel (Waysel07), shared
-> with testers only for now: it isn't on the release page, and it has had less testing than
-> the Android and Mac builds. If something looks wrong, report it in #bug-reports with "Windows"
-> in the title and attach `azahar_log.txt` (see below).
+> **Community build by HXW.** Stars Deluxe for Windows is a community port by HXW (Waysel07 on
+> GitHub), not something we set out to make. HXW built the port and has done most of the Windows
+> work since: keeping it to one window, the full-screen fix, the HD interface showing in window
+> capture (OBS, Discord streams) and 21:9 ultrawide support. It's had less testing than Android
+> and Mac, so it isn't perfect: if something looks wrong, post in #bug-reports with "Windows" in
+> the title and attach `azahar_log.txt` (see below).
 
 Needs 64-bit Windows 10 or 11 and a GPU with OpenGL 4.3 or Vulkan.
+
+Stars Deluxe for Windows is its own app (Azahar with the mod built in), not a mod for an Azahar
+you already have: don't put the zip or its files in Azahar's `mods` or `load` folder.
 
 1. Unzip `StarsDeluxe-<version>-windows.zip` anywhere (for example `C:\Games`) and start
    `Stars Deluxe.exe`. It isn't signed, so SmartScreen may say "Windows protected your PC":
@@ -197,8 +202,8 @@ The few game screens that have no HD version yet show the bottom screen in a win
 themselves; L + R does it by hand.
 
 **Inkay → Malamar** needs the console upside down while Inkay levels up (Lv. 30+). On Android
-turn the device upside down; it uses the real motion sensor. On the Mac, hold the right mouse
-button on the game picture, drag straight up about 160 px (a quarter turn; dragging further
+turn the device upside down; it uses the real motion sensor. On a computer (Mac or Windows),
+hold the right mouse button on the game picture, drag straight up about 160 px (a quarter turn; dragging further
 is fine, the tilt stops there) and keep holding while you give Inkay its Rare Candy or win the
 battle that levels it. If it does not evolve, try the same with a drag straight down.
 
@@ -216,7 +221,7 @@ Read when the game starts. The useful ones:
   the game's Options (X menu > Options), as "Battle Size" (Medium / Small / Minimal) under the
   game's own settings.
 - `fps60 = field` (default): 60 frames per second while walking in the overworld (battles,
-  menus and events stay at 30, as the game made them). It runs the game's logic twice as often,
+  menus, events and riding a Ride Pager Pokémon stay at 30, as the game made them). It runs the game's logic twice as often,
   so it needs the app's emulated CPU clock at 200% and the resolution at 4x or lower (both the
   app's defaults; 6x and above drop below 60 even on the Thor, and OpenGL is slower than Vulkan
   there); at 100% the Thor managed only 35-39 fps. `fps60 = off` for the game's own 30.
@@ -245,6 +250,10 @@ Delete the file to get the defaults back.
   overworld a tap does nothing (use the on-screen buttons, see step 6 of the Android install; with the game's bottom screen shown by
   L + R, taps work on it). The game plays in
   landscape only.
+- The PC's HD screen is the Pokémon view. Its item mode and the Battle Box are the game's own:
+  press L + R to show the game's screen, then X switches between the three (Pokémon, items,
+  Battle Box); L + R again when you're done.
+- The Ride Pager's + (a ride on the D-pad) is set on the game's own screen too: L + R, then tap +.
 - Opening the Pokédex takes about 4 seconds; most of it is the game's own opening animation.
 - The new HD menus are English only. If you pick another language when starting a new game, the
   game's own text (names, dialogue, descriptions) follows it but our menu labels stay English,
@@ -274,6 +283,8 @@ you can reach that menu, send the files themselves: `log/azahar_log.txt` and
 `.old`, so grab them right after the crash), plus `sdmc/usum-onescreen.log`. On macOS,
 attach `usum-onescreen.log` and `usum-onescreen.ini` from
 `~/Library/Application Support/Stars Deluxe/sdmc/` and `azahar_log.txt` from its `log/` folder.
+Restarted the game since the bug? `usum-onescreen.prev.log`, next to `usum-onescreen.log`, is the
+log of the session before (from beta.10).
 Never attach or link game files, saves from someone else's game, or keys.
 
 ## Unsupported but reported working
@@ -300,3 +311,5 @@ value you set yourself stays. If your device struggles, lower the resolution to 
 
 Thank you to the beta testers in the Stars Deluxe Discord: your reports, clips and logs are
 behind many of the fixes in every release.
+
+- **HXW (Waysel07)**, for creating the Windows version and every Windows fix since.

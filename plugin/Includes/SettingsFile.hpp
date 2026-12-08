@@ -28,6 +28,14 @@ namespace OneScreen
     std::string SetIniValue(const std::string &text, const std::string &section,
                             const std::string &key, const std::string &value);
 
+    // beta.4-6 wrote `rotom_style = vector` as the default, under the comment "vector (default,
+    // smooth HD art) or pixel"; an upgrade kept that file, so the game's Rotom art (beta.7's
+    // default) never showed (tester, beta.9 on PC). When that old comment and value are both
+    // still there, they become beta.7's comment and `rotom_style = game` (true if changed).
+    // Any other value, or a file already rewritten, is left alone, so a later choice of Vector
+    // in Options stays.
+    bool MigrateOldRotomDefault(std::string &text);
+
     // [battle] layout values: classic, bar, rail (case-insensitive, '-', '_'
     // and spaces ignored). Invalid input leaves `out` unchanged.
     bool ParseBattleLayout(const std::string &value, BattleLayout &out);

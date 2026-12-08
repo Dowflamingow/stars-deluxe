@@ -11,6 +11,7 @@
 #include "Actions.hpp"
 #include "AutoPanel.hpp"
 #include "Buttons.hpp"
+#include "Cursor.hpp"
 #include "Panel.hpp"
 #include "Scene.hpp"
 #include "Screens/Map.hpp"
@@ -497,6 +498,54 @@ namespace OneScreen
         return view;
     }
 
+    // Clicks and taps on Rotom's boxes (PC and Mac: a click; phones: a tap; host flag 8). The
+    // answers look like buttons but only took the D-pad and A (PuggyPup, Windows, 7 Dec: "cant click
+    // on rotom dialogue options"): a click on an answer now picks it, and a click on a Roto Loto box
+    // goes on, as A does. While a box takes keys the game sees no touch (its touch screen spans the
+    // picture and would get Rotom's face under the click), and the host passes clicks on instead of
+    // keeping them for "talk to Rotom". A little after, too: the host's block comes back within a
+    // few frames.
+    static bool s_takesTaps = false;
+    bool RotomPromptTakesTaps(void) { return s_takesTaps; }
+
+    static void RotomTaps(RotomView &view, u32 mask, u32 sceneManager, std::vector<std::string> &log)
+    {
+        static bool s_was = false;
+        static u32 s_after = 0;
+        const bool take = mask != 0 && UI::Record::HostActive() && UI::Record::HostTapsOnPicture();
+        if (take)
+            s_after = 12;
+        else if (s_after > 0)
+            s_after--;
+        s_takesTaps = take;
+        CursorHideTouch(4096, take || s_after > 0);
+        u32 tx = 0, ty = 0;
+        const bool touching = CaptureRealTouch(tx, ty);
+        const bool began = touching && !s_was;
+        s_was = touching;
+        if (!take || !began || ActionRunning())
+            return;
+        float fx, fy;
+        TouchToLayer(tx, ty, fx, fy);
+        int answer = -1;
+        switch (RotomTap(view, (int)fx, (int)fy, answer))
+        {
+        case RotomKey::Answer:
+            log.push_back(Utils::Format("rotom: tap %d,%d on answer %d", (int)fx, (int)fy, answer + 1));
+            view.cursor = answer;
+            Answer(view, answer, sceneManager, log);
+            view.busy = s_busyUntil != 0;
+            break;
+        case RotomKey::Next:
+            log.push_back(Utils::Format("rotom: tap %d,%d on Roto Loto", (int)fx, (int)fy));
+            LotoNext(view, sceneManager, log);
+            view.busy = s_busyUntil != 0;
+            break;
+        default:
+            break;
+        }
+    }
+
     void RotomPromptUpdate(u32 sceneManager, const std::string &scene, int fieldState, std::vector<std::string> &log)
     {
         s_frames++;
@@ -612,6 +661,8 @@ namespace OneScreen
             if (RotomKeys(view, pressed, TalkKey) == RotomKey::Talk)
                 Talk(TalkKeyName, sceneManager, log);
         }
+
+        RotomTaps(view, mask, sceneManager, log);
 
         // Input capture: only while a box takes keys. The action layer
         // captures everything while it runs and gives ours back after.

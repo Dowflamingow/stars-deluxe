@@ -4,6 +4,7 @@
 #include "Panel.hpp"
 #include "UI/Record.hpp"
 #include "Cursor.hpp"
+#include "CatchScenes.hpp"
 #include "UI/IconService.hpp"
 #include "Screens/BattleScreen.hpp"
 #include "Screens/Keyboard.hpp"
@@ -1018,7 +1019,9 @@ namespace OneScreen
                             if (y + h > MsgArea.Bottom())
                                 break;
                             const UI::Rect box = { MsgArea.x, y, MsgArea.w, h };
-                            const u16 tag = (u16)(300 + (t.id % 40) * 6);
+                            // Seven tags a toast (box, edge, bar, icon, three lines), in the
+                            // 300..539 range the toasts have always used.
+                            const u16 tag = (u16)(300 + (t.id % 34) * 7);
                             const bool old = k > 0;
                             if (!old) canvas.Shadow(box, 12);
                             canvas.Tag(tag, 180);
@@ -1038,7 +1041,9 @@ namespace OneScreen
                             style.size = T::TextSize::Small;
                             style.color = old ? UI::Rgb(0xB8, 0xC4, 0xD6) : T::WindowText;
                             canvas.SetReveal(!old);
-                            for (s32 i = 0; i < n && i < 2; i++)
+                            // Every line the box was sized for: it stopped at two, so a third
+                            // line never showed (HXW, beta.9: Kukui's catching tip lost "Ball at it!").
+                            for (s32 i = 0; i < n && i < 3; i++)
                             {
                                 canvas.Tag((u16)(tag + 4 + i), 180);
                                 T::DrawText(canvas, lines[i], UI::Rect{ box.x + textX, box.y + 4 + i * 15, box.w - textX - 8, 16 }, style);
@@ -1108,6 +1113,9 @@ namespace OneScreen
                 s_drawLock.Lock();
                 s_drawCaught = want ? s_lastFoe : Plate();
                 s_drawCaught.valid = want;
+                // Stat stages end with the battle (PuggyPup: Atk+3 Def+3 Spe-3 on a caught
+                // Slowpoke); a status condition stays on the caught Pokemon, so that is kept.
+                s_drawCaught.stages.clear();
                 s_caughtDirty = true;
                 s_drawLock.Unlock();
                 if (want)
@@ -1417,7 +1425,7 @@ namespace OneScreen
     static void ReadSnapshot(u32 sceneManager)
     {
         Screens::BattleSnapshot snap;
-        const BattleState state = ReadBattle(sceneManager);
+        BattleState state = ReadBattle(sceneManager);
         snap.inBattle = state.valid;
         if (!state.valid)
         {
@@ -1431,11 +1439,51 @@ namespace OneScreen
             return;
         }
         snap.kind = state.kind;
+        snap.battleType = state.battleType;
         snap.menu = (Screens::GameMenu)state.menu;
+        // Doubles: which of our two Pokemon the game is asking. ReadBattle knows it only on the
+        // move list (from the moves listed); on the command menu and the target page it said the
+        // first, so the second got the first one's outline, "You", effectiveness and moves
+        // (Battle Tree double, 8 Dec: Araquanid's target page marked Incineroar "You" and rated
+        // Hobbes's Fire Punch). The game's own (hidden) message names it ("What will Araquanid
+        // do?"); the answer holds through the move list and target page that follow.
+        {
+            static u8 s_chooser = 0;
+            const bool twoOwn = state.battleFormat == 1 && state.kind != BattleKind::Royal
+                                && state.partyCount[2] == 0 && state.partyCount[3] == 0;
+            if (!twoOwn)
+                s_chooser = 0;
+            else if (state.menu == BattleMenu::Moves)
+                s_chooser = state.choosing == 1 ? 1 : 0;
+            else if (state.menu == BattleMenu::Command)
+            {
+                std::string l1, l2;
+                if (BattleMessageLines(l1, l2))
+                {
+                    const std::string text = l1 + " " + l2;
+                    int hit = -1, hits = 0;
+                    for (int r = 0; r < 2; r++)
+                    {
+                        const BattleMon &m = state.clients[0][r];
+                        const PartyExtra &e = s_extra[r];
+                        if (m.address != 0 && e.valid && e.record == m.address && !e.nickname.empty()
+                            && text.find(e.nickname) != std::string::npos)
+                            hit = r, hits++;
+                    }
+                    if (hits == 1) s_chooser = (u8)hit;
+                }
+            }
+            if (twoOwn && s_chooser == 1 && (state.menu == BattleMenu::Command || state.menu == BattleMenu::Target)
+                && LiveBattleRecord(state.clients[0][1]))
+            {
+                state.player = state.clients[0][1];
+                state.choosing = 1;
+            }
+        }
         const u32 probes = ActionProbeFlags();
         if (state.menu == BattleMenu::Moves) {
             snap.zSlots = (u8)((probes & WorldBattleZSlotMask) >> 12);
-            snap.power = (probes & WorldBattleMega) ? BattlePower::Mega
+            snap.power = (probes & WorldBattleMega) ? (ActionPowerIsBurst() ? BattlePower::Burst : BattlePower::Mega)
                        : (probes & WorldBattleZ) ? BattlePower::Z : BattlePower::None;
         }
         const auto info = [&](const BattleMon &mon) {
@@ -1645,8 +1693,18 @@ namespace OneScreen
         for (u8 i = 0; i < 4; i++) {
             const BattleTargetRef ref = TargetRecord(state.kind, i);
             const BattleMon &target = state.clients[ref.client][ref.record];
+            // Our own Pokemon by their nicknames, as the game's target buttons ("Hobbes", not
+            // "Incineroar"; Battle Tree double, 8 Dec).
+            std::string name = info(target).name;   // Illusion: the disguise's name
+            if (ref.client == 0 && target.address != 0)
+                for (const PartyExtra &e : s_extra)
+                    if (e.valid && e.record == target.address && !e.nickname.empty())
+                    {
+                        name = e.nickname;
+                        break;
+                    }
             snap.targets[i] = Screens::MakeTargetSlot(state.kind, state.battleFormat, i, target,
-                info(target).name, state.choosing < 2 ? state.choosing : 0);   // Illusion: the disguise's name
+                name, state.choosing < 2 ? state.choosing : 0);
             if (state.kind == BattleKind::Unknown || (state.kind != BattleKind::Royal
                 && (state.partyCount[2] != 0 || state.partyCount[3] != 0))) snap.targets[i].live = false;
         }
@@ -1797,21 +1855,12 @@ namespace OneScreen
             s_layoutLog = false;
         }
         // A catch ends in the Pokédex scene (Zukan) with the nickname
-        // question; the helper stays up there until the next scene.
-        static std::string lastScene;
-        static bool afterCatch = false;
-        // "See X's summary" / "Check summary of your party" leave the Pokédex scene for the
-        // summary and come back to the same questions: still after the catch (tester, alpha.9:
-        // the HD questions were gone after a look at the summary).
-        static bool catchTrip = false;
-        if (!scene.empty() && scene != lastScene)
-        {
-            const bool wasTrip = catchTrip;
-            const bool away = scene != SceneDex && scene != SceneField && scene != SceneBattle;
-            catchTrip = away && (catchTrip || (lastScene == SceneDex && afterCatch));
-            afterCatch = scene == SceneDex && (lastScene == SceneBattle || wasTrip);
-            lastScene = scene;
-        }
+        // question; the helper stays up there until the next scene. After an evolution the
+        // catch's Pokédex comes later (CatchScenes.hpp) and counts once its question shows.
+        static CatchScenes catchScenes;
+        catchScenes.Enter(scene);
+        bool afterCatch = catchScenes.afterCatch;
+        const bool afterEvolution = catchScenes.afterEvolution;
         // A gift Pokémon (Type: Null, an egg...) registers the same way, straight from the field.
         if (scene == SceneDex && AutoPanelDexRegistration())
             afterCatch = true;
@@ -1836,10 +1885,28 @@ namespace OneScreen
             int cursor = -1;
             // Latched from the first question until the after-catch scene ends, so the messages
             // that follow ("... has been sent to a Box!") stay in HD too.
-            s_catchQuestion = s_snap.afterCatch && UI::Record::HostActive()
+            s_catchQuestion = (s_snap.afterCatch || (s_enabled && afterEvolution && scene == SceneDex))
+                              && UI::Record::HostActive()
                               && (s_catchQuestion || (FieldDialogueLines(l1, l2, who) && ButtonChoices(labels, cursor)));
             if (s_catchQuestion)
                 s_snap.afterCatch = false;
+            // A nickname given on the keyboard: the card still said the species ("Lillipup" after
+            // naming it "Pup", Thor). The game's next line names it (English, the supported
+            // language; elsewhere the card keeps the species).
+            if (s_catchQuestion && s_lastFoe.valid && FieldDialogueLines(l1, l2, who))
+            {
+                static const std::string pre = "Where do you want to send ", post = " to?";
+                if (l1.size() > pre.size() + post.size() && l1.compare(0, pre.size(), pre) == 0
+                    && l1.compare(l1.size() - post.size(), post.size(), post) == 0)
+                {
+                    const std::string name = l1.substr(pre.size(), l1.size() - pre.size() - post.size());
+                    if (name != s_lastFoe.name && name.size() <= 24)
+                    {
+                        log.push_back("battle-ui: caught card name " + s_lastFoe.name + " -> " + name);
+                        s_lastFoe.name = name;
+                    }
+                }
+            }
             // How many choices the game offers now: the card stays clear of a long list.
             s_catchChoices = s_catchQuestion && ButtonChoices(labels, cursor) ? (int)labels.size() : 0;
         }
@@ -2137,6 +2204,25 @@ namespace OneScreen
     bool BattleScreenEnabled(void)
     {
         return s_enabled;
+    }
+
+    // Test: what each HD plate shows (name, species/form for the icon, level, HP, stat changes,
+    // the foe's types), and the newest message toast.
+    std::string BattlePlatesStatus(void)
+    {
+        std::string out = "plates:";
+        for (int i = 0; i < PlateCount; i++)
+        {
+            const Plate &p = s_plates[i];
+            if (!p.valid) continue;
+            out += Utils::Format("\n  %d \"%s\" sp %u form %u L%u hp %u/%u st %lu", i, p.name.c_str(), p.species, p.form,
+                                 p.level, p.hp, p.maxHp, p.status);
+            if (!p.stages.empty()) out += " stages [" + p.stages + "]";
+            if (!p.types.empty()) out += " types [" + p.types + "]";
+        }
+        if (s_toastCount > 0)
+            out += "\n  toast \"" + s_toasts[0].text + "\"";
+        return out;
     }
 
     std::string BattleScreenStatus(void)

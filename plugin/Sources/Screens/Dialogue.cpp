@@ -21,6 +21,7 @@
 #include <cstring>
 #include "Widescreen.hpp"
 #include "Screens/BattleScreen.hpp"
+#include "Screens/Pelago.hpp"
 #include "Screens/Boxes.hpp"
 
 namespace OneScreen
@@ -481,7 +482,7 @@ namespace OneScreen
             ButtonsPress(Key::A, 3);
     }
 
-    void DialogueUpdate(const std::string &scene)
+    void DialogueUpdate(u32 sceneManager, const std::string &scene)
     {
         {
             Caption cap;
@@ -513,7 +514,10 @@ namespace OneScreen
         // The same scene also shows the game's explanation pictures with the field's talk window
         // (Kukui's Z-Power lesson after the first trial: TextMsg_00 / _01 < Pos_Text < Pos): its
         // text was hidden with the intro box's and never drawn (hex's report, beta.7).
-        const bool intro = scene == "main:0064787C";
+        // Poké Pelago runs in the same scene (its Resort module loaded): not the intro. Its
+        // panes share the intro box's names (BG_00, Cur_00...), and hiding them, with the taps
+        // held back, left Mohn's hut menu taking no input at all (Tiñin, beta.9, 8 Dec).
+        const bool intro = scene == "main:0064787C" && !PelagoDetected(sceneManager, scene);
         const bool on = UI::Record::HostActive()
                         && (intro ? IntroMessageLines(now.line1, now.line2)
                                         || FieldDialogueLines(now.line1, now.line2, now.name)
@@ -539,7 +543,11 @@ namespace OneScreen
             int cursor = -1;
             now.choosing = (FieldChoices(labels, cursor) && !labels.empty()) || ShopCounterUp();
         }
-        DialogueTaps(scene == SceneField && !now.line1.empty() && !now.choosing);
+        // Also after a catch (the Pokedex's "Please select a Pokemon to swap from your party."),
+        // in an evolution and in the intro: the same HD box, where a tap did nothing and a
+        // touch-only player was stuck (Thor, 7 Dec).
+        DialogueTaps((scene == SceneField || BattleScreenCatchQuestion() || evolution || intro)
+                     && !now.line1.empty() && !now.choosing);
         // The PC's question under its slot menu drops out for a few frames while the menu's
         // cursor moves: hold it (it faded out and back in on every move).
         static u32 s_frame = 0, s_seenAt = 0;

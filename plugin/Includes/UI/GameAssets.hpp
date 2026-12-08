@@ -95,12 +95,13 @@ namespace UI
         uint8_t cellW = 0, cellH = 0, baseline = 0, format = 0;   // format: GPU_TEXCOLOR (A4 = 0xB)
         uint16_t lineFeed = 0, altIndex = 0;
         uint16_t sheetW = 0, sheetH = 0, cellsPerRow = 0, cellRows = 0;
-        uint32_t sheet = 0, sheetBytes = 0;     // the loaded rows of sheet 0, tiled as on the GPU
+        uint32_t sheet = 0, sheetBytes = 0;     // the glyph sheets (or the loaded rows of sheet 0), tiled as on the GPU
         uint32_t glyphs = 0;                    // glyph indexes below this are loaded
         uint32_t map = 0, mapCount = 0;         // (u16 code point, u16 index) pairs, sorted
         uint32_t widths = 0;                    // per glyph: s8 left, u8 glyph width, u8 advance
         int8_t defLeft = 0;
-        uint8_t defGlyphW = 0, defCharW = 0, pad = 0;
+        uint8_t defGlyphW = 0, defCharW = 0;
+        uint8_t sheetCount = 1;                 // sheetBytes / sheetCount apart; cellRows per sheet
     };
 
     class GameFont
@@ -115,6 +116,16 @@ namespace UI
         // reason if the font can't be used; the object is then empty.
         using FileRead = std::function<bool(u32 offset, void *dst, u32 size)>;
         bool Load(const FileRead &read, u32 fileSize, std::string &error);
+        // The same font as the game itself loaded it (in its own memory: the file with its offsets
+        // turned into addresses; `finf` is its FINF block). Every glyph, all sheets, nothing
+        // copied: the game loads the font of its language (Japanese, Korean, Chinese ... beyond
+        // the 768 glyphs Load keeps; HD text was blank there, beta.9).
+        bool LoadResident(u32 finf, std::string &error);
+        bool Resident(void) const { return m_reloc != 0; }
+        // False once the game's font is no longer at the address it was loaded from.
+        bool StillResident(void) const;
+        // Characters mapped in [first, last] (the log names the scripts a font covers).
+        u32 CountCodes(u32 first, u32 last) const;
 
         bool Ready(void) const { return m_ready; }
         const FfntInfo &Info(void) const { return m_info; }
@@ -130,7 +141,10 @@ namespace UI
         bool DecodeCell(int index, u8 *out) const;
 
     private:
+        bool LoadImpl(const FileRead &read, u32 fileSize, std::string &error, u32 reloc);
+
         bool         m_ready = false;
+        u32          m_reloc = 0;               // resident: the font's address (offset 0)
         FfntInfo     m_info;
         u32          m_glyphs = 0;          // indexes below this are loaded
         std::vector<std::pair<u16, u16>> m_map;  // (code point, index), sorted
@@ -236,5 +250,9 @@ namespace UI
     // on the OSD thread (the set is never changed after it is published).
     const GameAssets *GetGameAssets(void);
     void PublishGameAssets(const GameAssets *assets);
+    // The game's own loaded font (UI/Assets.cpp finds it), used instead of the published set's
+    // font when set; nullptr: the set's.
+    void SetGameFontOverride(const GameFont *font);
+    const GameFont *GameFontOverride(void);
 }
 }

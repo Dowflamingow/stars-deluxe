@@ -138,8 +138,9 @@ screenshots show only the emulated screen.
 
 ## Desktop (Windows) build (community)
 
-A community port by Waysel07, for testers only: Windows zips are not attached to releases, and
-the team has no Windows machine to build or test them on. Rebuild from each release's patches.
+A community port by HXW (Waysel07 on GitHub). The Windows zip attached to each public release is
+built by this repository's Windows workflow (Actions); the team has no Windows machine to test it
+on. Rebuild from each release's patches.
 
 The overlay code is plain Qt, so Windows needs the same patches plus
 `stars-deluxe-windows.patch` (data in `%APPDATA%\Stars Deluxe` instead of Azahar's folder, and

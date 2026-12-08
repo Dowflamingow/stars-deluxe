@@ -363,6 +363,35 @@ static void TestDraw(const char *preview)
     }
 }
 
+// Queued keys show in the HD band before the game has typed them (KeyboardEcho).
+static void TestEcho(void)
+{
+    KeyboardGame game;
+    game.max = 12;
+    game.shift = true;                       // an empty nickname starts with capitals
+    int keys[] = { K("p"), K("u"), K("p") };
+    KeyboardGame e = KeyboardEcho(game, keys, 3);
+    CHECK(e.length == 3 && e.text[0] == 'P' && e.text[1] == 'u' && e.text[2] == 'p' && e.text[3] == 0 && !e.shift);
+    int del[] = { K("delete"), K("delete") };
+    KeyboardGame d = KeyboardEcho(e, del, 2);
+    CHECK(d.length == 1 && d.text[0] == 'P' && d.text[1] == 0 && !d.shift);   // Delete leaves shift
+    int sh[] = { K("shift"), K("q"), K("q") };
+    KeyboardGame s = KeyboardEcho(d, sh, 3);
+    CHECK(s.length == 3 && s.text[1] == 'Q' && s.text[2] == 'q');
+    // The limit: nothing past max; no pending keys, no change.
+    game.length = 12;
+    for (int i = 0; i < 12; i++) game.text[i] = 'a';
+    KeyboardGame f = KeyboardEcho(game, keys, 3);
+    CHECK(f.length == 12 && f.text[11] == 'a');
+    KeyboardGame same = KeyboardEcho(game, nullptr, 0);
+    CHECK(same.length == 12 && same.shift == game.shift);
+    // Delete on an empty name, an unknown key: nothing.
+    KeyboardGame empty;
+    empty.max = 12;
+    int odd[] = { K("delete"), -1, 9999 };
+    CHECK(KeyboardEcho(empty, odd, 3).length == 0);
+}
+
 int main(int argc, char **argv)
 {
     TestTable();
@@ -370,6 +399,7 @@ int main(int argc, char **argv)
     TestText();
     TestPress();
     TestActions();
+    TestEcho();
     TestDraw(argc > 1 ? argv[1] : nullptr);
     if (s_failures != 0)
     {

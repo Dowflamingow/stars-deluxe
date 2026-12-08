@@ -720,6 +720,8 @@ namespace OneScreen
             "MyAlbum = panel\n"
             "; Battle Royal standings: on the top screen (its touch screen is only a background)\n"
             "BattleRoyalResult = off\n"
+            "; Blacking out (all your Pokemon fainted): a black screen, nothing to touch\n"
+            "GameOver = off\n"
             "; Any scene not listed (the Battle Tree's format and team screens...): its\n"
             "; screen large, readable. A corner panel is too small to read a menu in.\n"
             "default = full\n";

@@ -31,6 +31,10 @@ namespace OneScreen
         s8  screenCursor = -1;
     };
 
+    // The game's cursor (screen position) on its Party screen or the after-catch swap picker
+    // (the same PokeList app), straight from its work object; -1 if neither is up.
+    int PartyGameCursor(u32 sceneManager);
+
     // Bag pockets in the order of the game's pocket table (MyItem +0xE2C).
     // The Bag's tabs run Medicine, Items, TMs, Berries, Key Items, Free Space
     // (a view of items with a free-space position), Rotom Powers; the
@@ -110,6 +114,10 @@ namespace OneScreen
     // a Lv. 29 Inkay to check its upside-down evolution). Returns a one-line result for the log.
     std::string EditPartyMovesForTest(u32 sceneManager, u32 slot, const u16 *moves, const u8 *pp);
     std::string EditPartyItemForTest(u32 sceneManager, u32 slot, u16 item); // test: held item
+    std::string EditPartyHpForTest(u32 sceneManager, u32 slot, u16 hp);     // test: current HP
+    std::string EditPartyFormForTest(u32 sceneManager, u32 slot, u8 form);  // test: alternate form
+    std::string BagPutForTest(u32 pocket, u16 item, u16 count);           // test: item into a free slot
+    std::string ItemNamesForTest(u16 from, u16 to);                       // test: "id name" list
     std::string EditPartyMonForTest(u32 sceneManager, u32 slot, u16 species, u8 level, u32 exp, const char *name, u16 ability);
     std::string DescribeBag(const BagState &bag);
 }

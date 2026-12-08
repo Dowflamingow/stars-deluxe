@@ -18,6 +18,7 @@ namespace OneScreen
 
     bool RidePagerValid(const RidePagerState &state);
     const char *RidePagerName(unsigned id);
+    const char *RidePagerHint(unsigned id, bool available);
     const char *RidePagerRowButton(unsigned row);
 #ifdef __3DS__
     // Scans the scene stack; never recognises the Pager from field state alone.

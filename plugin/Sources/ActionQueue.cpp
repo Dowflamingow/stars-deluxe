@@ -265,6 +265,12 @@ namespace OneScreen
             StepTap("battle_command.run"),
             StepWaitFor(AnyScene().Without(WorldBattleCommand), 90).Optional(),
         } });
+        // Doubles, the second Pokemon's commands: B, as the game's back arrow (marked B) says, to
+        // the first Pokemon's. The game stays on its command menu, so there is nothing to wait for.
+        list.push_back({ "battle-command-back", "battle: second Pokemon's commands back to the first", command, {
+            StepPress(ActionKeyB),
+            StepWait(20),
+        } });
         list.push_back(pick("battle-move1", "battle: use move 1", "battle_moves.move1", true));
         list.push_back(pick("battle-move2", "battle: use move 2", "battle_moves.move2", true));
         list.push_back(pick("battle-move3", "battle: use move 3", "battle_moves.move3", true));

@@ -43,6 +43,7 @@ namespace OneScreen
 
     // `battleui`: on/off, the page, and what the menu sees.
     std::string BattleScreenStatus(void);
+    std::string BattlePlatesStatus(void);
     bool BattleScreenFullTypeBadges(void);
     // The battle menu takes taps itself (phones, Mac): the host's tap block can be lifted.
     bool BattleScreenTakesTaps(void);

@@ -196,6 +196,11 @@ namespace OneScreen
         return EditPk7PlainForTest(core, [&](u8 *plain) { Put16(plain, 0x0A, item); });
     }
 
+    bool EditPk7FormForTest(u8 *core, u8 form)
+    {
+        return EditPk7PlainForTest(core, [&](u8 *plain) { plain[0x1D] = (u8)((plain[0x1D] & 7) | (form << 3)); });
+    }
+
     bool EditPk7MovesForTest(u8 *core, const u16 *moves, const u8 *pp)
     {
         const u32 ec = Get32(core, 0);
@@ -230,6 +235,20 @@ namespace OneScreen
             std::memcpy(plain, shuffled, Pk7CoreSize);
         }
         std::memcpy(core, plain, Pk7CoreSize);
+        return true;
+    }
+
+    bool EditPk7HpForTest(const u8 *core, u8 *calc, u16 hp)
+    {
+        const Pk7 mon = DecodePk7(core, calc);
+        if (mon.form == Pk7Form::Invalid || !mon.calcValid)
+            return false;
+        const bool encrypted = mon.form == Pk7Form::Encrypted;
+        if (encrypted)
+            Pk7Crypt(calc, Pk7CalcSize, mon.encryptionConstant);
+        Put16(calc, 0x08, hp < mon.maxHp ? hp : mon.maxHp);
+        if (encrypted)
+            Pk7Crypt(calc, Pk7CalcSize, mon.encryptionConstant);
         return true;
     }
 

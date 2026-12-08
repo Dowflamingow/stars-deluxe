@@ -25,7 +25,9 @@ namespace OneScreen
     // scene +0xA8 (vtable 0x647F9C; also the battle Pokémon list's param,
     // docs/RE1-battle.md). +8 -> {pml::PokeParty*, ...}; display order u8[6]
     // at +0x53.
-    static const u32 VtPartyScene = 0x647FCC, VtStaticWork = 0x647F9C;
+    // The after-catch "swap from your party" picker (scene vtable 0x648394) is the same PokeList
+    // app with its StaticWork at the same +0xA8 (seen on the Mac, 7 Dec).
+    static const u32 VtPartyScene = 0x647FCC, VtStaticWork = 0x647F9C, VtPickScene = 0x648394;
     static const u32 SceneStaticWork = 0xA8, StaticWorkPartyRef = 0x08, StaticWorkOrder = 0x53;
     static const u32 StaticWorkCursor = 0x52;   // u8 screen position (docs/OFFSETS.md)
 
@@ -115,7 +117,7 @@ namespace OneScreen
     {
         const u32 manager = Read32(sceneManager);
         const u32 scene = manager ? Read32(manager) : 0;
-        if (scene == 0 || Read32(scene) != VtPartyScene)
+        if (scene == 0 || (Read32(scene) != VtPartyScene && Read32(scene) != VtPickScene))
             return;
         const u32 work = Read32(scene + SceneStaticWork);
         if (!Readable(work, 0x60) || Read32(work) != VtStaticWork
@@ -146,6 +148,19 @@ namespace OneScreen
             return Pk7();
         const bool haveCalc = ReadBytes(Read32(param + ParamCalc), calc, Pk7CalcSize);
         return DecodePk7(core, haveCalc ? calc : nullptr);
+    }
+
+    int PartyGameCursor(u32 sceneManager)
+    {
+        const u32 manager = Read32(sceneManager);
+        const u32 scene = manager ? Read32(manager) : 0;
+        if (scene == 0 || (Read32(scene) != VtPartyScene && Read32(scene) != VtPickScene))
+            return -1;
+        const u32 work = Read32(scene + SceneStaticWork);
+        if (!Readable(work, 0x60) || Read32(work) != VtStaticWork)
+            return -1;
+        const u8 cursor = Read8(work + StaticWorkCursor);
+        return cursor < 6 ? cursor : -1;
     }
 
     PartyState ReadParty(u32 sceneManager)
@@ -404,6 +419,64 @@ namespace OneScreen
             if (!Process::Write32(coreAt + i, (u32)core[i] | (u32)core[i + 1] << 8 | (u32)core[i + 2] << 16 | (u32)core[i + 3] << 24))
                 return "partyitem: write failed";
         return Utils::Format("partyitem: slot %lu holds %u", slot, item);
+    }
+
+    std::string EditPartyHpForTest(u32 sceneManager, u32 slot, u16 hp)
+    {
+        const PartyState state = ReadParty(sceneManager);
+        if (!state.valid || slot < 1 || slot > state.count || state.slots[slot - 1].address == 0)
+            return "partyhp: no such party slot";
+        const u32 param = state.slots[slot - 1].address;
+        const u32 coreAt = Read32(param + ParamCore), calcAt = Read32(param + ParamCalc);
+        u8 core[Pk7CoreSize], calc[Pk7CalcSize];
+        if (!ReadBytes(coreAt, core, Pk7CoreSize) || !ReadBytes(calcAt, calc, Pk7CalcSize)
+            || !EditPk7HpForTest(core, calc, hp))
+            return "partyhp: data does not check out";
+        for (u32 i = 0; i < Pk7CalcSize; i += 4)
+            if (!Process::Write32(calcAt + i, (u32)calc[i] | (u32)calc[i + 1] << 8 | (u32)calc[i + 2] << 16 | (u32)calc[i + 3] << 24))
+                return "partyhp: write failed";
+        return Utils::Format("partyhp: slot %lu hp %u", slot, hp);
+    }
+
+    std::string EditPartyFormForTest(u32 sceneManager, u32 slot, u8 form)
+    {
+        const PartyState state = ReadParty(sceneManager);
+        if (!state.valid || slot < 1 || slot > state.count || state.slots[slot - 1].address == 0)
+            return "partyform: no such party slot";
+        const u32 coreAt = Read32(state.slots[slot - 1].address + ParamCore);
+        u8 core[Pk7CoreSize];
+        if (!ReadBytes(coreAt, core, Pk7CoreSize) || !EditPk7FormForTest(core, form))
+            return "partyform: data does not check out";
+        for (u32 i = 0; i < Pk7CoreSize; i += 4)
+            if (!Process::Write32(coreAt + i, (u32)core[i] | (u32)core[i + 1] << 8 | (u32)core[i + 2] << 16 | (u32)core[i + 3] << 24))
+                return "partyform: write failed";
+        return Utils::Format("partyform: slot %lu form %u", slot, form);
+    }
+
+    std::string BagPutForTest(u32 pocket, u16 item, u16 count)
+    {
+        const BagState bag = ReadBag();
+        if (!bag.valid || pocket >= (u32)Pocket::Count)
+            return "bagput: no bag or no such pocket";
+        for (u32 i = 0; i < bag.capacity[pocket]; i++)
+        {
+            const BagSlot slot = ReadBagSlot(bag, (Pocket)pocket, i);
+            if (slot.item != 0 && slot.item != item)
+                continue;
+            const u32 word = (u32)(item & 0x3FF) | (u32)(count & 0x3FF) << 10 | (u32)(slot.freeSpace & 0x3FF) << 20;
+            if (!Process::Write32(bag.pocket[pocket] + i * 4, word))
+                return "bagput: write failed";
+            return Utils::Format("bagput: pocket %lu slot %lu item %u x%u", pocket, i, item, count);
+        }
+        return "bagput: pocket full";
+    }
+
+    std::string ItemNamesForTest(u16 from, u16 to)
+    {
+        std::string out = "itemnames:";
+        for (u32 id = from; id <= to && id < 1024; id++)
+            out += Utils::Format(" %lu=", id) + ItemName((u16)id);
+        return out;
     }
 
     std::string EditPartyMovesForTest(u32 sceneManager, u32 slot, const u16 *moves, const u8 *pp)

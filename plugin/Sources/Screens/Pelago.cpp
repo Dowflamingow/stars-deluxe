@@ -43,11 +43,26 @@ namespace OneScreen
         };
         return points;
     }
+    const std::vector<SamplePoint> &PelagoScreenPoints()
+    {
+        // Mohn's back arrow (pelago.back), measured in pl-menu and pl-isle (same colours) and
+        // dimmed under Mohn's messages (pl-develop).
+        static const std::vector<SamplePoint> points = [] {
+            std::vector<SamplePoint> p = PelagoSamplePoints();
+            p.push_back({12,225}); p.push_back({16,223}); p.push_back({8,230});
+            return p;
+        }();
+        return points;
+    }
     static bool Near(const Sample &s, const Sample &target, int tolerance)
     {
         return (int)s.r >= (int)target.r - tolerance && (int)s.r <= (int)target.r + tolerance
             && (int)s.g >= (int)target.g - tolerance && (int)s.g <= (int)target.g + tolerance
             && (int)s.b >= (int)target.b - tolerance && (int)s.b <= (int)target.b + tolerance;
+    }
+    bool PelagoBackArrow(const Sample *a)
+    {
+        return Near(a[0], {148,206,255}, 24) && Near(a[1], {99,186,255}, 24) && Near(a[2], {74,182,255}, 24);
     }
     static bool Beige(const Sample &s) { return Near(s, {247,231,198}, 20); }
     static bool Pill(const Sample &s) { return Near(s, {220,255,255}, 20); }
@@ -61,6 +76,11 @@ namespace OneScreen
         if (pills && Beige(s[0]) && Beige(s[1]) && Beige(s[2]) && Beige(s[3])
             && Beige(s[8]) && Beige(s[9]) && Beige(s[10]) && Beige(s[11])) return PelagoView::Ask;
         return PelagoView::Other;
+    }
+    PelagoView DecodePelagoScreen(const Sample *s)
+    {
+        const PelagoView view = DecodePelago(s);
+        return view == PelagoView::Other && PelagoBackArrow(s + PelagoBottomSampleCount) ? PelagoView::Menu : view;
     }
     bool PelagoClear(const Sample *s)
     {
@@ -135,7 +155,8 @@ namespace OneScreen
 
     u32 PelagoScreen::CaptureKeys() const
     {
-        return Ready() ? ScreenKey::L | ScreenKey::R | ScreenKey::Start | ScreenKey::B : 0;
+        if (!Ready()) return 0;
+        return m_view == PelagoView::Isle ? ScreenKey::L | ScreenKey::R | ScreenKey::Start | ScreenKey::B : ScreenKey::B;
     }
     void PelagoScreen::Begin(std::vector<std::string> &log)
     {
@@ -145,7 +166,7 @@ namespace OneScreen
     void PelagoScreen::Sampled(const Sample *samples, std::vector<std::string> &log)
     {
         (void)log;
-        const PelagoView view = DecodePelago(samples);
+        const PelagoView view = DecodePelagoScreen(samples);
         m_hits = view == m_view ? (m_hits < 3 ? m_hits + 1 : 3) : 1;
         m_view = view; // unknown/modal releases keys immediately
     }
@@ -158,6 +179,16 @@ namespace OneScreen
             { StepTap("pelago.next").Guard(InScene(PelagoScene).With(WorldPelagoIsle)), StepWait(30) } };
         static const ActionDef mohn = { "pelago-mohn", "Pelago: Mohn", InScene(PelagoScene).With(WorldPelagoIsle),
             { StepTap("pelago.mohn").Guard(InScene(PelagoScene).With(WorldPelagoIsle)), StepWait(30) } };
+        static const ActionDef back = { "pelago-back", "Pelago: Mohn's back arrow", InScene(PelagoScene),
+            { StepTap("pelago.back"), StepWait(30) } };
+        static const ActionDef no = { "pelago-no", "Pelago: No", InScene(PelagoScene),
+            { StepTap("pelago.no"), StepWait(30) } };
+        if (m_view != PelagoView::Isle)
+        {
+            const ActionDef *def = key != ScreenKey::B ? nullptr : m_view == PelagoView::Menu ? &back : &no;
+            if (def) { m_busy = true; log.push_back(std::string("pelago: ") + def->name); }
+            return def;
+        }
         const ActionDef *def = key == ScreenKey::L ? &previous : key == ScreenKey::R ? &next
             : key == ScreenKey::Start ? &mohn : key == ScreenKey::B ? &PelagoLeaveAction() : nullptr;
         if (def) { m_busy = true; log.push_back(std::string("pelago: ") + def->name); }
@@ -170,11 +201,18 @@ namespace OneScreen
     void PelagoScreen::Draw(UI::Canvas &canvas) const
     {
         using namespace UI::Theme;
+        if (m_view == PelagoView::Menu || m_view == PelagoView::Ask)
+        {
+            DrawPromptBar(canvas, PelagoHintArea, { { Button::B, m_view == PelagoView::Menu ? "Back" : "No" } });
+            return;
+        }
         DrawPromptBar(canvas, PelagoArea, { { Button::L, "< Isle" }, { Button::R, ">" }, { Button::Start, "Mohn" },
                                             { Button::B, "Leave" } });
     }
     std::string PelagoScreen::Status() const
     {
-        return m_busy ? "action running" : Ready() ? "isle; L/R isle, Start Mohn, B Leave" : "unrecognised/menu; game controls";
+        return m_busy ? "action running" : !Ready() ? "unrecognised; game controls"
+             : m_view == PelagoView::Menu ? "Mohn's menu; B back" : m_view == PelagoView::Ask ? "Yes/No; B No"
+             : "isle; L/R isle, Start Mohn, B Leave";
     }
 }

@@ -1,6 +1,7 @@
 #include "Screens/RotomPromptView.hpp"
 
 #include <cstdio>
+#include <algorithm>
 #include <cstring>
 
 #include "UI/GameAssets.hpp"
@@ -115,13 +116,15 @@ namespace OneScreen
     static int MeasureBody(const std::string &text)
     {
         const UI::GameAssets *assets = UI::GetGameAssets();
-        if (assets == nullptr || !assets->font.Ready())
+        const UI::GameFont *own = assets != nullptr ? UI::GameFontOverride() : nullptr;
+        const UI::GameFont *font = own != nullptr ? own : assets != nullptr && assets->font.Ready() ? &assets->font : nullptr;
+        if (font == nullptr)
             return UI::MeasureText(text, BodyStyle());
         int w = 0;
         for (size_t i = 0; i < text.size();)
         {
             UI::s32 left = 0, glyphW = 0, advance = 0;
-            assets->font.Widths(assets->font.IndexOf(UI::NextCodePoint(text.data(), text.size(), i)), left, glyphW, advance);
+            font->Widths(font->IndexOf(UI::NextCodePoint(text.data(), text.size(), i)), left, glyphW, advance);
             w += advance;
         }
         return w;
@@ -232,6 +235,34 @@ namespace OneScreen
         }
     }
 
+    static bool Inside(const UI::Rect &r, int x, int y)
+    {
+        return !r.Empty() && x >= r.x && x < r.Right() && y >= r.y && y < r.Bottom();
+    }
+
+    RotomKey RotomTap(const RotomView &view, int x, int y, int &answer)
+    {
+        answer = -1;
+        switch (view.mode)
+        {
+        case RotomMode::Choice:
+            if (view.busy)
+                return RotomKey::None;
+            for (int i = 0; i < 2; i++)
+                if (view.answer[i][0] != 0 && Inside(RotomAnswerRect(view, i), x, y))
+                {
+                    answer = i;
+                    return RotomKey::Answer;
+                }
+            return RotomKey::None;
+        case RotomMode::Loto:
+            return RotomKeys(view, RotomKeyA, 0) == RotomKey::Next && Inside(RotomArea(view), x, y) ? RotomKey::Next
+                                                                                                  : RotomKey::None;
+        default:
+            return RotomKey::None;
+        }
+    }
+
     static std::string Joined(const RotomView &view)
     {
         std::string out;
@@ -278,7 +309,13 @@ namespace OneScreen
         const int top = box.y - 6 - 2 * AnswerH - AnswerGap;
         // 14 from the right: the panel around the answers reaches 6 past them and stays inside the
         // layer (it was cut at the right and the top, tester, Mac, alpha.8).
-        return UI::Rect{ UI::ScreenW - 14 - CompactAnswerW, top + i * (AnswerH + AnswerGap), CompactAnswerW, AnswerH };
+        // As wide as the longer answer needs ("We've got a ways to go" read "We've got a ways
+        // t..."), at least CompactAnswerW, and no further left than the text box.
+        int w = CompactAnswerW;
+        for (int k = 0; k < 2; k++)
+            w = std::max<int>(w, UI::Theme::MeasureText(view.answer[k], UI::Theme::TextSize::Body) + 2 * UI::Theme::RowTextInset + 4);
+        w = std::min<int>(w, UI::ScreenW - 14 - (CompactBoxX + 6));
+        return UI::Rect{ UI::ScreenW - 14 - w, top + i * (AnswerH + AnswerGap), w, AnswerH };
     }
 
     static int BoxHeight(const RotomView &view)

@@ -333,6 +333,9 @@ namespace Screens
     static const char *const CommandActions[] = { "battle-fight", "battle-bag", "battle-pokemon", "battle-flee" };
     static const char *const MoveActions[] = { "battle-move1", "battle-move2", "battle-move3", "battle-move4" };
     static const char *const MoveBack = "battle-moves-back";
+    // Doubles, the second Pokemon's commands: the game's back arrow (where Run is for the
+    // first) returns to the first Pokemon's commands.
+    static const char *const CommandBack = "battle-command-back";
     static const char *const PartySlots[] = { "party.slot1", "party.slot2", "party.slot3",
                                               "party.slot4", "party.slot5", "party.slot6" };
     static const char *const PickSlots[] = { "bag_party.slot1", "bag_party.slot2", "bag_party.slot3",
@@ -1059,7 +1062,7 @@ namespace Screens
                 const u8 next = (pressed & BattleKeys::Up) ? (u8)BattleCommand::Fight
                               : (pressed & BattleKeys::Right) ? (u8)BattleCommand::Bag
                               : (pressed & BattleKeys::Down) ? (u8)BattleCommand::Run : (u8)BattleCommand::Pokemon;
-                if (next < (u8)BattleCommand::Count && (BattleHasBag(snap.kind) || next != (u8)BattleCommand::Bag))
+                if (next < (u8)BattleCommand::Count && (BattleHasBag(snap.kind, snap.battleType) || next != (u8)BattleCommand::Bag))
                     m_cursor = next;
             }
             else if (m_page == BattlePage::Command)
@@ -1069,22 +1072,26 @@ namespace Screens
                     || (m_layout == BattleLayout::Bar && (pressed & BattleKeys::Left)))
                 {
                     m_cursor = StepCursor(m_cursor, count, -1);
-                    if (!BattleHasBag(snap.kind) && m_cursor == (u8)BattleCommand::Bag)
+                    if (!BattleHasBag(snap.kind, snap.battleType) && m_cursor == (u8)BattleCommand::Bag)
                         m_cursor = StepCursor(m_cursor, count, -1);
                 }
                 else if (pressed & BattleKeys::Down
                          || (m_layout == BattleLayout::Bar && (pressed & BattleKeys::Right)))
                 {
                     m_cursor = StepCursor(m_cursor, count, 1);
-                    if (!BattleHasBag(snap.kind) && m_cursor == (u8)BattleCommand::Bag)
+                    if (!BattleHasBag(snap.kind, snap.battleType) && m_cursor == (u8)BattleCommand::Bag)
                         m_cursor = StepCursor(m_cursor, count, 1);
                 }
+                else if ((pressed & BattleKeys::B) && snap.choosing == 1)
+                    m_queued = CommandBack;
                 else if (pressed & BattleKeys::A)
                 {
-                    if (m_cursor == (u8)BattleCommand::Run && !BattleCanRun(snap.kind))
+                    if (m_cursor == (u8)BattleCommand::Run && snap.choosing == 1)
+                        m_queued = CommandBack;
+                    else if (m_cursor == (u8)BattleCommand::Run && !BattleCanRun(snap.kind))
                         m_note = "Can't run from a trainer";
-                    else if (m_cursor == (u8)BattleCommand::Bag && !BattleHasBag(snap.kind))
-                        m_note = "No Bag in a Battle Royal";
+                    else if (m_cursor == (u8)BattleCommand::Bag && !BattleHasBag(snap.kind, snap.battleType))
+                        m_note = snap.kind == BattleKind::Royal ? "No Bag in a Battle Royal" : "No items in this battle";
                     else
                     {
                         m_queued = CommandActions[m_cursor];
@@ -1186,7 +1193,7 @@ namespace Screens
                     m_note = "Power unavailable: no button";
                     return out;
                 }
-                out.tap = m_power == BattlePower::Mega ? "battle_moves.mega" : "battle_moves.z_power";
+                out.tap = m_power == BattlePower::Z ? "battle_moves.z_power" : "battle_moves.mega";   // Ultra Burst: Mega's spot
                 m_powerSent = true;
                 if (m_power == BattlePower::Z) m_zMode = true;
                 m_powerWait = 0;
@@ -1202,6 +1209,13 @@ namespace Screens
                 m_queued = zActions[m_cursor];
             }
             out.action = m_queued;
+            if (m_queued == CommandBack)
+            {
+                // The game stays on its command menu (now the first Pokemon's): nothing to
+                // wait for, the snapshot's chooser follows.
+                m_queued = nullptr;
+                return out;
+            }
             if (m_page == BattlePage::Moves && m_queued != MoveBack)
                 m_turnSent = true;
             if (m_queued == CommandActions[(int)BattleCommand::Pokemon])

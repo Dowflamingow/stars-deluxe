@@ -36,7 +36,9 @@ namespace OneScreen
     static const u32 ContentsDex      = 0x11;       // u8: dex being shown (DexKind)
     static const u32 ContentsCount    = 0xA0;       // u16: records (403)
     static const u32 ContentsRecords  = 0xA4;       // -> records, RecordSize each
-    static const u32 ContentsAlolaRows = 0xAC;      // u32: rows of the Alola list (to the highest seen)
+    static const u32 ContentsAlolaRows = 0xAC;      // u32: rows of the Alola list (to the highest seen; a search's results)
+    static const u32 ContentsListOrder = 0xB0;      // -> u16 record indexes, ContentsAlolaRows of them: the list
+                                                    //    as the game shows it (a search filters and sorts it, 7 Dec)
     static const u32 ContentsCursor   = 0xB4;       // u32: index in the current list / grid
     static const u32 RecordSize = 0x1F0;            // u16 species, u16 number[5]
     static const u32 MaxRecords = 807;
@@ -84,6 +86,7 @@ namespace OneScreen
         u32 contents = 0;
         std::vector<DexRecord> records;
         u32 alolaRows = 0;
+        u32 listKey = 0;                    // ListKey() when loaded: a search changes it
         std::vector<DexRow> rows[DexKinds];
         DexCounts counts[DexKinds];
         bool open[DexKinds] = {};
@@ -201,6 +204,17 @@ namespace OneScreen
         return name;
     }
 
+    // The list's length and its first entries: changes when a search filters or sorts it.
+    static u32 ListKey(u32 contents)
+    {
+        const u32 rows = Read32(contents + ContentsAlolaRows), order = Read32(contents + ContentsListOrder);
+        u32 key = rows * 2654435761u;
+        if (order != 0 && Readable(order, 16))
+            for (u32 i = 0; i < 8 && i < rows; i++)
+                key = key * 31 + Read16(order + 2 * i);
+        return key;
+    }
+
     // The app's records and the save's flags; false (and why) if anything
     // doesn't check out.
     static bool LoadData(u32 contents, DexData &out, std::string &why)
@@ -260,6 +274,29 @@ namespace OneScreen
         {
             std::vector<DexRow> &rows = out.rows[d];
             rows = DexRows(out.records, (DexKind)d, d == 0 ? out.alolaRows : 0);
+            // The Alola list in the game's own order: after a search, only the results, sorted
+            // as asked (by number, A-Z, weight, height). Before, the HD list kept every entry by
+            // number while the game showed the results (7 Dec).
+            const u32 order = d == 0 ? Read32(contents + ContentsListOrder) : 0;
+            if (order != 0 && Readable(order, out.alolaRows * 2))
+            {
+                std::vector<DexRow> listed;
+                for (u32 i = 0; i < out.alolaRows; i++)
+                {
+                    const u16 index = Read16(order + 2 * i);
+                    if (index >= count)
+                    {
+                        listed.clear();
+                        break;
+                    }
+                    DexRow row;
+                    row.number = out.records[index].number[0];
+                    row.species = out.records[index].species;
+                    listed.push_back(row);
+                }
+                if (!listed.empty())
+                    rows = listed;
+            }
             for (DexRow &row : rows)
             {
                 row.state = DexStateOf(flags, row.species, forms, FormTableCount);
@@ -275,6 +312,7 @@ namespace OneScreen
         }
         out.evaluation = EventFlag(save, FlagEvaluation);
         out.contents = contents;
+        out.listKey = ListKey(contents);
         out.valid = true;
         return true;
     }
@@ -461,7 +499,8 @@ namespace OneScreen
         // Records and flags: once per visit, and again whenever the screen
         // changes (a catch or a new sighting is registered between visits).
         static DexScreen s_lastScreen = DexScreen::None;
-        if (f.contents != 0 && (!s_data.valid || s_data.contents != f.contents || f.screen != s_lastScreen))
+        if (f.contents != 0 && (!s_data.valid || s_data.contents != f.contents || f.screen != s_lastScreen
+                                || s_data.listKey != ListKey(f.contents)))
         {
             DexData data;
             const std::string before = s_data.valid ? DataSummary(s_data) : "";
@@ -604,8 +643,15 @@ namespace OneScreen
 
     bool PokedexCommand(const std::string &args, u32 sceneManager, std::vector<std::string> &log)
     {
-        (void)sceneManager;
-        if (args == "on" || args == "off")
+        if (args == "where")
+        {
+            std::string why;
+            const DexFrame f = ReadFrame(sceneManager, why);
+            log.push_back(Utils::Format("pokedex: frame %08lX contents %08lX module %08lX screen %s %s",
+                                        (unsigned long)f.frame, (unsigned long)f.contents, (unsigned long)f.module,
+                                        DexScreenName(f.screen), why.c_str()));
+        }
+        else if (args == "on" || args == "off")
         {
             s_enabled = args == "on";
             log.push_back(PokedexStatus());

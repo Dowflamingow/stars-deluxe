@@ -4,6 +4,8 @@
 #include "Screens/BattleTree.hpp"
 #include "Outlines.hpp"
 #include "UI/Record.hpp"
+#include "UI/Assets.hpp"
+#include "UI/GameAssets.hpp"
 #include <algorithm>
 #include <3ds.h>
 #include <CTRPluginFramework.hpp>
@@ -73,6 +75,7 @@ namespace CTRPluginFramework
     }
 
     static const char *LogPath = "/usum-onescreen.log";
+    static const char *PrevLogPath = "/usum-onescreen.prev.log";
     static const char *SettingsPath = "/usum-onescreen.ini";
     static const char *QuickResetPath = "/usum-quickreset.txt";   // see TitleScreenQuickReset
 
@@ -102,6 +105,8 @@ namespace CTRPluginFramework
     static std::string s_logBuffer;
     static volatile u32 s_logPasses = 0;          // plugin passes (see PanelEntry)
     static u32 s_harnessUntil = 7200, s_lastFlush = 0;
+    static volatile bool s_logPending = false;
+    static volatile u32 s_logSince = 0, s_logLast = 0;   // passes: first and last unwritten line
     static const size_t LogKeep = 24 * 1024;
 
     static void FlushLog(void)
@@ -109,6 +114,7 @@ namespace CTRPluginFramework
         s_logLock.Lock();
         std::string text;
         text.swap(s_logBuffer);
+        s_logPending = false;
         s_logLock.Unlock();
         if (text.empty())
             return;
@@ -128,8 +134,21 @@ namespace CTRPluginFramework
     {
         if (truncate)
         {
+            // The last session's log is kept as usum-onescreen.prev.log: a tester who restarts
+            // after a bug still has it (a Festival Plaza report lost its log to a restart, beta.8).
+            static bool s_rotated = false;
+            if (!s_rotated)
+            {
+                s_rotated = true;
+                if (File::Exists(LogPath) == 1)
+                {
+                    File::Remove(PrevLogPath);
+                    File::Rename(LogPath, PrevLogPath);
+                }
+            }
             s_logLock.Lock();
             s_logBuffer.clear();
+            s_logPending = false;
             s_logLock.Unlock();
             File file;
             if (File::Open(file, LogPath, File::WRITE | File::CREATE | File::SYNC | File::TRUNCATE) == File::SUCCESS)
@@ -140,8 +159,12 @@ namespace CTRPluginFramework
             return;
         }
         s_logLock.Lock();
+        if (s_logBuffer.empty())
+            s_logSince = s_logPasses;
+        s_logLast = s_logPasses;
         s_logBuffer += line;
         s_logBuffer += '\n';
+        s_logPending = true;
         const bool full = s_logBuffer.size() >= LogKeep;
         s_logLock.Unlock();
         if (full)
@@ -153,6 +176,13 @@ namespace CTRPluginFramework
     {
         s_logPasses = s_logPasses + 1;
         if (s_logPasses < s_harnessUntil && s_logPasses - s_lastFlush >= 30)
+            FlushLog();
+        // Without the harness lines waited for 24 KB, so a tester's log could miss the minutes
+        // before a bug. Now they are written once logging has been quiet for 2 s and the oldest
+        // has waited 10 s (each write stalls the game ~33 ms, so not while the field runs at
+        // 60 fps unless a line has waited a minute).
+        else if (s_logPending && s_logPasses - s_logLast >= 120 && s_logPasses - s_logSince >= 600
+                 && (!OneScreen::Fps60Active() || s_logPasses - s_logSince >= 3600))
             FlushLog();
     }
 
@@ -196,6 +226,19 @@ namespace CTRPluginFramework
             }
             else
                 WriteLog(Utils::Format("settings: can't open %s, using defaults", SettingsPath), false);
+            // A file from beta.4-6 still holding their default Rotom (vector): the game's art,
+            // beta.7's default, as a fresh file has (tester, beta.9 on PC). Once; Options keeps a
+            // later choice.
+            if (OneScreen::MigrateOldRotomDefault(text))
+            {
+                File out;
+                if (File::Open(out, SettingsPath, File::WRITE | File::CREATE | File::TRUNCATE | File::SYNC) == File::SUCCESS)
+                {
+                    out.Write(text.data(), text.size());
+                    out.Close();
+                }
+                WriteLog("settings: the old default Rotom (vector) is now the game's art (rotom_style = game)", false);
+            }
             // The 30 fps fix for lighter phones installed over an older build (owner, 5 Dec): their
             // file was written before lighter phones started at 30, so it still says 60 (testers on
             // a Helio G200 and a Dimensity 8300 ran at half speed). Once, on such a phone, the
@@ -818,7 +861,7 @@ namespace CTRPluginFramework
             const bool up = OneScreen::BoxMarking(marks, cursor);
             WriteLog(Utils::Format("marking: %s, marks %u %u %u %u %u %u, cursor %d, scale %.2f", up ? "up" : "not up",
                                    marks[0], marks[1], marks[2], marks[3], marks[4], marks[5], cursor,
-                                   (double)OneScreen::BoxMarkingScale()), false);
+                                   (double)OneScreen::BoxMarkingScale()) + " | " + OneScreen::BoxMarkingPositions(), false);
         }
         else if (line == "powerprobe")
             WriteLog(OneScreen::PowerProbeReport(), false);
@@ -835,6 +878,19 @@ namespace CTRPluginFramework
             s_slowMs = a > 3000 ? 3000 : a;
             WriteLog(Utils::Format("slowmo: %lu ms per frame", (unsigned long)s_slowMs), false);
         }
+        else if (std::sscanf(line.c_str(), "partyform %u %u", &a, &b) == 2)
+            WriteLog(OneScreen::EditPartyFormForTest(s_game->offsets.sceneManager, a, (u8)b), false);
+        else if (unsigned c = 0; std::sscanf(line.c_str(), "bagput %u %u %u", &a, &b, &c) == 3)
+            WriteLog(OneScreen::BagPutForTest(a, (u16)b, (u16)c), false);
+        else if (std::sscanf(line.c_str(), "itemnames %u %u", &a, &b) == 2)
+            WriteLog(OneScreen::ItemNamesForTest((u16)a, (u16)b), false);
+        else if (unsigned f1 = 0, f2 = 0, f3 = 0, f4 = 0; std::sscanf(line.c_str(), "foemoves %u %u %u %u", &f1, &f2, &f3, &f4) == 4)
+        {
+            const u16 mv[4] = { (u16)f1, (u16)f2, (u16)f3, (u16)f4 };
+            WriteLog(OneScreen::EditFoeMovesForTest(s_game->offsets.sceneManager, mv), false);
+        }
+        else if (std::sscanf(line.c_str(), "partyhp %u %u", &a, &b) == 2)
+            WriteLog(OneScreen::EditPartyHpForTest(s_game->offsets.sceneManager, a, (u16)b), false);
         else if (std::sscanf(line.c_str(), "partyitem %u %u", &a, &b) == 2)
             WriteLog(OneScreen::EditPartyItemForTest(s_game->offsets.sceneManager, a, (u16)b), false);
         else if (unsigned m1 = 0, m2 = 0, m3 = 0, m4 = 0; std::sscanf(line.c_str(), "partymoves %u %u %u %u %u", &a, &m1, &m2, &m3, &m4) == 5)
@@ -1022,6 +1078,23 @@ namespace CTRPluginFramework
         }
         else if (line == "uifont")
             WriteLog(OneScreen::UiFontInfo(), false);
+        else if (line.compare(0, 9, "fontcode ") == 0)
+        {   // test: the HD font's glyph for code points (hex, comma-separated): index, widths
+            const OneScreen::UI::GameFont *font = OneScreen::UI::GameFontOrNull();
+            std::string out = font ? "fontcode:" : "fontcode: no game font";
+            for (size_t at = 9; font && at < line.size();)
+            {
+                const u32 code = (u32)std::strtoul(line.c_str() + at, nullptr, 16);
+                s32 left = 0, glyphW = 0, advance = 0;
+                const int index = font->IndexOf(code);
+                font->Widths(index, left, glyphW, advance);
+                out += Utils::Format(" %04lX>%d (%ld,%ld,%ld)", code, index, left, glyphW, advance);
+                const size_t comma = line.find(',', at);
+                if (comma == std::string::npos) break;
+                at = comma + 1;
+            }
+            WriteLog(out, false);
+        }
         else if (line == "overlay host on" || line == "overlay host off")
         {   // test only: pretend the host emulator draws the UI (it normally sets this itself)
             OneScreen::UI::Record::BlockForTest().hostFlags = line == "overlay host on" ? 1 : 0;
@@ -1035,6 +1108,8 @@ namespace CTRPluginFramework
             OneScreen::BattleScreenSetEnabled(line == "battleui on");
         else if (line == "battleui")
             WriteLog(OneScreen::BattleScreenStatus(), false);
+        else if (line == "plates")
+            WriteLog(OneScreen::BattlePlatesStatus(), false);
         else if (line == "fasttext")
             WriteLog(OneScreen::FastTextStatus(), false);
         else if (line == "fasttext on" || line == "fasttext off")
@@ -1309,6 +1384,24 @@ namespace CTRPluginFramework
                 }
             }
         }
+        else if (line == "sceneobj")
+        {
+            // Test: the current scene object, its vtable, and the offsets (to +0x400) that point at
+            // an object with vtable 0x647F9C (App::PokeList::StaticWork).
+            u32 manager = 0, scene = 0, vt = 0;
+            Process::Read32(s_game->offsets.sceneManager, manager);
+            if (manager) Process::Read32(manager, scene);
+            if (scene) Process::Read32(scene, vt);
+            std::string out = Utils::Format("sceneobj %08lX vt %08lX:", scene, vt);
+            for (u32 off = 4; scene && off < 0x400; off += 4)
+            {
+                u32 p = 0, pv = 0;
+                if (Process::Read32(scene + off, p) && p >= 0x08000000 && p < 0x40000000 && Process::Read32(p, pv)
+                    && pv == 0x647F9C)
+                    out += Utils::Format(" +%03lX->%08lX", off, p);
+            }
+            WriteLog(out, false);
+        }
         else if ((fields = std::sscanf(line.c_str(), "peek %x %u", &a, &b)) >= 1)
         {
             // Logs COUNT words (default 4) at ADDR, if readable.
@@ -1501,7 +1594,8 @@ namespace CTRPluginFramework
         if (s_sceneCheck++ % 15 == 0)
         {
             const std::string mod = OneScreen::SceneModule(s_game->offsets.sceneManager);
-            s_lrIsGame = mod == "Finder" || mod == "FinderStudioCapture" || mod == "MantainSurf";
+            s_lrIsGame = mod == "Finder" || mod == "FinderStudioCapture" || mod == "MantainSurf"
+                         || (mod.compare(0, 5, "main:") == 0 && OneScreen::PhotoStudioCamera());
         }
         if (!OneScreen::QuickSaveRunning() && panelKey != 0 && !s_lrIsGame && Controller::IsKeysPressed(panelKey))
         {
@@ -1541,6 +1635,7 @@ namespace CTRPluginFramework
                                                      && !OneScreen::TitleMenuTakesTaps()
                                                      && !OneScreen::PokedexTakesTaps()
                                                      && !OneScreen::BoxesTakesTaps()
+                                                     && !OneScreen::RotomPromptTakesTaps()
                                                      && !OneScreen::KeyboardShown());
             }
         }
@@ -1626,7 +1721,7 @@ namespace CTRPluginFramework
         std::vector<std::string> battleLog;
         OneScreen::BattleScreenUpdate(s_game->offsets.sceneManager, scene, battleLog);
         ProfMark("BattleScreenUpdate");
-        OneScreen::DialogueUpdate(scene);
+        OneScreen::DialogueUpdate(s_game->offsets.sceneManager, scene);
         ProfMark("DialogueUpdate");
         OneScreen::PlaceBannerUpdate(scene);
         ProfMark("PlaceBannerUpdate");
@@ -1851,7 +1946,11 @@ namespace CTRPluginFramework
         // The summary's game page: its moves (and the move order) are on the game's bottom screen.
         OneScreen::AutoPanelSetLargePage((scene == "Zukan" && OneScreen::DexHabitatShown()) || saveError
                                          || (scene == "Status" && OneScreen::PartySummaryGamePage()));
-        if (OneScreen::AutoPanelUpdate(scene, OneScreen::ButtonsGameHeld(), fieldState))
+        // The Photo Club's camera runs in the game's main code (scene "main:00647758", which also
+        // covers its menus): its page counts as FinderStudioCapture (the corner window).
+        const std::string panelScene = scene.compare(0, 5, "main:") == 0 && OneScreen::PhotoStudioCamera()
+                                       ? std::string("FinderStudioCapture") : scene;
+        if (OneScreen::AutoPanelUpdate(panelScene, OneScreen::ButtonsGameHeld(), fieldState))
             WriteLog(OneScreen::AutoPanelStatus() + " -> " + OneScreen::PanelStatus(), false);
 
         std::vector<std::string> xmenuLog;

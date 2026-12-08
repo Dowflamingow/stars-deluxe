@@ -170,6 +170,7 @@ namespace Screens
     {
         bool inBattle = false;
         BattleKind kind = BattleKind::Unknown;
+        u8 battleType = 0xFF;       // the game's battle type (2+: facilities, no Bag)
         BattlerInfo foeInfo, playerInfo;
         TargetSlot targets[4];
         bool spread = false;

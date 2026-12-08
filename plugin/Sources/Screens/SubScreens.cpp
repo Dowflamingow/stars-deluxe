@@ -239,6 +239,7 @@ namespace OneScreen
 
     static UI::Layer s_layer;
     static int s_layerScreen = -1;
+    static UI::Rect s_layerArea = { 0, 0, 0, 0 }; // the area the layer was set up with
     static u32 s_drawnKey = ~0u;
     static bool s_drawnGameFont = false;    // the game font was loaded when last drawn
 
@@ -286,11 +287,16 @@ namespace OneScreen
         const UI::Surface fb = SurfaceFromScreen(screen);
         NativeScreen *ns = s_screens[index];
         bool redraw = fresh || index != s_layerScreen;
-        if (fresh || !s_layer.Matches(fb) || index != s_layerScreen)
+        // A screen may move its area with its state (Pelago: the isle bar, then the hint above
+        // Mohn's nameplate in his menus).
+        const UI::Rect area = ns->Area();
+        const bool moved = area.x != s_layerArea.x || area.y != s_layerArea.y || area.w != s_layerArea.w || area.h != s_layerArea.h;
+        if (fresh || !s_layer.Matches(fb) || index != s_layerScreen || moved)
         {
-            if (!s_layer.SetupHiRes(fb, ns->Area(), ScreenStyle::Radius, UI::MenuSlot, pixels, UI::ScreenBuffer::Bytes))
+            if (!s_layer.SetupHiRes(fb, area, ScreenStyle::Radius, UI::MenuSlot, pixels, UI::ScreenBuffer::Bytes))
                 return false;
             s_layerScreen = index;
+            s_layerArea = area;
             redraw = true;
         }
         // Redraw only when the screen's content changed, and only if the
@@ -351,7 +357,8 @@ namespace OneScreen
             // No direction repeat or key queue on the touch playgrounds.
             // Uncaptured movement must not swallow a simultaneous Leave.
             if ((held & (ScreenKey::L | ScreenKey::R)) == (ScreenKey::L | ScreenKey::R)) return 0;
-            const u32 pelagoKeys[] = { ScreenKey::B, ScreenKey::L, ScreenKey::R, ScreenKey::Start };
+            // Select: the Plaza's Leave (it never got here, so Select did nothing; 7 Dec).
+            const u32 pelagoKeys[] = { ScreenKey::B, ScreenKey::L, ScreenKey::R, ScreenKey::Start, ScreenKey::Select };
             for (u32 k : pelagoKeys)
                 if (pressed & k) return k;
             return 0;

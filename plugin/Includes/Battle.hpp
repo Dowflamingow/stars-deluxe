@@ -87,6 +87,7 @@ namespace OneScreen
     };
 
     BattleState ReadBattle(u32 sceneManager);
+    std::string EditFoeMovesForTest(u32 sceneManager, const u16 *moves);
 
     // Move name from the move-name file (118) the battle's WordSet loaded,
     // UTF-8; empty if it is not there or does not check out.

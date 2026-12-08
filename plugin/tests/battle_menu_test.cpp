@@ -1033,6 +1033,21 @@ static void TestFoeRules(void)
     BattleMenu menu; Idle(menu, royal, 40);
     menu.Update(royal, BattleKeys::DDown);
     CHECK(menu.Cursor() == (u8)BattleCommand::Pokemon && !BattleHasBag(royal.kind));
+    // Battle Tree (type 2): no Bag on the game's screen, none in the menu; trainers (type 1) keep it.
+    CHECK(BattleHasBag(BattleKind::Trainer, 1) && BattleHasBag(BattleKind::Wild, 0));
+    CHECK(!BattleHasBag(BattleKind::Trainer, 2) && !BattleHasBag(BattleKind::Trainer, 3));
+    {
+        BattleSnapshot tree = CommandSnap(); tree.kind = BattleKind::Trainer; tree.battleType = 2;
+        BattleMenu treeMenu; Idle(treeMenu, tree, 40);
+        treeMenu.Update(tree, BattleKeys::DDown);
+        CHECK(treeMenu.Cursor() == (u8)BattleCommand::Pokemon);
+        // Doubles, the second Pokemon: B goes back to the first one's commands (the game's arrow).
+        tree.choosing = 1;
+        BattleMenu second; Idle(second, tree, 40);
+        const char *act = second.Update(tree, BattleKeys::B).action;
+        if (!act) act = Idle(second, tree, 60);
+        CHECK(act && std::string(act) == "battle-command-back");
+    }
     u8 stages[] = {6, 5, 7, 4, 12, 0, 255};
     CHECK(StatStagesText(stages) == "Def-1 SpA+1 SpD-2 Spe+6 Acc-6");
     CHECK(!CaughtBit(0, 255) && !CaughtBit(808, 255));
