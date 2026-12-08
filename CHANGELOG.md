@@ -6,6 +6,21 @@ All notable changes to Stars Deluxe, one section per release
 
 ## [Unreleased]
 
+## [0.1.0-beta.11]
+
+Fixes for beta.10 reports from testers. Installs over beta.10; your saves stay.
+
+### Fixed
+- Bag: pressing L + R while the HD Bag was open switched to the game's own Bag, and L + R again
+  didn't bring the HD Bag back until you closed the Bag. A second L + R now returns to the HD Bag
+  at once.
+- Battle Bag: the HD battle Bag showed only item names and counts, so there was no way to see what
+  an item does there. The highlighted item's description now shows under the list (four rows
+  are shown instead of five to make room).
+- A restaurant counter's Yes/No question (Melemele's battle restaurant) showed the game's
+  placeholder text ("あ234567890…") in the HD text box instead of the question. That hidden
+  sample text is now skipped.
+
 ## [0.1.0-beta.10]
 
 The first public beta since 0.1.0-beta.2, and the first with Windows. Since beta.2, testers

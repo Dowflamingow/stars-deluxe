@@ -208,6 +208,7 @@ namespace OneScreen
     static bool s_enabled = true;
     static bool s_forcedOff = false;
     static bool s_yield = false;
+    static u32  s_yieldCycles = 0;          // PanelCycles() when the player turned the panel on (L+R)
     static bool s_capturing = false;
     static u32  s_frames = 0;
     static u32  s_expectUntil = 0;
@@ -1128,6 +1129,15 @@ namespace OneScreen
         return IconFor(item);
     }
 
+    const std::string &BagItemDescription(u16 item)
+    {
+        // Not before the assets are in: an empty text read then would be kept.
+        static const std::string none;
+        if (Assets() == nullptr || s_romfs == 0)
+            return none;
+        return Description(item);
+    }
+
     void BagWantIcons(const u16 *items, int count)
     {
         // The Bag's assets (the RomFS kept open, the icons' index) load the first time
@@ -1291,11 +1301,22 @@ namespace OneScreen
         if (sceneChanged && (inBag || gap) && s_flow.active && !s_handedTo.empty())
             s_coverUntil = s_frames + CoverFrames;
         const bool covering = ((inBag && !s_game.Valid()) || gap) && s_frames < s_coverUntil;
+        // L+R again while the native Bag is up by hand: back to the HD Bag at once (it stayed on
+        // the game's Bag until the Bag closed, and the panel went on to the large view; tester,
+        // Windows beta.10: "L+R again doesn't bring it back").
+        if (s_yield && inBag && s_game.Valid() && PanelCycles() != s_yieldCycles)
+        {
+            s_yield = false;
+            if (GetPanelMode() != PanelMode::Off)
+                SetPanelMode(PanelMode::Off);
+            log.push_back("bag: L+R again, the HD Bag is back -> " + PanelStatus());
+        }
         bool holdOff = s_enabled && !s_yield && (!s_aside || s_sellCounter || s_levelCard)
                        && ((inBag && s_game.Valid()) || expecting || covering);
         if (holdOff && s_forcedOff && !sceneChanged && GetPanelMode() != PanelMode::Off)
         {
             s_yield = true;
+            s_yieldCycles = PanelCycles();
             holdOff = false;
             s_driver.Stop();
             log.push_back("bag: panel turned on by hand, native Bag hidden until the Bag closes");

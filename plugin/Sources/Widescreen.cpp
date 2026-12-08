@@ -1743,7 +1743,16 @@ namespace OneScreen
                     talk = std::memcmp(at + PaneName, "Pos_TalkWindow", 15) == 0;
                     at = reinterpret_cast<const u8 *>(*reinterpret_cast<const u32 *>(at + 0xC));
                 }
-                const u32 text = talk ? *reinterpret_cast<const u32 *>(pane + TextBoxString) : 0;
+                u32 text = talk ? *reinterpret_cast<const u32 *>(pane + TextBoxString) : 0;
+                // A talk window the scene loads but doesn't use keeps the layout's sample text,
+                // "\u3042234567890..." (a restaurant counter's Yes/No showed it in the HD box;
+                // tester, Windows beta.10): not a line of dialogue, so the real window's stays.
+                if (text != 0 && Process::CheckAddress(text + 7, MEMPERM_READ))
+                {
+                    const u16 *t = reinterpret_cast<const u16 *>(text);
+                    if (t[0] == 0x3042 && t[1] == u'2' && t[2] == u'3' && t[3] == u'4')
+                        text = 0;
+                }
                 if (text != 0 && Process::CheckAddress(text, MEMPERM_READ) && Process::CheckAddress(text + 143, MEMPERM_READ))
                 {
                     std::memcpy(s_talkText[slot], (const void *)text, 142);

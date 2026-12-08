@@ -30,6 +30,9 @@ namespace OneScreen
     // BagWantIcons loads (one per call) what `items` lack; BagItemIcon is the icon or nullptr.
     void BagWantIcons(const u16 *items, int count);
     const UI::Image *BagItemIcon(u16 item);
+    // An item's description from the game's RomFS (plugin thread; empty while the Bag's
+    // assets load or if there is none). Kept once read.
+    const std::string &BagItemDescription(u16 item);
 
     // The X menu is opening the Bag: hold the panel off until it shows.
     void BagExpectOpen(void);

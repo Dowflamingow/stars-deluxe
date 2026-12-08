@@ -970,6 +970,32 @@ namespace Screens
 
     // --- Bag ---
 
+    // The highlighted item's description, wrapped into `box` (small text); the last line that
+    // fits ends with "..." if it runs longer.
+    static void DrawBagDescription(Canvas &canvas, const Rect &box, const std::string &description, Color color)
+    {
+        if (description.empty() || box.h < 14)
+            return;
+        std::string text = description;
+        for (char &c : text) if (c == '\n' || c == '\r') c = ' ';
+        const s32 pitch = 14;
+        const s32 room = std::max<s32>(1, box.h / pitch);
+        std::vector<std::string> lines = Theme::WrapText(text, box.w, Theme::TextSize::Small, 16);
+        if ((s32)lines.size() > room)
+        {
+            lines.resize(room);
+            std::string &last = lines.back();
+            while (!last.empty() && Theme::MeasureText(last + "...", Theme::TextSize::Small) > box.w)
+                last.pop_back();
+            last += "...";
+        }
+        Theme::TextStyle body;
+        body.size = Theme::TextSize::Small;
+        body.color = color;
+        for (size_t i = 0; i < lines.size(); i++)
+            Theme::DrawText(canvas, lines[i], Rect{ box.x, box.y + (s32)i * pitch, box.w, 16 }, body);
+    }
+
     static void DrawModernBagDock(Canvas &canvas, const BattleMenu &menu, const BattleSnapshot &snap)
     {
         const Rect area = BagDock;
@@ -1066,7 +1092,18 @@ namespace Screens
                 CompactText(canvas, "No items here", Rect{ area.x + 8, listY + 6, area.w - 16, 15 }, Theme::WindowText, Align::Center);
         }
         const Rect foot = { area.x + 6, area.Bottom() - Theme::PromptHeight - 5, area.w - 12, Theme::PromptHeight + 2 };
-        if (!Notice(canvas, foot, Footer(menu)))
+        // Under the rows: the highlighted item's description, down to the prompts' line unless
+        // a note is up (A / B are the usual; the description is what's new here).
+        const bool note = !Footer(menu).empty();
+        const bool describe = !snap.bagPick && !snap.bagDescription.empty();
+        if (describe)
+        {
+            const s32 top = listY + BattleMenu::BagRows * 30 + 2;
+            canvas.FillRect(Rect{ area.x + 10, top - 1, area.w - 20, 1 }, Rgb(0xFF, 0xFF, 0xFF, 0x30));
+            DrawBagDescription(canvas, Rect{ area.x + 10, top + 3, area.w - 20, (note ? foot.y : area.Bottom() - 4) - top - 3 },
+                               snap.bagDescription, Rgb(0xD6, 0xDF, 0xEC));
+        }
+        if (!Notice(canvas, foot, Footer(menu)) && !describe)
             Prompts(canvas, foot.x, foot.y + 1, { { Theme::Button::A, snap.bagPick ? "Use on it" : "Use" }, { Theme::Button::B, "Back" } });
     }
 
@@ -1191,10 +1228,23 @@ namespace Screens
             if (snap.bagItemCount == 0)
                 Theme::DrawText(canvas, "No items in this pocket", Rect{ area.x + 8, listY + 4, area.w - 16, 19 },
                                 White(Theme::TextSize::Body, Align::Center));
+            else if (!snap.bagDescription.empty())
+            {
+                const s32 top = listY + BattleMenu::BagRows * Theme::RowPitch + 2;
+                // Down to the bottom edge: the prompts give way to it unless a note is up.
+                const s32 bottom = Footer(menu).empty() ? area.Bottom() - 6 : area.Bottom() - Theme::PromptHeight - 8;
+                const Rect box = { area.x + 8, top, area.w - 16, bottom - top };
+                if (modern)
+                    canvas.FillRoundRect(box, 8, Theme::SurfaceRaised);
+                else
+                    Theme::DrawWindow(canvas, box);
+                DrawBagDescription(canvas, Inset(box, 8, 2, 8, 0), snap.bagDescription, Theme::WindowText);
+            }
         }
 
         const Rect foot = { area.x + 8, area.Bottom() - Theme::PromptHeight - 6, area.w - 16, Theme::PromptHeight + 2 };
-        if (!Notice(canvas, foot, Footer(menu)))
+        const bool described = !snap.bagPick && snap.bagItemCount > 0 && !snap.bagDescription.empty();
+        if (!Notice(canvas, foot, Footer(menu)) && !described)
         {
             if (snap.bagPick)
                 Prompts(canvas, foot.x, foot.y + 1, { { Theme::Button::A, "Use on it" }, { Theme::Button::B, "Back" } });
@@ -1647,6 +1697,8 @@ namespace Screens
                 for (u8 i = 0; i < snap.bagItemCount; i++)
                     key += "|" + snap.bagItems[i].name + Format(" %u %u", snap.bagItems[i].id, snap.bagItems[i].count)
                            + (snap.bagItems[i].icon != nullptr ? " i" : "");
+            if (m_page == BattlePage::Bag)
+                key += "|d" + snap.bagDescription;
             break;
         case BattlePage::Target:
             key += m_spread || snap.spread ? "|spread" : "|single";

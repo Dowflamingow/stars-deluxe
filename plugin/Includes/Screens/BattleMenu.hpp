@@ -199,6 +199,8 @@ namespace Screens
         u8 bagPageIndex = 0xFF;
         bool bagPick = false;
         u8 bagPickCursor = 0xFF;
+        // The highlighted item's description (the field Bag's, Screens/Bag.hpp); empty until read.
+        std::string bagDescription;
         // A caught Pokémon would have nowhere to go: six in the party and
         // every PC box full. The game's Use button does nothing for a ball
         // then (no message either), so the Bag refuses balls itself.
@@ -372,8 +374,8 @@ namespace Screens
         // "battle-ui: page moves, cursor 1 of 4, ..." for the log.
         std::string Status(const BattleSnapshot &snap) const;
 
-        // Bag rows shown at once.
-        static const u8 BagRows = 5;
+        // Bag rows shown at once (four: the highlighted item's description goes under them).
+        static const u8 BagRows = 4;
 
     private:
         enum class Goal : u8

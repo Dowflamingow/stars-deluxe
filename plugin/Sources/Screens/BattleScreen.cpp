@@ -1975,7 +1975,13 @@ namespace OneScreen
                 if (i < s_snap.bagItemCount)
                     s_snap.bagItems[i].icon = BagItemIcon(s_snap.bagItems[i].id);
             }
+            // The highlighted item's description (tester, beta.10: the battle Bag said nothing
+            // about what an item does).
+            const u8 at = s_menu.BagCursor();
+            s_snap.bagDescription = at < s_snap.bagItemCount ? BagItemDescription(s_snap.bagItems[at].id) : std::string();
         }
+        else
+            s_snap.bagDescription.clear();
         if (before == Screens::BattlePage::Command && s_menu.Page() != before && beforeFrames < 120)
             log.push_back(Utils::Format("battle-ui: the game's command menu went after %lu frames", beforeFrames));
 
