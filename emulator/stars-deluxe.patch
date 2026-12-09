@@ -60295,10 +60295,10 @@ index 7aeb4bf..afdc18f 100644
      <enum>QAction::AboutRole</enum>
 diff --git a/src/citra_qt/stars_overlay.cpp b/src/citra_qt/stars_overlay.cpp
 new file mode 100644
-index 0000000..026d823
+index 0000000..27c7e20
 --- /dev/null
 +++ b/src/citra_qt/stars_overlay.cpp
-@@ -0,0 +1,1944 @@
+@@ -0,0 +1,1947 @@
 +// Copyright Citra Emulator Project / Azahar Emulator Project
 +// Licensed under GPLv2 or any later version
 +// Refer to the license.txt file included.
@@ -62198,21 +62198,24 @@ index 0000000..026d823
 +    const QColor colour = Colour(U32(c, at + 12)), outline = Colour(U32(c, at + 16));
 +    static const float d8[8][2] = {{-0.6f, 0}, {0.6f, 0}, {0, -0.6f}, {0, 0.6f},
 +                                   {-0.6f, -0.6f}, {0.6f, 0.6f}, {-0.6f, 0.6f}, {0.6f, -0.6f}};
-+    if (font == FONT_GAME && game_font->ready && (font_byte & FONT_FIT)) {
++    // Drawn with Nunito rather than the game font: its 15x19 bitmap glyphs, upscaled to the
++    // display, show bumps on curves and diagonals. Set to true for the game font again.
++    const bool use_game_font = false;
++    if (font == FONT_GAME && use_game_font && (font_byte & FONT_FIT)) {
 +        if (outline.alpha() != 0)
 +            for (auto& o : d8)
 +                game_font->DrawShrink(p, string, visible, x + o[0], y + o[1], w, h, display_scale, outline);
 +        if (game_font->DrawShrink(p, string, visible, x, y, w, h, display_scale, colour))
 +            return;
 +    }
-+    if (font == FONT_GAME && game_font->ready) {
++    if (font == FONT_GAME && use_game_font) {
 +        if (outline.alpha() != 0)
 +            for (auto& o : d8)
 +                game_font->Draw(p, string, visible, x + o[0], y + o[1], h, display_scale, outline);
 +        if (game_font->Draw(p, string, visible, x, y, h, display_scale, colour))
 +            return;
 +    }
-+    if (font != FONT_GAME && game_font->ready && !count_to) {
++    if (font != FONT_GAME && use_game_font && !count_to) {
 +        if (game_font->DrawFit(p, string, visible, x, y, w, h, display_scale, colour))
 +            return;
 +    }
@@ -62226,15 +62229,15 @@ index 0000000..026d823
 +    const qreal natural = fm.horizontalAdvance(all);
 +    qreal k = 1.0;
 +    if (natural > 0 && !count_to)
-+        k = std::clamp(w / natural, 0.6, 1.25);
++        k = std::min<qreal>(1.0, w / natural);   // never stretched: shrunk evenly when too wide
 +    const qreal drawn = natural * k;
 +    const qreal left = (font_byte & FONT_LEFT) ? x : (font_byte & FONT_RIGHT) ? x + w - drawn : x + (w - drawn) / 2;
-+    const qreal baseline = y + (h - (fm.ascent() + fm.descent())) / 2 + fm.ascent();
++    const qreal baseline = y + (h - (fm.ascent() + fm.descent()) * k) / 2 + fm.ascent() * k;
 +    QPainterPath path;
 +    path.addText(0, 0, qf, shown);
 +    p.save();
 +    p.translate(left, baseline);
-+    p.scale(k, 1.0);
++    p.scale(k, k);
 +    if (outline.alpha() != 0) {
 +        QPen pen(outline, 2.0 / k);
 +        pen.setJoinStyle(Qt::RoundJoin);
