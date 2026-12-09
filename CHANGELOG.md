@@ -6,6 +6,22 @@ All notable changes to Stars Deluxe, one section per release
 
 ## [Unreleased]
 
+## [0.1.0-beta.14]
+
+### Fixed
+- Battles: a move could be picked on its own the moment Fight was chosen (Kichou, PC with a
+  controller). Since beta.12 a button pressed while the move list is still loading is kept until
+  the list is ready, so it isn't lost on slower PCs. But a kept press was never thrown away when
+  you left the battle menu, so it could carry into a later turn or the next battle. A kept press
+  now only counts for the Fight press it came after.
+- Title screen: the Continue card showed "Pokédex 999" on a new save that has no Pokédex yet
+  (Dept Cenk). That was the game's placeholder from a row it hides; the card now hides it too.
+  The card's labels now come from the game, so they're in the game's language ("Spielzeit" on a
+  German game) instead of always English.
+- Battles: after Transform, the HD move list kept showing only "Transform" instead of the moves
+  your Pokémon copied (Kichou, Ditto into Furfrou). It now shows the moves the game offers in
+  battle, so Transform, Imposter and Mimic show the copied moves with their 5 PP.
+
 ## [0.1.0-beta.13]
 
 ### Changed

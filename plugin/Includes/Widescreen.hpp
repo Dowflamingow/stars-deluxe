@@ -152,6 +152,7 @@ namespace OneScreen
     struct TitleMenu
     {
         std::string player, place, dex, hours, minutes, rows[3];
+        std::string dexLabel, timeLabel;   // the game's own labels (its language), e.g. "Pokédex:"
         float cursorY = 0;
         bool cursorFresh = false;
     };

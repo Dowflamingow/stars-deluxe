@@ -71,6 +71,8 @@ namespace OneScreen
         // Move list (menu == Moves): per move its type and effectiveness
         // against the target, as the list shows them.
         u8  moveType[4] = {}, moveEffect[4] = {};
+        u16 listedMoves[4] = {};   // the game's own move list (Moves menu): what it offers now
+        u32 listAddress = 0;
         // Bag: the open pocket's items (the game's own copy, in its order;
         // up to 64), "Which Pokémon do you want to use this item on?" and
         // its cursor (a slot of the battle party), and the item an item's
@@ -87,7 +89,8 @@ namespace OneScreen
     };
 
     BattleState ReadBattle(u32 sceneManager);
-    std::string EditFoeMovesForTest(u32 sceneManager, const u16 *moves);
+    std::string EditFoeMovesForTest(u32 sceneManager, const u16 *moves, u32 client = 1);
+    std::string MoveListDumpForTest(u32 sceneManager);
 
     // Move name from the move-name file (118) the battle's WordSet loaded,
     // UTF-8; empty if it is not there or does not check out.

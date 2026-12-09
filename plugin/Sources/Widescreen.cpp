@@ -221,11 +221,14 @@ namespace OneScreen
     // The title menu (Continue / Mystery Gift / Live Competition): the report card's texts
     // under Button_Report > Main, the two buttons' TextBox_00 under Button_00 / Button_01, and
     // the cursor's height (Cur_Main). Slots: 0 player name, 1 place, 2 Pokédex count, 3 hours,
-    // 4 minutes, 5 "Continue", 6 first button, 7 second button.
+    // 4 minutes, 5 "Continue", 6 first button, 7 second button, 8 the Pokédex label, 9 the play
+    // time label. The Pokédex count is kept only while the game shows it: a save without the
+    // Pokédex yet keeps the layout's placeholder "999" in a hidden pane (Dept Cenk, beta.13).
     static std::string Utf8(const u16 *text, unsigned max);
-    static constexpr int TitleSlots = 8, TitleChars = 40;
+    static constexpr int TitleSlots = 10, TitleChars = 40;
     static u16 s_titleText[TitleSlots][TitleChars];
     static volatile u32 s_titleSeen[TitleSlots] = {};
+    static volatile bool s_titleShown[TitleSlots] = {};
     static volatile float s_titleCursorY = 0;
     static volatile u32 s_titleCursorSeen = 0;
 
@@ -241,10 +244,15 @@ namespace OneScreen
             std::memcpy(copy, s_titleText[i], sizeof(copy));
             copy[TitleChars - 1] = 0;
             std::string *dst[TitleSlots] = { &out.player, &out.place, &out.dex, &out.hours, &out.minutes,
-                                             &out.rows[0], &out.rows[1], &out.rows[2] };
+                                             &out.rows[0], &out.rows[1], &out.rows[2], &out.dexLabel, &out.timeLabel };
+            if ((i == 2 || i == 8) && !s_titleShown[i])
+                continue;
             *dst[i] = Utf8(copy, TitleChars);
             any = true;
         }
+        // No Pokédex count is ever above the National Dex (807); anything more is the placeholder.
+        if (!out.dex.empty() && std::atoi(out.dex.c_str()) > 807)
+            out.dex.clear();
         out.cursorY = s_titleCursorY;
         out.cursorFresh = now - s_titleCursorSeen <= 3;
         return any;
@@ -2571,6 +2579,8 @@ namespace OneScreen
                     if (std::memcmp(name, "Text_PlayerName", 16) == 0) slot = 0;
                     else if (std::memcmp(name, "Text_PlaceName", 15) == 0) slot = 1;
                     else if (std::memcmp(name, "Text_ZukanNumb", 15) == 0) slot = 2;
+                    else if (std::memcmp(name, "Text_Zukan", 11) == 0) slot = 8;
+                    else if (std::memcmp(name, "Text_PlayTime", 14) == 0) slot = 9;
                     else if (grandOk && std::memcmp(name, "TextBox_00", 11) == 0 && std::memcmp(up2, "Button_00", 10) == 0) slot = 6;
                     else if (grandOk && std::memcmp(name, "TextBox_00", 11) == 0 && std::memcmp(up2, "Button_01", 10) == 0) slot = 7;
                 }
@@ -2588,6 +2598,7 @@ namespace OneScreen
                     {
                         std::memcpy(s_titleText[slot], (const void *)text, 2 * TitleChars - 2);
                         s_titleText[slot][TitleChars - 1] = 0;
+                        s_titleShown[slot] = (pane[PaneFlags] & 1) != 0 && pane[0x46] > 0;
                         s_titleSeen[slot] = s_tick;
                     }
                 }

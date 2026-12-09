@@ -889,6 +889,13 @@ namespace CTRPluginFramework
             const u16 mv[4] = { (u16)f1, (u16)f2, (u16)f3, (u16)f4 };
             WriteLog(OneScreen::EditFoeMovesForTest(s_game->offsets.sceneManager, mv), false);
         }
+        else if (unsigned f1 = 0, f2 = 0, f3 = 0, f4 = 0; std::sscanf(line.c_str(), "mymoves %u %u %u %u", &f1, &f2, &f3, &f4) == 4)
+        {
+            const u16 mv[4] = { (u16)f1, (u16)f2, (u16)f3, (u16)f4 };   // test only, Mac instance
+            WriteLog(OneScreen::EditFoeMovesForTest(s_game->offsets.sceneManager, mv, 0), false);
+        }
+        else if (line == "movelist")
+            WriteLog(OneScreen::MoveListDumpForTest(s_game->offsets.sceneManager), false);
         else if (std::sscanf(line.c_str(), "partyhp %u %u", &a, &b) == 2)
             WriteLog(OneScreen::EditPartyHpForTest(s_game->offsets.sceneManager, a, (u16)b), false);
         else if (std::sscanf(line.c_str(), "partyitem %u %u", &a, &b) == 2)

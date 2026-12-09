@@ -205,6 +205,7 @@ namespace OneScreen
                     if (font != s_hadFont) { s_hadFont = font; s_menuDirty = true; }
                     if (cursor != s_menuCursor || now.player != s_menu.player || now.place != s_menu.place
                         || now.hours != s_menu.hours || now.minutes != s_menu.minutes || now.dex != s_menu.dex
+                        || now.dexLabel != s_menu.dexLabel || now.timeLabel != s_menu.timeLabel
                         || now.rows[1] != s_menu.rows[1] || now.rows[2] != s_menu.rows[2] || now.rows[0] != s_menu.rows[0])
                     {
                         s_menu = now;
@@ -263,6 +264,14 @@ namespace OneScreen
     {
         size_t a = t.find_first_not_of(' '), b = t.find_last_not_of(' ');
         return a == std::string::npos ? std::string() : t.substr(a, b - a + 1);
+    }
+    // A game label without its colon ("Pok\xC3\xA9dex:", "Temps de jeu :"), or the fallback.
+    static std::string Label(const std::string &game, const char *fallback)
+    {
+        std::string t = Trim(game);
+        while (!t.empty() && (t.back() == ':' || t.back() == ' ')) t.pop_back();
+        if (t.size() >= 3 && t.compare(t.size() - 3, 3, "\xEF\xBC\x9A") == 0) t = Trim(t.substr(0, t.size() - 3));  // full-width colon
+        return t.empty() ? std::string(fallback) : t;
     }
 
     // A glass panel in the title's palette: deep navy to violet, a thin light edge.
@@ -333,11 +342,19 @@ namespace OneScreen
             value.color = T::WindowText;
             value.align = UI::Align::Right;
             value.fit = loose;
-            const s32 kx = card.x + 152, vx = card.x + 200, vw = card.Right() - 14 - vx;
-            T::DrawText(canvas, "Pok\xC3\xA9" "dex", UI::Rect{ kx, card.y + 13, 52, 14 }, key);
-            T::DrawText(canvas, Trim(m.dex), UI::Rect{ vx, card.y + 13, vw, 14 }, value);
-            T::DrawText(canvas, "Time", UI::Rect{ kx, card.y + 32, 52, 14 }, key);
-            T::DrawText(canvas, Trim(m.hours) + ":" + Trim(m.minutes), UI::Rect{ vx, card.y + 32, vw, 14 }, value);
+            // The labels in the game's own words (its language); the values right-aligned after
+            // them. No Pokédex yet (a new save): only the play time, centred on the card.
+            key.fit = true;
+            const s32 kx = card.x + 152, vw = 36, vx = card.Right() - 14 - vw, kw = vx - 4 - kx;
+            const bool dex = !Trim(m.dex).empty();
+            const s32 timeY = dex ? card.y + 32 : card.y + 22;
+            if (dex)
+            {
+                T::DrawText(canvas, Label(m.dexLabel, "Pok\xC3\xA9" "dex"), UI::Rect{ kx, card.y + 13, kw, 14 }, key);
+                T::DrawText(canvas, Trim(m.dex), UI::Rect{ vx, card.y + 13, vw, 14 }, value);
+            }
+            T::DrawText(canvas, Label(m.timeLabel, "Time"), UI::Rect{ kx, timeY, kw, 14 }, key);
+            T::DrawText(canvas, Trim(m.hours) + ":" + Trim(m.minutes), UI::Rect{ vx, timeY, vw, 14 }, value);
             if (s_menuCursor == 0)
                 Selected(canvas, card, 12);
             y += 58 + 8;

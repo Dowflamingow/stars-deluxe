@@ -393,6 +393,12 @@ namespace Screens
         m_zBackPending = false;
         if (page != BattlePage::Command)
             m_peek = BattlePage::Hidden;
+        // A key kept for the move list belongs to that one Fight press: leaving the command and
+        // move pages drops it. (This was checked only on those pages, so it never ran: a kept A
+        // survived the turn or the battle and picked a move the moment Fight was next chosen.
+        // Kichou, PC with a controller, beta.13.)
+        if (page != BattlePage::Command && page != BattlePage::Moves)
+            m_peekHeld = 0;
         if (page == BattlePage::Hidden && m_pending && (m_page == BattlePage::Moves || m_page == BattlePage::Command
                                                         || m_page == BattlePage::Target))
             m_sentHold = 60;
@@ -969,7 +975,9 @@ namespace Screens
                 m_peekHeld = pressed & heldKeys;
                 m_peekHeldAge = 0;
             }
-            else if (m_peekHeld != 0 && (m_page != BattlePage::Command && m_page != BattlePage::Moves))
+            // A key of the player's own on the game's list wins over a kept one (it was a press
+            // they repeated because the first seemed lost).
+            else if (m_peekHeld != 0 && m_page == BattlePage::Moves && (pressed & heldKeys))
                 m_peekHeld = 0;
             else if (m_peekHeld != 0 && ++m_peekHeldAge > 120)
                 m_peekHeld = 0;
@@ -1123,6 +1131,8 @@ namespace Screens
                         {
                             m_peek = BattlePage::Moves;
                             m_peekCursor = m_lastMove < snap.moveCount ? m_lastMove : 0;
+                            m_peekHeld = 0;   // only keys pressed after this Fight press are kept
+                            m_peekHeldAge = 0;
                         }
                         else if (m_cursor == (u8)BattleCommand::Bag && m_bagCached && UI::Record::HostActive())
                         {

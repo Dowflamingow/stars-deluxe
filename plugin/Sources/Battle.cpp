@@ -132,9 +132,14 @@ namespace OneScreen
         for (u32 k = 0; k < 5 && mon.status == 0; k++)
             if ((Read8(address + 0x28 + k * 8) & 7) != 0)
                 mon.status = (u8)(k + 1);
+        // Each slot holds the Pokemon's own move (+0) and the move it has in this battle (+6):
+        // Transform and Mimic change only the second (Ditto showed only "Transform" after it had
+        // become Furfrou: Kichou, beta.13; seen on the Mac: +6 held the foe's moves at 5 PP, as
+        // the game's own list). The battle moves are used whenever the first slot has one.
+        const u32 at = Read16(address + MonMoves + 6) != 0 ? 6 : 0;
         for (u32 i = 0; i < 4; i++)
         {
-            const u32 move = address + MonMoves + i * MoveStride;
+            const u32 move = address + MonMoves + i * MoveStride + at;
             mon.moves[i] = Read16(move);
             mon.pp[i] = Read8(move + 2);
             mon.maxPp[i] = Read8(move + 3);
@@ -144,12 +149,12 @@ namespace OneScreen
 
     // Test only (`foemoves A B C D`): the wild foe's moves in battle (each foe record of
     // client 1), full PP. Teleport (100) makes it flee (BUG-HUNT C4), status moves test B5.
-    std::string EditFoeMovesForTest(u32 sceneManager, const u16 *moves)
+    std::string EditFoeMovesForTest(u32 sceneManager, const u16 *moves, u32 client)
     {
         // Test only (BUG-HUNT C4: a foe that flees with Teleport). The record read here is one
         // of two copies of each battler: the engine decides from another one (found 7 Dec in the
         // battle heap, same move block), so every copy of the foe's move block is patched. Each
-        // slot (0x0E) holds the current move (+0: id, pp, max) and the original one (+6).
+        // slot (0x0E) holds the Pokemon's own move (+0: id, pp, max) and its move in this battle (+6).
         const BattleState state = ReadBattle(sceneManager);
         if (!state.valid)
             return "foemoves: not in a battle";
@@ -157,7 +162,7 @@ namespace OneScreen
         int records = 0, copies = 0;
         for (u32 r = 0; r < 6; r++)
         {
-            const BattleMon &m = state.clients[1][r];
+            const BattleMon &m = state.clients[client & 1][r];
             if (m.address == 0 || m.species == 0)
                 continue;
             u8 block[BlockLen];
@@ -190,6 +195,42 @@ namespace OneScreen
         }
         return Utils::Format("foemoves: %d foe(s), %d cop%s set to %u %u %u %u", records, copies, copies == 1 ? "y" : "ies",
                              moves[0], moves[1], moves[2], moves[3]);
+    }
+
+    // Test only (`movelist`): the game's move list entries raw, our record's move block, and every
+    // heap copy of the record's original moves (+6 of each slot) with its current moves.
+    std::string MoveListDumpForTest(u32 sceneManager)
+    {
+        const BattleState state = ReadBattle(sceneManager);
+        if (!state.valid) return "movelist: not in a battle";
+        std::string out = Utils::Format("movelist: menu %d list %08X count %u", (int)state.menu, state.listAddress, state.listCount);
+        for (u32 i = 0; i < 4 && state.listAddress && i < state.listCount; i++)
+        {
+            out += Utils::Format("\n  entry %u:", i);
+            for (u32 b = 0; b < ListStride; b++) out += Utils::Format(" %02X", Read8(state.listAddress + ListFirst + i * ListStride + b));
+        }
+        const BattleMon &m = state.player;
+        out += Utils::Format("\n  record %08X species %u:", m.address, m.species);
+        for (u32 b = 0; b < 4 * MoveStride; b++) out += Utils::Format(" %02X", Read8(m.address + MonMoves + b));
+        // Heap copies that share the record's original moves (slot +6).
+        const u32 HeapStart = 0x30000000, HeapEnd = 0x30080000;
+        u8 orig[6]; for (u32 b = 0; b < 6; b++) orig[b] = Read8(m.address + MonMoves + 6 + b);
+        int shown = 0;
+        static u8 chunk[0x1000 + 64];
+        for (u32 base = HeapStart; base < HeapEnd && shown < 6; base += 0x1000)
+        {
+            if (!Process::CheckAddress(base, MEMPERM_READ) || !Process::CheckAddress(base + 0x1000 + 63, MEMPERM_READ)) continue;
+            std::memcpy(chunk, reinterpret_cast<const void *>(base), 0x1000 + 64);
+            for (u32 off = 0; off < 0x1000 && shown < 6; off += 2)
+                if (std::memcmp(chunk + off, orig, 6) == 0 && base + off - 6 != m.address + MonMoves)
+                {
+                    const u32 at = base + off - 6;
+                    out += Utils::Format("\n  copy %08X:", at);
+                    for (u32 b = 0; b < 4 * MoveStride; b++) out += Utils::Format(" %02X", Read8(at + b));
+                    shown++;
+                }
+        }
+        return out;
     }
 
     BattleState ReadBattle(u32 sceneManager)
@@ -300,12 +341,14 @@ namespace OneScreen
         {
             state.menu = BattleMenu::Moves;
             state.listCount = Read8(top + ListCount);
+            state.listAddress = top;
             state.cursor = Read8(top + ListCursor);
             u16 listed[4] = {};
             for (u32 i = 0; i < 4 && i < state.listCount; i++)
             {
                 const u32 entry = top + ListFirst + i * ListStride;
                 listed[i] = Read16(entry);
+                state.listedMoves[i] = listed[i];
                 state.moveEffect[i] = Read8(entry + 2);
                 state.moveType[i] = Read8(entry + 0x15);
             }
