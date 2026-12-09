@@ -12,6 +12,8 @@
 #include "UI/ScreenBuffer.hpp"
 #include "UI/Theme.hpp"
 #include "Widescreen.hpp"
+#include "Buttons.hpp"
+#include "Cursor.hpp"
 
 namespace OneScreen
 {
@@ -62,6 +64,81 @@ namespace OneScreen
     // The quantity counter is up ("How many would you like?"): the message waits on it.
     bool ShopCounterUp(void) { return s_now.on && !s_now.amount.empty(); }
 
+    // Taps / clicks on the HD shop (phones, Mac, Windows; host flag 8). Clicks did nothing here
+    // (PuggyPup, Windows beta.11): the game's own list is on its hidden bottom screen, so the
+    // tap is kept from the game and turned into its keys, as on the field's lists. A tap on a
+    // row moves the cursor there, a tap on the chosen row buys it (A); just above or below the
+    // rows scrolls one. On the counter: its up / down marks change the amount, the rest is A.
+    // A question over the shop (Yes / No) is the field list's (FieldChoice.cpp).
+    static bool s_takesTaps = false;
+    bool ShopTakesTaps(void) { return s_takesTaps; }
+    static void ShopTaps(const Shop &s, bool question)
+    {
+        static bool s_was = false;
+        static int s_moves = 0;
+        static bool s_pressA = false;
+        static u32 s_wait = 0, s_after = 0;
+        const bool take = s.on && !question && UI::Record::HostTapsOnPicture();
+        if (take) s_after = 12;
+        else if (s_after > 0) s_after--;
+        s_takesTaps = take;
+        CursorHideTouch(8192, take || s_after > 0);
+        if (s_wait > 0) { s_wait--; return; }
+        if (s_moves != 0 && take)
+        {
+            ButtonsPress(s_moves > 0 ? (u32)Key::DPadDown : (u32)Key::DPadUp, 3);
+            s_moves += s_moves > 0 ? -1 : 1;
+            s_wait = 6;
+            return;
+        }
+        if (s_pressA && take)
+        {
+            ButtonsPress(Key::A, 3);
+            s_pressA = false;
+            s_wait = 6;
+            return;
+        }
+        s_moves = 0;
+        s_pressA = false;
+        u32 tx = 0, ty = 0;
+        const bool touching = CaptureRealTouch(tx, ty);
+        const bool began = touching && !s_was;
+        s_was = touching;
+        if (!take || !began)
+            return;
+        float fx, fy;
+        TouchToLayer(tx, ty, fx, fy);
+        const s32 x = (s32)fx, y = (s32)fy;
+        if (!s.amount.empty())
+        {
+            const UI::Rect box = { CounterArea.x, CounterArea.y, CounterArea.w, 46 };
+            if (x < box.x || x >= box.Right() || y < box.y || y >= box.Bottom())
+                return;
+            if (x < box.x + 40)
+                s_moves = y < box.y + box.h / 2 ? -1 : 1;     // up adds one: the game's Up
+            else
+                s_pressA = true;
+            if (s_moves != 0)
+            {
+                ButtonsPress(s_moves < 0 ? (u32)Key::DPadUp : (u32)Key::DPadDown, 3);
+                s_moves = 0;
+                s_wait = 6;
+            }
+            return;
+        }
+        if (x < ListArea.x || x >= ListArea.Right() || y < ListArea.y || y >= ListArea.Bottom() || s.cursor < 0)
+            return;
+        const s32 rowsTop = ListArea.y + HeaderH + 4, n = (s32)s.names.size();
+        const s32 rowsBottom = rowsTop + n * RowPitch;
+        if (y < rowsTop) { if (s.above || s.cursor > 0) s_moves = -1; return; }
+        if (y >= rowsBottom) { if (s.below) s_moves = 1; return; }
+        const int row = (int)((y - rowsTop) / RowPitch);
+        if (row < 0 || row >= n)
+            return;
+        s_moves = row - s.cursor;
+        s_pressA = row == s.cursor;
+    }
+
     void ShopUpdate(const std::string &scene)
     {
         const bool host = UI::Record::HostActive() && scene == SceneField;
@@ -105,6 +182,9 @@ namespace OneScreen
             s_dirty = true;
             s_lock.Unlock();
         }
+        std::vector<std::string> labels;
+        int choice = -1;
+        ShopTaps(now, now.on && FieldChoices(labels, choice) && !labels.empty());
         if (now.on != s_hidden)
         {
             SetShopHidden(now.on);
@@ -181,13 +261,27 @@ namespace OneScreen
     static void DrawDescription(UI::Canvas &canvas, const Shop &s)
     {
         T::DrawSolidSurface(canvas, DescArea, 14);
-        const std::vector<std::string> lines = Wrap(s.description, DescArea.w - 32, 3);
+        // Up to four lines (a TM's text runs to four: "...only in a hailstorm." was cut after
+        // three, PuggyPup, beta.11); a fifth tightens the lines, past that "...".
+        std::string all = s.description;
+        for (char &c : all) if (c == '\n' || c == '\r') c = ' ';
+        const s32 width = DescArea.w - 28;
+        std::vector<std::string> lines = Wrap(all, width, 16);
+        if (lines.size() > 5)
+        {
+            lines.resize(5);
+            std::string &last = lines.back();
+            while (!last.empty() && T::MeasureText(last + "...", T::TextSize::Small) > width)
+                last.pop_back();
+            last += "...";
+        }
+        const s32 pitch = lines.size() <= 3 ? 15 : lines.size() == 4 ? 14 : 12;
         T::TextStyle text;
         text.size = T::TextSize::Small;
         text.color = T::WindowText;
-        const s32 top = DescArea.y + (DescArea.h - (s32)lines.size() * 15) / 2 - 1;
+        const s32 top = DescArea.y + (DescArea.h - (s32)lines.size() * pitch) / 2 - 1;
         for (size_t i = 0; i < lines.size(); i++)
-            T::DrawText(canvas, lines[i], UI::Rect{ DescArea.x + 16, top + (s32)i * 15, DescArea.w - 32, 16 }, text);
+            T::DrawText(canvas, lines[i], UI::Rect{ DescArea.x + 14, top + (s32)i * pitch, width, 16 }, text);
     }
 
     static void DrawCounter(UI::Canvas &canvas, const Shop &s)

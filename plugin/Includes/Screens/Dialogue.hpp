@@ -35,6 +35,7 @@ namespace OneScreen
     // The Poké Mart's buy and sell list, in HD.
     void ShopUpdate(const std::string &scene);                    // plugin thread
     bool ShopCounterUp(void);                                     // plugin thread
+    bool ShopTakesTaps(void);                                     // the HD shop list takes taps
     bool ShopOnScreen(const CTRPluginFramework::Screen &screen);  // OSD callback
     // The clothing shops (scene Kisekae), in HD beside the try-on model.
     void KisekaeUpdate(const std::string &scene);                    // plugin thread

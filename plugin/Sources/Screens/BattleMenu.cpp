@@ -956,6 +956,25 @@ namespace Screens
         out.capture = true;
         out.keys = BattleMenuKeys | (m_page == BattlePage::Moves ? BattleKeys::L | BattleKeys::R : 0);
 
+        // The move list is drawn (peeked) as soon as Fight is chosen, but the game's own list comes
+        // up a moment later; a key pressed on the drawn list meanwhile was dropped, so a move took
+        // two presses of A on a slower PC (tester, Windows beta.10). The latest such key is kept
+        // and applied once the game's list is up.
+        {
+            const u32 heldKeys = BattleKeys::A | BattleKeys::B | BattleKeys::Up | BattleKeys::Down
+                                 | BattleKeys::Left | BattleKeys::Right;
+            if (m_page == BattlePage::Command && Peeking() && m_peek == BattlePage::Moves
+                && (m_queued != nullptr || m_pending || snap.actionRunning) && (pressed & heldKeys))
+            {
+                m_peekHeld = pressed & heldKeys;
+                m_peekHeldAge = 0;
+            }
+            else if (m_peekHeld != 0 && (m_page != BattlePage::Command && m_page != BattlePage::Moves))
+                m_peekHeld = 0;
+            else if (m_peekHeld != 0 && ++m_peekHeldAge > 120)
+                m_peekHeld = 0;
+        }
+
         if (m_page == BattlePage::Moves && m_zMode && !snap.actionRunning && !snap.zSlots
             && snap.power == BattlePower::Z && (m_zBackPending || m_queued == nullptr)) {
             m_zMode = false;
@@ -981,6 +1000,11 @@ namespace Screens
         }
         if (snap.actionRunning || m_pending)
             return out;
+        if (m_peekHeld != 0 && m_page == BattlePage::Moves && m_queued == nullptr)
+        {
+            pressed |= m_peekHeld;
+            m_peekHeld = 0;
+        }
 
         // The game's Z list, opened by hand on the bottom screen (without the host). With the
         // host drawing the Z list only opens through R (m_powerSent): the gold-bar probe gave a

@@ -59531,6 +59531,31 @@ index c5d5899..a36cf86 100644
 +    <color name="ic_launcher_background">#363370</color>
  </resources>
 \ No newline at end of file
+diff --git a/src/android/app/src/main/res/values/integers.xml b/src/android/app/src/main/res/values/integers.xml
+index 5843e67..2d89586 100644
+--- a/src/android/app/src/main/res/values/integers.xml
++++ b/src/android/app/src/main/res/values/integers.xml
+@@ -12,7 +12,8 @@
+     <integer name="N3DS_BUTTON_Y_X">810</integer>
+     <integer name="N3DS_BUTTON_Y_Y">620</integer>
+     <integer name="N3DS_BUTTON_UP_X">15</integer>
+-    <integer name="N3DS_BUTTON_UP_Y">470</integer>
++    <!-- Stars Deluxe: the D-pad higher, to make room for the stick above the HD battle plate. -->
++    <integer name="N3DS_BUTTON_UP_Y">230</integer>
+     <integer name="N3DS_TRIGGER_L_X">13</integer>
+     <integer name="N3DS_TRIGGER_L_Y">0</integer>
+     <integer name="N3DS_BUTTON_ZL_X">13</integer>
+@@ -24,7 +25,9 @@
+     <integer name="N3DS_STICK_C_X">740</integer>
+     <integer name="N3DS_STICK_C_Y">770</integer>
+     <integer name="N3DS_STICK_MAIN_X">100</integer>
+-    <integer name="N3DS_STICK_MAIN_Y">670</integer>
++    <!-- Stars Deluxe: the stick ends above the HD battle plate at the bottom left (Zadamuza,
++         beta.9: the plate covered it at 670). -->
++    <integer name="N3DS_STICK_MAIN_Y">500</integer>
+     <integer name="N3DS_BUTTON_SELECT_X">470</integer>
+     <integer name="N3DS_BUTTON_SELECT_Y">850</integer>
+     <integer name="N3DS_BUTTON_START_X">550</integer>
 diff --git a/src/android/app/src/main/res/values/stars_styles.xml b/src/android/app/src/main/res/values/stars_styles.xml
 new file mode 100644
 index 0000000..fb865c8
@@ -63796,7 +63821,7 @@ index 98d4f30..8dabcbd 100644
  
  void Keyboard::PressKey(int key_code) {
 diff --git a/src/video_core/custom_textures/custom_tex_manager.cpp b/src/video_core/custom_textures/custom_tex_manager.cpp
-index 93a4ecf..0cb46e5 100644
+index 93a4ecf..559be5b 100644
 --- a/src/video_core/custom_textures/custom_tex_manager.cpp
 +++ b/src/video_core/custom_textures/custom_tex_manager.cpp
 @@ -2,6 +2,10 @@
@@ -63810,7 +63835,7 @@ index 93a4ecf..0cb46e5 100644
  #include <json.hpp>
  #include "common/file_util.h"
  #include "common/literals.h"
-@@ -287,6 +291,242 @@ void CustomTexManager::DumpTexture(const SurfaceParams& params, u32 level, std::
+@@ -287,6 +291,245 @@ void CustomTexManager::DumpTexture(const SurfaceParams& params, u32 level, std::
      dumped_textures.insert(data_hash);
  }
  
@@ -63872,7 +63897,7 @@ index 93a4ecf..0cb46e5 100644
 +constexpr RecolorPass SlowpokeSkin{
 +    {{150, 94, 184}, {198, 129, 238}, {222, 170, 248}}, .06f, .26f, .3f, 1.f, 315.f, 350.f, true};
 +
-+constexpr std::array<RecolorRule, 18> BuiltinRecolors{{
++constexpr std::array<RecolorRule, 19> BuiltinRecolors{{
 +    // Onix (shiny-only colour textures)
 +    {0x271BC2A5C76CAC0DULL, 128, 256, {CrystalBody, CrystalBody}, 1, LookCrystal},
 +    {0x5059265ACB61C95BULL, 256, 256, {CrystalBody, CrystalBody}, 1, LookCrystal},
@@ -63880,6 +63905,9 @@ index 93a4ecf..0cb46e5 100644
 +    {0x3B191845B7A7F871ULL, 128, 128, {CrystalLids, CrystalWhites}, 2, LookCrystal},
 +    // Steelix (shiny-only colour textures: gold -> the same crystal ramp)
 +    {0x0B0E9C415342EA81ULL, 128, 256, {CrystalBody, CrystalBody}, 1, LookCrystal},
++    // The same head/jaw sheet as the game loads it for battles and the Summary (7k pixels differ,
++    // so it hashes apart; without it the head plate stayed gold, owner 8 Dec).
++    {0x949BD287B5E842CEULL, 128, 256, {CrystalBody, CrystalBody}, 1, LookCrystal},
 +    {0x83068368AD839DA0ULL, 256, 256, {CrystalBody, CrystalBody}, 1, LookCrystal},
 +    {0x907BEC3419E34FCEULL, 256, 256, {CrystalBody, CrystalBody}, 1, LookCrystal},
 +    {0x482C358E9E2EA8BBULL, 128, 128, {CrystalGoldFrames, CrystalWhites}, 2, LookCrystal},
@@ -64225,28 +64253,3 @@ index de747c2..648be45 100644
      if (auto* texture = material->textures[u32(MapType::Normal)]) {
          upload(Type::Custom, texture);
      }
-diff --git a/src/android/app/src/main/res/values/integers.xml b/src/android/app/src/main/res/values/integers.xml
-index 5843e67..2d89586 100644
---- a/src/android/app/src/main/res/values/integers.xml
-+++ b/src/android/app/src/main/res/values/integers.xml
-@@ -12,7 +12,8 @@
-     <integer name="N3DS_BUTTON_Y_X">810</integer>
-     <integer name="N3DS_BUTTON_Y_Y">620</integer>
-     <integer name="N3DS_BUTTON_UP_X">15</integer>
--    <integer name="N3DS_BUTTON_UP_Y">470</integer>
-+    <!-- Stars Deluxe: the D-pad higher, to make room for the stick above the HD battle plate. -->
-+    <integer name="N3DS_BUTTON_UP_Y">230</integer>
-     <integer name="N3DS_TRIGGER_L_X">13</integer>
-     <integer name="N3DS_TRIGGER_L_Y">0</integer>
-     <integer name="N3DS_BUTTON_ZL_X">13</integer>
-@@ -24,7 +25,9 @@
-     <integer name="N3DS_STICK_C_X">740</integer>
-     <integer name="N3DS_STICK_C_Y">770</integer>
-     <integer name="N3DS_STICK_MAIN_X">100</integer>
--    <integer name="N3DS_STICK_MAIN_Y">670</integer>
-+    <!-- Stars Deluxe: the stick ends above the HD battle plate at the bottom left (Zadamuza,
-+         beta.9: the plate covered it at 670). -->
-+    <integer name="N3DS_STICK_MAIN_Y">500</integer>
-     <integer name="N3DS_BUTTON_SELECT_X">470</integer>
-     <integer name="N3DS_BUTTON_SELECT_Y">850</integer>
-     <integer name="N3DS_BUTTON_START_X">550</integer>

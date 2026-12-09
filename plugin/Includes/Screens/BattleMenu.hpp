@@ -437,6 +437,8 @@ namespace Screens
         u8 m_bagCachePocket = 0, m_bagCacheCount = 0;
         BattleBagItem m_bagCacheItems[64];
         u8 m_peekCursor = 0;
+        u32 m_peekHeld = 0;            // a key pressed on the peeked move list before the game's was up
+        u32 m_peekHeldAge = 0;
         u8 m_lastMove = 0;             // the game's move list opens on the last move used
         u8 m_moveTarget = TargetUnknown; // the chosen move's target kind
         bool m_turnSent = false;       // a move, item or switch went since the last turn played

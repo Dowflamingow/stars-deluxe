@@ -270,7 +270,7 @@ namespace OneScreen
     static constexpr UI::Rect CaughtArea = { 8, 8, 196, 76 };
     static std::string s_plateKey;
     static bool s_platesDirty = false;
-    static bool s_panesHidden = false;
+    static int s_panesHidden = 0;           // 0 none, 1 the plates, 2 a Royal's message plate only
     // The game's battle message, shown as a strip above the bottom edge (its own window
     // is hidden with the plates).
     static std::string s_msg[2], s_drawMsg[2];
@@ -1412,12 +1412,20 @@ namespace OneScreen
             s_drawLock.Unlock();
             s_plateKey = key;
         }
-        if (on != s_panesHidden)
+        // A Battle Royal keeps the game's own four corner HP bars (no HD foe plates there): only
+        // its message plate is hidden. Hiding the plates' gauges too left those bars empty, a
+        // frame with no HP in it (tester, Android beta.10).
+        const int hideSet = !on ? 0 : s_royalHud ? 2 : 1;
+        if (hideSet != s_panesHidden)
         {
             // The four battler plates (singles use RT and LB), their backs, and the ball rows.
             static const char *const names[] = { "HP_", "BG_HP_", "Ball_", "StarPlate_", "Gauge_0", "Gauge_Exp", "Plt_Msg" };
-            SetHiddenPanes(names, on ? 7 : 0);
-            s_panesHidden = on;
+            static const char *const royal[] = { "Plt_Msg" };
+            if (hideSet == 2)
+                SetHiddenPanes(royal, 1);
+            else
+                SetHiddenPanes(names, hideSet == 1 ? 7 : 0);
+            s_panesHidden = hideSet;
         }
     }
 

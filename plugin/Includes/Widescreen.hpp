@@ -66,6 +66,7 @@ namespace OneScreen
     void SetHiddenPanes(const char *const *names, unsigned count, unsigned group = 0);
     // The field dialogue window's lines and speaker, if it is showing now.
     bool FieldDialogueLines(std::string &line1, std::string &line2, std::string &name);
+    bool SurfResultShown(void);     // Mantine Surf's score card is on the top screen
     // Stars Deluxe: the place-name banner's text while it is up; hiding the game's own.
     bool PlaceBannerLines(std::string &line1, std::string &line2);
     void SetPlaceBannerHidden(bool hide);

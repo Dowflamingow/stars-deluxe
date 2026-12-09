@@ -6,6 +6,23 @@ All notable changes to Stars Deluxe, one section per release
 
 ## [Unreleased]
 
+## [0.1.0-beta.12]
+
+### Fixed
+- Battle: pressing A on the move list before the game's own list was ready was lost, so a move
+  took A twice. The press is now kept until the list is ready.
+- Battle Royal: the corner HP bars showed empty. Only the message plate is hidden there now.
+- Shops: clicking or tapping the HD shop list did nothing. A click on an item moves the cursor
+  there, a click on the chosen item buys it, the counter's up / down marks change the amount, and
+  the shop's Yes / No take clicks too.
+- Shops: long item descriptions (a TM's) were cut off after three lines. Four lines now fit,
+  and longer text is shortened with "...".
+- Mantine Surf: the corner Move List covered the score card's total. It now steps aside while
+  the score card is shown and comes back for the next ride.
+- Crystal shiny Steelix: the big head and jaw plate stayed gold in battle and on the Summary
+  page. The game loads that part from a second copy of the texture, which is now turned to
+  crystal too.
+
 ## [0.1.0-beta.11]
 
 Fixes for beta.10 reports from testers. Installs over beta.10; your saves stay.

@@ -158,8 +158,9 @@ namespace OneScreen
             s_lock.Unlock();
         }
         // Field lists, and the catch / evolution questions (same list; tester: the nickname Yes / No
-        // took no taps).
-        ChoiceTaps(UI::Record::HostActive() && (buttons || (host && scene == SceneField)) && !now.labels.empty() && !now.shop, now.cursor,
+        // took no taps). In the shop too: its Yes / No under the money (clicks did nothing there,
+        // PuggyPup, Windows beta.11).
+        ChoiceTaps(UI::Record::HostActive() && (buttons || (host && scene == SceneField)) && !now.labels.empty(), now.cursor,
                    (int)now.labels.size());
         const bool hide = host || grace;     // the game's own list stays hidden through the gap
         if (hide != s_hidden)

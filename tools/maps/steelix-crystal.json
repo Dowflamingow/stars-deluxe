@@ -28,6 +28,34 @@
   "_note": "shiny Steelix colour map: gold -> the same crystal ice-blue ramp as Crystal Onix (dark edges, plates, light speckles). Black (unused/mouth) untouched."
  },
  {
+  "name": "tex1_128x256_949BD287B5E842CE_1_mip0.png",
+  "op": "recolor",
+  "stops": [
+   [
+    45,
+    120,
+    172
+   ],
+   [
+    128,
+    196,
+    228
+   ],
+   [
+    214,
+    244,
+    253
+   ]
+  ],
+  "mask": {
+   "val": [
+    0.12,
+    1
+   ]
+  },
+  "_note": "the same head/jaw sheet as battles and the Summary load it (hashes apart from 0B0E9C41...); without it the head plate stayed gold (owner, 8 Dec)."
+ },
+ {
   "name": "tex1_256x256_83068368AD839DA0_1_mip0.png",
   "op": "recolor",
   "stops": [

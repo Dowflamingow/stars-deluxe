@@ -83,6 +83,7 @@ namespace OneScreen
     static bool PlaceBannerOnScreen(const CTRPluginFramework::Screen &) { return false; }
     static bool NoticeOnScreen(const CTRPluginFramework::Screen &) { return false; }
     static bool FieldDialogueLines(std::string &, std::string &, std::string &) { return false; }
+    static bool SurfResultShown(void) { return false; }
     static bool DexSearchOnScreen(const CTRPluginFramework::Screen &) { return false; }
     static bool FieldChoiceOnScreen(const CTRPluginFramework::Screen &) { return false; }
     static bool ShopOnScreen(const CTRPluginFramework::Screen &) { return false; }

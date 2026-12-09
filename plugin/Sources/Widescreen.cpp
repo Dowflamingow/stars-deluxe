@@ -106,6 +106,7 @@ namespace OneScreen
     static volatile float s_msgY[2] = {};
     static volatile float s_talkY[2] = {};
     static volatile u32 s_tick = 1;
+    static volatile u32 s_surfResultSeen = 0;   // Mantine Surf's score card, last drawn
 
     // The field's dialogue window (root Pos_TalkWindow): TextMsg_00 / TextMsg_01 are its
     // two lines, Text_Name the speaker. Index 0, 1: lines; 2: the name.
@@ -1185,6 +1186,11 @@ namespace OneScreen
         return !line1.empty();
     }
 
+    bool SurfResultShown(void)
+    {
+        return s_surfResultSeen != 0 && s_tick - s_surfResultSeen <= 6;
+    }
+
     bool FieldChoices(std::vector<std::string> &labels, int &cursor)
     {
         const u32 now = s_tick;
@@ -1703,6 +1709,15 @@ namespace OneScreen
                 }
                 s_seenCount = s_seenCount + 1;
             }
+        }
+        // Mantine Surf's score card (the "panes" dump on the Mac, 8 Dec): the corner window
+        // steps aside while it shows (it hid the total, PuggyPup, Windows beta.11).
+        if (pane[PaneName] == 's' && std::memcmp(pane + PaneName, "surf_result_00", 15) == 0
+            && (pane[PaneFlags] & 1) && pane[0x46] != 0)
+        {
+            const u8 *parent = reinterpret_cast<const u8 *>(*reinterpret_cast<const u32 *>(pane + 0xC));
+            if (parent == nullptr || (Process::CheckAddress((u32)parent + PaneFlags, MEMPERM_READ) && (parent[PaneFlags] & 1)))
+                s_surfResultSeen = s_tick;
         }
         // The message window: its alpha at its own visit (before any hiding below), and
         // the two lines from TextBox_01 / TextBox_02 beneath it.

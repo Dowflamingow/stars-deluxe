@@ -758,7 +758,10 @@ namespace OneScreen
             // Nor under an HD battle page: the game's screen showed through the move list's
             // gaps (Spanish tester, beta.8, with the small panel on).
             const bool covered = s_mode == PanelMode::Panel && s_battleCovered;
-            u8 shown = s_blackBottom >= 2 || talk || covered ? (u8)PanelMode::Off : (u8)s_mode;
+            // Nor over Mantine Surf's score card: the corner window hid the total (PuggyPup,
+            // Windows beta.11). It comes back for the next ride.
+            const bool surfScore = s_mode == PanelMode::Panel && SurfResultShown();
+            u8 shown = s_blackBottom >= 2 || talk || covered || surfScore ? (u8)PanelMode::Off : (u8)s_mode;
             // Full-size game screens that are the whole activity (Pokémon Refresh, the Photo
             // Album, the Town Map, the field map, Festival Plaza): centred (3), not at the right
             // edge like the large pages that sit beside the game's own picture (owner, 29 Nov).
