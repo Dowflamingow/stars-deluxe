@@ -2034,14 +2034,19 @@ namespace OneScreen
                     s_treeCurSeen = s_tick;
                 }
             }
-            // Screen transitions (the field's camera cuts and doors: a layout with cross_fade, the
-            // fade_anime_* full-screen fades and the wipe shapes) drew at the 3DS's width: the 2D
-            // space is wider in widescreen, so for a moment the screen's sides showed the new view
-            // while the middle held the old one (a dark band at the edges, owner's-save playtest,
-            // 29 Nov). The full-screen ones are stretched to the whole width.
+            // Screen transitions (the field's camera cuts and doors: the fade_anime_* full-screen
+            // fades and the wipe shapes) drew at the 3DS's width: the 2D space is wider in
+            // widescreen, so for a moment the screen's sides showed the new view while the middle
+            // held the old one (a dark band at the edges, owner's-save playtest, 29 Nov). The
+            // full-screen ones are stretched to the whole width.
+            // Not the door/camera-cut still (cross_fade > cross_texture, the game's copy of the last
+            // frame): it already covers the whole screen. Stretching the group and the copy inside
+            // it made the picture 14% too wide for the moment a door opened, until the wipe
+            // (Thruma0212 on Windows, 8 Dec; measured on the Thor: 1.140, then 1.000 without).
+            const bool crossStill = parentOk && std::memcmp(up, "cross_fade", 11) == 0;
             if (parentOk && s_aspect != 0.0f && std::memcmp(up, "RootPane", 9) == 0
                 && *reinterpret_cast<const float *>(parent + 0x3C) == 400.f
-                && (std::memcmp(name, "cross_fade", 11) == 0 || std::memcmp(name, "fade_anime_", 11) == 0
+                && (std::memcmp(name, "fade_anime_", 11) == 0
                     // Also any other full-screen plate at the layout's root (400 x 240 at 0,0): on
                     // Route 1 by Kukui's lab a camera spot lays a dimming plate (BG_White4x4_00, alpha
                     // 120) and an effect root over the field, which left the 13 px at each edge
@@ -2057,7 +2062,7 @@ namespace OneScreen
             // intro's video call: intro_bg, intro_bg_00..02 under the null group "All"; Mac testers on
             // alpha.1 saw the game's 3D scene and grey at the edges). Only the plate is stretched,
             // not the group, so the call window and its buttons keep their shape.
-            if (grandOk && s_aspect != 0.0f && std::memcmp(up2, "RootPane", 9) == 0
+            if (grandOk && s_aspect != 0.0f && !crossStill && std::memcmp(up2, "RootPane", 9) == 0
                 && *reinterpret_cast<const float *>(grand + 0x3C) == 400.f
                 // the group: a null pane ("All", 0 x 0) or itself full-screen, at the centre
                 && ((*reinterpret_cast<const float *>(parent + 0x3C) == 400.f && *reinterpret_cast<const float *>(parent + 0x40) == 240.f)

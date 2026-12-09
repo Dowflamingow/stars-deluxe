@@ -44114,10 +44114,10 @@ index 327717e..2e821a0 100644
          Log.info("Device Model - ${Build.MODEL}")
          if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R) {
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index b72ed24..6fdb00d 100644
+index b72ed24..1694d7e 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-@@ -98,6 +98,21 @@ object NativeLibrary {
+@@ -98,6 +98,24 @@ object NativeLibrary {
       * @param pressed To identify if the touch held down or released.
       * @return true if the pointer is within the touchscreen
       */
@@ -44130,6 +44130,9 @@ index b72ed24..6fdb00d 100644
 +    /** Stars Deluxe: bytes of emulated memory (images the display lists refer to by address). */
 +    external fun starsReadMemory(address: Int, size: Int): ByteArray?
 +
++    /** Stars Deluxe: the bottom-screen panel as laid out (x, y, width, height in surface pixels; zeros with none). */
++    external fun starsPanelRect(): IntArray
++
 +    /**
 +     * Stars Deluxe: the game's audio level (0..1) while the title theme plays (never saved).
 +     * Returns the user's volume setting (0 when muted), which the title theme follows.
@@ -44139,7 +44142,7 @@ index b72ed24..6fdb00d 100644
      external fun onTouchEvent(xAxis: Float, yAxis: Float, pressed: Boolean): Boolean
  
      /**
-@@ -675,6 +690,16 @@ object NativeLibrary {
+@@ -675,6 +693,16 @@ object NativeLibrary {
       */
      external fun logDeviceInfo()
  
@@ -44156,7 +44159,7 @@ index b72ed24..6fdb00d 100644
      enum class CompressStatus(val value: Int) {
          SUCCESS(0),
          COMPRESS_UNSUPPORTED(1),
-@@ -791,6 +816,13 @@ object NativeLibrary {
+@@ -791,6 +819,13 @@ object NativeLibrary {
          val pathSegment = uri.lastPathSegment ?: return ""
          val virtualPath = pathSegment.substringAfter(":")
  
@@ -44170,7 +44173,7 @@ index b72ed24..6fdb00d 100644
          if (pathSegment.startsWith("primary:")) { // Path is located in primary storage
              val primaryStoragePath = Environment.getExternalStorageDirectory().absolutePath
              android.util.Log.v(
-@@ -799,7 +831,9 @@ object NativeLibrary {
+@@ -799,7 +834,9 @@ object NativeLibrary {
              )
              return primaryStoragePath + dirSep + virtualPath
          } else if (uriString // Path is likely located in the /Download folder
@@ -45343,10 +45346,10 @@ index 0000000..32491a0
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsOverlayView.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsOverlayView.kt
 new file mode 100644
-index 0000000..c3eb742
+index 0000000..ad4be05
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsOverlayView.kt
-@@ -0,0 +1,1280 @@
+@@ -0,0 +1,1279 @@
 +// Copyright Citra Emulator Project / Azahar Emulator Project
 +// Licensed under GPLv2 or any later version
 +// Refer to the license.txt file included.
@@ -46043,14 +46046,13 @@ index 0000000..c3eb742
 +     */
 +    private fun drawCursor(canvas: Canvas) {
 +        if (panel == 0) return
-+        val w = width
-+        val h = height
-+        val large = panel == 2 || panel == 3
-+        val bh = if (large) h * 4 / 5 else h * 4 / 9
-+        val bw = bh * 4 / 3
-+        val margin = h / 27
-+        val bx = if (panel == 3) (w - bw) / 2 else w - bw - margin   // as jni/native.cpp
-+        val by = if (large) margin else h - bh - margin
++        // Where jni/native.cpp put it: inside the picture's own rectangle, not the whole view.
++        val rect = NativeLibrary.starsPanelRect()
++        if (rect.size < 4 || rect[2] <= 0 || rect[3] <= 0) return
++        val bx = rect[0]
++        val by = rect[1]
++        val bw = rect[2]
++        val bh = rect[3]
 +        // A frame, so the panel reads as a window over the game: the HD screens' navy rim with
 +        // their thin light edge and a soft shadow (it was black and cream, the last old-style
 +        // frame on screen).
@@ -48173,21 +48175,22 @@ index f405d32..d30b1f3 100644
  private:
      std::unique_ptr<INIReader> android_config;
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index fd52ce0..b599e6a 100644
+index fd52ce0..7b45154 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
-@@ -3,6 +3,10 @@
+@@ -3,6 +3,11 @@
  // Refer to the license.txt file included.
  
  #include <algorithm>
 +#include <cmath>
 +#include <atomic>
 +#include <chrono>
++#include <optional>
 +#include <mutex>
  #include <codecvt>
  #include <thread>
  #include <dlfcn.h>
-@@ -35,6 +39,11 @@
+@@ -35,9 +40,15 @@
  #include "common/scope_exit.h"
  #include "common/settings.h"
  #include "common/string_util.h"
@@ -48199,7 +48202,11 @@ index fd52ce0..b599e6a 100644
  #include "core/core.h"
  #include "core/frontend/applets/default_applets.h"
  #include "core/frontend/camera/factory.h"
-@@ -69,6 +78,7 @@
++#include "core/frontend/framebuffer_layout.h"
+ #include "core/hle/service/am/am.h"
+ #include "core/hle/service/fs/archive.h"
+ #include "core/hle/service/nfc/nfc.h"
+@@ -69,6 +80,7 @@
  #include "jni/input_manager.h"
  #include "jni/ndk_motion.h"
  #include "multiplayer.h"
@@ -48207,13 +48214,16 @@ index fd52ce0..b599e6a 100644
  #include "video_core/debug_utils/debug_utils.h"
  #include "video_core/gpu.h"
  #include "video_core/renderer_base.h"
-@@ -419,8 +429,320 @@ void InitializeGpuDriver(const std::string& hook_lib_dir, const std::string& cus
+@@ -419,8 +431,370 @@ void InitializeGpuDriver(const std::string& hook_lib_dir, const std::string& cus
  #endif
  }
  
 +// Stars Deluxe: the game's bottom (touch) screen is on a second display (set from Kotlin's
 +// SecondaryDisplay); host flag 8 tells the plugin when it isn't.
 +static std::atomic<bool> g_stars_second_screen{false};
++// Stars Deluxe: the bottom-screen panel's rectangle in surface pixels (x, y, w, h; all 0 with no
++// panel), as apply_panel lays it out, so StarsOverlayView frames the same spot.
++static std::array<std::atomic<s32>, 4> g_stars_panel_rect{};
 +
 +// Stars Deluxe: the picture follows the plugin's [display] aspect in usum-onescreen.ini, as the
 +// Windows build does. 16:9 (the default) is the 16:9 picture, with bars at the sides of a wider
@@ -48353,17 +48363,24 @@ index fd52ce0..b599e6a 100644
 +    static constexpr u32 header_size = 32;
 +    static constexpr u32 panel_offset = 24;
 +    static u8 applied_panel = 0xFF;
++    static Settings::AspectRatio applied_ratio = Settings::AspectRatio::Default;
 +    static constexpr u32 host_flags_offset = 12;
 +    static constexpr u32 max_block = 32 + 16 * 32768;
 +    static VAddr found = 0;
 +    static u32 block_size = 0;
 +    static u32 calls_until_scan = 0;
 +    static std::vector<u8> block;
++    // Since when a running game has shown no plugin block (no plugin: Ultra Moon, another game,
++    // or the plugin failed to load). The app shows only the top screen until the plugin asks for
++    // more, so after a while the real bottom screen comes up as the corner panel; otherwise the
++    // New Game name keyboard and the touch menus stay out of sight (Zeo, Android, 9 Dec).
++    static std::optional<std::chrono::steady_clock::time_point> no_block_since;
 +
 +    Core::System& system{Core::System::GetInstance()};
 +    if (!system.IsPoweredOn()) {
 +        found = 0;
 +        applied_panel = 0xFF;
++        no_block_since.reset();
 +        g_stars_sent_aspect = -1.0f;
 +        return nullptr;
 +    }
@@ -48391,6 +48408,59 @@ index fd52ce0..b599e6a 100644
 +        }
 +        const u32 size = header_size + slots * slot_bytes;
 +        return size <= max_block && memory.IsValidVirtualAddress(*process, addr + size - 1) ? size : 0;
++    };
++
++    // The plugin's bottom-screen fallback: present the real bottom screen ourselves, at the
++    // renderer's resolution, as a corner panel (1) or large and centred (2), over a full top
++    // screen. StarsOverlayView uses the same rectangle for the touch cursor.
++    const auto apply_panel = [&](u8 panel) {
++        // The picture's shape is part of the applied state: when [display] aspect changes while a
++        // panel is up, the panel's layout is laid out again around the new picture.
++        const auto ratio = Settings::values.aspect_ratio.GetValue();
++        if ((panel == applied_panel && (panel == 0 || ratio == applied_ratio)) || !window) {
++            return;
++        }
++        applied_panel = panel;
++        applied_ratio = ratio;
++        const auto& layout = window->GetFramebufferLayout();
++        const u32 w = layout.width, h = layout.height;
++        if (panel == 0 || w == 0 || h == 0) {
++            Settings::values.layout_option = Settings::LayoutOption::SingleScreen;
++        } else {
++            // The top screen keeps the rectangle single-screen mode gives it (16:9 on a 20:9
++            // phone or a 4:3 handheld), as on desktop. It used to take the whole surface, so on
++            // any screen that is not 16:9 the picture stretched while a panel was up and
++            // snapped back when it went (Dimendoru, Dec).
++            const auto single = Layout::SingleFrameLayout(w, h, false, false).top_screen;
++            const bool fits = w >= h && single.right > single.left && single.bottom > single.top &&
++                              single.right <= w && single.bottom <= h;
++            const u32 tx = fits ? single.left : 0, ty = fits ? single.top : 0;
++            const u32 tw = fits ? single.right - single.left : w;
++            const u32 th = fits ? single.bottom - single.top : h;
++            // 3: the large page centred (Refresh, Album, maps, Plaza); 2 large at the right.
++            const bool large = panel == 2 || panel == 3;
++            const u32 bh = large ? th * 4 / 5 : th * 4 / 9;
++            const u32 bw = bh * 4 / 3;
++            const u32 margin = th / 27;
++            Settings::values.custom_top_x = static_cast<u16>(tx);
++            Settings::values.custom_top_y = static_cast<u16>(ty);
++            Settings::values.custom_top_width = static_cast<u16>(tw);
++            Settings::values.custom_top_height = static_cast<u16>(th);
++            Settings::values.custom_bottom_x =
++                static_cast<u16>(tx + (panel == 3 ? (tw - bw) / 2 : tw - bw - margin));   // Stars Deluxe: the large page at the right (centred, it covered the game's title) unless 3
++            Settings::values.custom_bottom_y =
++                static_cast<u16>(ty + (large ? margin : th - bh - margin));
++            Settings::values.custom_bottom_width = static_cast<u16>(bw);
++            Settings::values.custom_bottom_height = static_cast<u16>(bh);
++            Settings::values.custom_second_layer_opacity = 100;
++            Settings::values.layout_option = Settings::LayoutOption::CustomLayout;
++        }
++        const bool on = panel != 0 && w != 0 && h != 0;
++        g_stars_panel_rect[0] = on ? Settings::values.custom_bottom_x.GetValue() : 0;
++        g_stars_panel_rect[1] = on ? Settings::values.custom_bottom_y.GetValue() : 0;
++        g_stars_panel_rect[2] = on ? Settings::values.custom_bottom_width.GetValue() : 0;
++        g_stars_panel_rect[3] = on ? Settings::values.custom_bottom_height.GetValue() : 0;
++        system.GPU().Renderer().UpdateCurrentFramebufferLayout(AndroidUtils::IsPortraitMode());
 +    };
 +
 +    if (found != 0 && (block_size = probe(found)) == 0) {
@@ -48424,6 +48494,13 @@ index fd52ce0..b599e6a 100644
 +            }
 +        }
 +        if (found == 0) {
++            const auto now = std::chrono::steady_clock::now();
++            if (!no_block_since) {
++                no_block_since = now;
++            } else if (now - *no_block_since > std::chrono::seconds(30) &&
++                       !g_stars_second_screen.load()) {   // a second screen shows it already
++                apply_panel(1);
++            }
 +            return nullptr;
 +        }
 +    }
@@ -48456,37 +48533,8 @@ index fd52ce0..b599e6a 100644
 +    if (want_flags != host_flags) {
 +        memory.Write32(*process, found + host_flags_offset, want_flags);
 +    }
-+    // The plugin's bottom-screen fallback: present the real bottom screen ourselves, at the
-+    // renderer's resolution, as a corner panel (1) or large and centred (2), over a full top
-+    // screen. StarsOverlayView uses the same rectangle for the touch cursor.
-+    const u8 panel = block[panel_offset];
-+    if (panel != applied_panel && window) {
-+        applied_panel = panel;
-+        const auto& layout = window->GetFramebufferLayout();
-+        const u32 w = layout.width, h = layout.height;
-+        if (panel == 0 || w == 0 || h == 0) {
-+            Settings::values.layout_option = Settings::LayoutOption::SingleScreen;
-+        } else {
-+            // 3: the large page centred (Refresh, Album, maps, Plaza); 2 large at the right.
-+            const bool large = panel == 2 || panel == 3;
-+            const u32 bh = large ? h * 4 / 5 : h * 4 / 9;
-+            const u32 bw = bh * 4 / 3;
-+            const u32 margin = h / 27;
-+            Settings::values.custom_top_x = 0;
-+            Settings::values.custom_top_y = 0;
-+            Settings::values.custom_top_width = static_cast<u16>(w);
-+            Settings::values.custom_top_height = static_cast<u16>(h);
-+            Settings::values.custom_bottom_x =
-+                static_cast<u16>(panel == 3 ? (w - bw) / 2 : w - bw - margin);   // Stars Deluxe: the large page at the right (centred, it covered the game's title) unless 3
-+            Settings::values.custom_bottom_y =
-+                static_cast<u16>(large ? margin : h - bh - margin);
-+            Settings::values.custom_bottom_width = static_cast<u16>(bw);
-+            Settings::values.custom_bottom_height = static_cast<u16>(bh);
-+            Settings::values.custom_second_layer_opacity = 100;
-+            Settings::values.layout_option = Settings::LayoutOption::CustomLayout;
-+        }
-+        system.GPU().Renderer().UpdateCurrentFramebufferLayout(AndroidUtils::IsPortraitMode());
-+    }
++    no_block_since.reset();
++    apply_panel(block[panel_offset]);
 +    StarsFollowAspect(system, window.get());
 +
 +    jbyteArray result = env->NewByteArray(block_size);
@@ -48498,6 +48546,15 @@ index fd52ce0..b599e6a 100644
 +// Stars Deluxe title theme (overlay/StarsTitleMusic.kt): the game's own audio stays silent
 +// while the host plays its title music, through a gain applied in Settings::Volume(), so the
 +// saved volume is never changed. Answers with the user's volume for the music to follow.
++jintArray Java_org_citra_citra_1emu_NativeLibrary_starsPanelRect(JNIEnv* env,
++                                                                 [[maybe_unused]] jobject obj) {
++    const std::array<jint, 4> rect{g_stars_panel_rect[0].load(), g_stars_panel_rect[1].load(),
++                                   g_stars_panel_rect[2].load(), g_stars_panel_rect[3].load()};
++    jintArray result = env->NewIntArray(4);
++    env->SetIntArrayRegion(result, 0, 4, rect.data());
++    return result;
++}
++
 +jfloat Java_org_citra_citra_1emu_NativeLibrary_starsGameGain([[maybe_unused]] JNIEnv* env,
 +                                                            [[maybe_unused]] jobject obj, jfloat gain) {
 +    Settings::stars_game_gain = std::clamp(static_cast<float>(gain), 0.0f, 1.0f);
@@ -48528,7 +48585,7 @@ index fd52ce0..b599e6a 100644
  void Java_org_citra_citra_1emu_NativeLibrary_surfaceChanged(JNIEnv* env,
                                                              [[maybe_unused]] jobject obj,
                                                              jobject surf) {
-@@ -1238,6 +1560,33 @@ void Java_org_citra_citra_1emu_NativeLibrary_loadState([[maybe_unused]] JNIEnv*
+@@ -1238,6 +1612,33 @@ void Java_org_citra_citra_1emu_NativeLibrary_loadState([[maybe_unused]] JNIEnv*
      Core::System::GetInstance().SendSignal(Core::System::Signal::Load, slot);
  }
  
@@ -60238,10 +60295,10 @@ index 7aeb4bf..afdc18f 100644
      <enum>QAction::AboutRole</enum>
 diff --git a/src/citra_qt/stars_overlay.cpp b/src/citra_qt/stars_overlay.cpp
 new file mode 100644
-index 0000000..a3fa077
+index 0000000..026d823
 --- /dev/null
 +++ b/src/citra_qt/stars_overlay.cpp
-@@ -0,0 +1,1850 @@
+@@ -0,0 +1,1944 @@
 +// Copyright Citra Emulator Project / Azahar Emulator Project
 +// Licensed under GPLv2 or any later version
 +// Refer to the license.txt file included.
@@ -60260,6 +60317,7 @@ index 0000000..a3fa077
 +#include <mutex>
 +#include <regex>
 +#include <thread>
++#include <sstream>
 +#include <QCoreApplication>
 +#include <QCryptographicHash>
 +#include <QDir>
@@ -61103,6 +61161,32 @@ index 0000000..a3fa077
 +    if (++calls_until_shot_check >= 15) {
 +        calls_until_shot_check = 0;
 +        const std::string sdmc = FileUtil::GetUserPath(FileUtil::UserPath::SDMCDir);
++        // usum-rec.req: "FRAMES [SCALE [QUALITY]] DIR" records FRAMES frames as DIR/00000.jpg...
++        // (the picture at SCALE x the 3DS screen, the overlay on it), then writes DIR/done.txt.
++        if (rec_left == 0 && FileUtil::Exists(sdmc + "usum-rec.req")) {
++            std::string req;
++            FileUtil::ReadFileToString(true, sdmc + "usum-rec.req", req);
++            FileUtil::Delete(sdmc + "usum-rec.req");
++            std::istringstream in(req);
++            std::vector<std::string> words;
++            for (std::string w; in >> w;)
++                words.push_back(w);
++            if (words.size() >= 2) {
++                rec_clock = static_cast<double>(OverlayNow());   // before rec_left: the clock in use now
++                rec_dir = words.back();
++                rec_left = std::max(0, std::atoi(words[0].c_str()));
++                rec_scale = words.size() >= 3 ? std::clamp(std::atoi(words[1].c_str()), 1, 10) : 4;
++                rec_quality = words.size() >= 4 ? std::clamp(std::atoi(words[2].c_str()), 50, 100) : 92;
++                rec_index = 0;
++                rec_waiting = false;
++                QDir().mkpath(QString::fromStdString(rec_dir));
++                if (rec_left > 0) {
++                    system.frame_limiter.SetFrameAdvancing(true);
++                    LOG_INFO(Frontend, "Stars Deluxe: recording {} frames at {}x to {}", rec_left,
++                             rec_scale, rec_dir);
++                }
++            }
++        }
 +        if (FileUtil::Exists(sdmc + "usum-overlay.req")) {
 +            FileUtil::Delete(sdmc + "usum-overlay.req");
 +            // STARS_SHOT_WIDTH (e.g. 1920): the overlay at that width and the picture at 6x, for
@@ -61155,6 +61239,73 @@ index 0000000..a3fa077
 +    Poll(block);
 +    UpdateBootCover(true);
 +    UpdateTitleMusic();
++    if (rec_left > 0)
++        RecordStep();
++}
++
++qint64 StarsOverlay::OverlayNow() const {
++    // While recording, the overlay's animations (fades, typed text) follow the recorded frames,
++    // 60 a second, not the wall clock; afterwards the clock carries on from there.
++    if (rec_left > 0)
++        return static_cast<qint64>(rec_clock);
++    return clock.elapsed() + time_offset;
++}
++
++void StarsOverlay::RecordStep() {
++    if (rec_waiting) {
++        // The frame's picture arrives from the render thread once that frame has been drawn; the
++        // emulation then waits at the frame limiter, so the block read this tick is that frame's.
++        const int ready = rec_ready->load();
++        if (ready == 0)
++            return;
++        rec_waiting = false;
++        QImage frame = rec_image.mirrored(false, ready == 2);
++        if (frame.format() != QImage::Format_RGB32)
++            frame = frame.convertToFormat(QImage::Format_RGB32);
++        // Only the top screen (the layout may add bands around it), the overlay laid over it.
++        const QRect top = rec_top.isValid() ? rec_top.intersected(frame.rect()) : frame.rect();
++        frame = frame.copy(top);
++        if (top_rect.width() > 0 && top_rect.height() > 0) {
++            QPainter p(&frame);
++            p.setRenderHint(QPainter::SmoothPixmapTransform);
++            p.setRenderHint(QPainter::Antialiasing);
++            p.setRenderHint(QPainter::TextAntialiasing);
++            p.scale(frame.width() / top_rect.width(), frame.height() / top_rect.height());
++            p.translate(-top_rect.topLeft());
++            PaintOverlay(p);
++        }
++        if (frame.width() > 1920)
++            frame = frame.scaled(1920, frame.height() * 1920 / frame.width(), Qt::IgnoreAspectRatio,
++                                 Qt::SmoothTransformation);
++        char name[32];
++        std::snprintf(name, sizeof(name), "/%05d.jpg", rec_index);
++        frame.save(QString::fromStdString(rec_dir + name), "JPG", rec_quality);
++        ++rec_index;
++        rec_clock += 1000.0 / 60.0;
++        if (--rec_left == 0) {
++            time_offset = static_cast<qint64>(rec_clock) - clock.elapsed();
++            system.frame_limiter.SetFrameAdvancing(false);
++            std::FILE* f = std::fopen((rec_dir + "/done.txt").c_str(), "w");
++            if (f) {
++                std::fprintf(f, "%d frames %dx%d\n", rec_index, frame.width(), frame.height());
++                std::fclose(f);
++            }
++            LOG_INFO(Frontend, "Stars Deluxe: recording done, {} frames", rec_index);
++            return;
++        }
++    }
++    // Ask for the next frame's picture, then let exactly one frame run.
++    const auto layout{Layout::FrameLayoutFromResolutionScale(rec_scale, false)};
++    rec_image = QImage(QSize(layout.width, layout.height), QImage::Format_RGB32);
++    rec_top = QRect(static_cast<int>(layout.top_screen.left), static_cast<int>(layout.top_screen.top),
++                    static_cast<int>(layout.top_screen.GetWidth()),
++                    static_cast<int>(layout.top_screen.GetHeight()));
++    rec_ready->store(0);
++    auto ready = rec_ready;
++    system.GPU().Renderer().RequestScreenshot(
++        rec_image.bits(), [ready](bool invert_y) { ready->store(invert_y ? 2 : 1); }, layout);
++    rec_waiting = true;
++    system.frame_limiter.AdvanceFrame();
 +}
 +
 +// Boot cover (owner's playtest 28 Nov): the game's own boot picture, lens flares and logo showed
@@ -61162,7 +61313,7 @@ index 0000000..a3fa077
 +// first layer, the title scene is drawn here (no prompt; the title theme mutes the game), and the
 +// plugin's own title continues it without restarting. The same after a reset.
 +void StarsOverlay::UpdateBootCover(bool block_present) {
-+    const qint64 now = clock.elapsed();
++    const qint64 now = OverlayNow();
 +    // From the game's first picture: the render window is hidden while the shader cache loads.
 +    const bool running = system.IsPoweredOn() && render_window && render_window->isVisible();
 +    if (!running) {
@@ -61225,7 +61376,7 @@ index 0000000..a3fa077
 +        return;
 +    if (static_cast<int>(layers.size()) < slot_count)
 +        layers.resize(slot_count);
-+    const qint64 now = clock.elapsed();
++    const qint64 now = OverlayNow();
 +    bool changed = false;
 +    const int new_panel = b[24];
 +    reveal_per_second = RevealPerSecondFor(b[30] & 0x07);
@@ -61498,7 +61649,7 @@ index 0000000..a3fa077
 +
 +void StarsOverlay::PaintOverlay(QPainter& p) {
 +    p.setRenderHint(QPainter::Antialiasing);
-+    const qint64 now = clock.elapsed();
++    const qint64 now = OverlayNow();
 +    DrawPanelFrame(p, now);
 +    // The title scene takes the whole top screen; its layer is not drawn as a list.
 +    u32 title_flags = 0;
@@ -62094,10 +62245,10 @@ index 0000000..a3fa077
 +}
 diff --git a/src/citra_qt/stars_overlay.h b/src/citra_qt/stars_overlay.h
 new file mode 100644
-index 0000000..9c076c5
+index 0000000..0db5928
 --- /dev/null
 +++ b/src/citra_qt/stars_overlay.h
-@@ -0,0 +1,162 @@
+@@ -0,0 +1,175 @@
 +// Copyright Citra Emulator Project / Azahar Emulator Project
 +// Licensed under GPLv2 or any later version
 +// Refer to the license.txt file included.
@@ -62110,6 +62261,7 @@ index 0000000..9c076c5
 +#pragma once
 +
 +#include <array>
++#include <atomic>
 +#include <list>
 +#include <map>
 +#include <memory>
@@ -62234,6 +62386,18 @@ index 0000000..9c076c5
 +    u32 block_size = 0;
 +    int calls_until_scan = 0;
 +    int calls_until_shot_check = 0;
++    // Frame-stepped recording (test hook, usum-rec.req): the game is advanced one frame at a
++    // time and each frame is saved with the overlay drawn on it, so a recording never stutters.
++    qint64 OverlayNow() const;
++    void RecordStep();
++    int rec_left = 0, rec_index = 0, rec_scale = 4, rec_quality = 92;
++    bool rec_waiting = false;
++    std::string rec_dir;
++    double rec_clock = 0;
++    qint64 time_offset = 0;
++    QImage rec_image;
++    QRect rec_top;
++    std::shared_ptr<std::atomic<int>> rec_ready = std::make_shared<std::atomic<int>>(0);
 +    u8 applied_panel = 0xFF;
 +    u32 single_top_x = 0, single_top_y = 0, single_top_w = 0, single_top_h = 0;
 +
@@ -63477,7 +63641,7 @@ index db0b3de..bf52236 100644
  
  void RestoreGlobalState(bool is_powered_on) {
 diff --git a/src/common/settings.h b/src/common/settings.h
-index c83f322..543b73a 100644
+index c83f322..25a4447 100644
 --- a/src/common/settings.h
 +++ b/src/common/settings.h
 @@ -484,7 +484,7 @@ struct Values {
@@ -63518,7 +63682,7 @@ index c83f322..543b73a 100644
      SwitchableSetting<bool> async_presentation{true, Keys::async_presentation};
      SwitchableSetting<bool> use_hw_shader{true, Keys::use_hw_shader};
      SwitchableSetting<bool> use_disk_shader_cache{true, Keys::use_disk_shader_cache};
-@@ -548,11 +550,11 @@ struct Values {
+@@ -548,11 +550,17 @@ struct Values {
      SwitchableSetting<bool> use_display_refresh_rate_detection{
          true, Keys::use_display_refresh_rate_detection};
      Setting<bool> use_shader_jit{true, Keys::use_shader_jit};
@@ -63527,12 +63691,17 @@ index c83f322..543b73a 100644
      SwitchableSetting<bool> use_integer_scaling{false, Keys::use_integer_scaling};
      SwitchableSetting<double, true> frame_limit{100, 0, 1000, Keys::frame_limit};
      SwitchableSetting<double, true> turbo_limit{200, 0, 1000, Keys::turbo_limit};
--    SwitchableSetting<TextureFilter> texture_filter{TextureFilter::NoFilter, Keys::texture_filter};
++    // Stars Deluxe: xBRZ by default for sharper low-resolution textures, except on Windows, where
++    // it drew grass tiles over house floors on a tester's PC (beta.11, 8 Dec; None fixed it).
++#ifdef _WIN32
+     SwitchableSetting<TextureFilter> texture_filter{TextureFilter::NoFilter, Keys::texture_filter};
++#else
 +    SwitchableSetting<TextureFilter> texture_filter{TextureFilter::xBRZ, Keys::texture_filter};
++#endif
      SwitchableSetting<TextureSampling> texture_sampling{TextureSampling::GameControlled,
                                                          Keys::texture_sampling};
      SwitchableSetting<u16, true> delay_game_render_thread_us{0, 0, 65000,
-@@ -586,7 +588,7 @@ struct Values {
+@@ -586,7 +594,7 @@ struct Values {
      Setting<u16> custom_bottom_width{640, Keys::custom_bottom_width};
      Setting<u16> custom_bottom_height{480, Keys::custom_bottom_height};
      Setting<u16> custom_second_layer_opacity{100, Keys::custom_second_layer_opacity};
@@ -63541,7 +63710,7 @@ index c83f322..543b73a 100644
      SwitchableSetting<bool> screen_top_stretch{false, Keys::screen_top_stretch};
      Setting<u16> screen_top_leftright_padding{0, Keys::screen_top_leftright_padding};
      Setting<u16> screen_top_topbottom_padding{0, Keys::screen_top_topbottom_padding};
-@@ -689,6 +691,10 @@ void SetConfiguringGlobal(bool is_global);
+@@ -689,6 +697,10 @@ void SetConfiguringGlobal(bool is_global);
  
  float Volume();
  
@@ -63821,10 +63990,10 @@ index 98d4f30..8dabcbd 100644
  
  void Keyboard::PressKey(int key_code) {
 diff --git a/src/video_core/custom_textures/custom_tex_manager.cpp b/src/video_core/custom_textures/custom_tex_manager.cpp
-index 93a4ecf..559be5b 100644
+index 93a4ecf..a83d2d6 100644
 --- a/src/video_core/custom_textures/custom_tex_manager.cpp
 +++ b/src/video_core/custom_textures/custom_tex_manager.cpp
-@@ -2,6 +2,10 @@
+@@ -2,8 +2,13 @@
  // Licensed under GPLv2 or any later version
  // Refer to the license.txt file included.
  
@@ -63834,8 +64003,11 @@ index 93a4ecf..559be5b 100644
 +#include <atomic>
  #include <json.hpp>
  #include "common/file_util.h"
++#include "common/hash.h"
  #include "common/literals.h"
-@@ -287,6 +291,245 @@ void CustomTexManager::DumpTexture(const SurfaceParams& params, u32 level, std::
+ #include "common/memory_detect.h"
+ #include "common/microprofile.h"
+@@ -287,6 +292,235 @@ void CustomTexManager::DumpTexture(const SurfaceParams& params, u32 level, std::
      dumped_textures.insert(data_hash);
  }
  
@@ -63876,9 +64048,13 @@ index 93a4ecf..559be5b 100644
 +constexpr RecolorPass CrystalGoldFrames{{{50, 120, 170}, {110, 180, 220}, {190, 230, 248}}, 0.2f, 1.f, 0.15f, 1.f, 30.f, 70.f};
 +
 +// White shiny Gengar after hex (6hex): purple-grey skin to grey-white, the salmon eyes to pink-lilac,
-+// dark eye lines to plum; tongue, teeth and mouth stay. Recipe: tools/maps/gengar-white.json.
++// dark eye lines to plum; tongue and teeth stay, the mouth lines go a little darker. Recipe: tools/maps/gengar-white.json.
 +constexpr RecolorPass GengarSkin{{{96, 96, 96}, {223, 223, 223}, {236, 236, 236}}, 0.05f, 0.45f, 0.2f, 1.f, 200.f, 290.f, true};
-+constexpr RecolorPass GengarTeethBand{{{205, 205, 205}, {223, 223, 223}, {230, 230, 230}}, 0.f, 0.05f, 0.4f, 0.62f, 0.f, 360.f, true};
++// The grey band round the teeth (~128) and the gaps between the teeth (~148): a touch darker, so
++// the grin reads as a solid outline on the white skin. Runs before GengarSkin, which turns the
++// skin's shading grey too, so only the game's own greys are picked. (It used to lift them to
++// grey-white as hex has it; on the white body the grin all but vanished, owner 8 Dec.)
++constexpr RecolorPass GengarTeethLines{{{86, 86, 92}, {96, 96, 102}, {112, 112, 118}}, 0.f, 0.05f, 0.4f, 0.62f, 0.f, 360.f, true};
 +constexpr RecolorPass GengarLines{{{40, 20, 31}, {68, 35, 52}, {110, 70, 92}}, 0.05f, 0.45f, 0.08f, 0.33f, 200.f, 290.f, true};
 +constexpr RecolorPass GengarLids{{{96, 96, 96}, {223, 223, 223}, {236, 236, 236}}, 0.05f, 0.45f, 0.34f, 1.f, 200.f, 290.f, true};
 +constexpr RecolorPass GengarEyes{{{150, 96, 124}, {206, 152, 180}, {232, 186, 208}}, 0.2f, 0.9f, 0.3f, 1.f, 340.f, 40.f, true};
@@ -63912,7 +64088,7 @@ index 93a4ecf..559be5b 100644
 +    {0x907BEC3419E34FCEULL, 256, 256, {CrystalBody, CrystalBody}, 1, LookCrystal},
 +    {0x482C358E9E2EA8BBULL, 128, 128, {CrystalGoldFrames, CrystalWhites}, 2, LookCrystal},
 +    // Gengar (shiny-only colour textures, RGBA8)
-+    {0xA255F11492A6E2B7ULL, 128, 256, {GengarSkin, GengarTeethBand}, 2, LookWhiteGengar},
++    {0xA255F11492A6E2B7ULL, 128, 256, {GengarTeethLines, GengarSkin}, 2, LookWhiteGengar},
 +    {0xCDF530E0B1FAC33CULL, 128, 256, {GengarLines, GengarLids, GengarEyes}, 3, LookWhiteGengar},
 +    // Dragonite (shiny-only colour textures: head/mouth/wings, body/belly, the skin round the eyes)
 +    {0xC18E229F29D570FFULL, 256, 256, {DragoniteSkin}, 1, LookBlueDragonite},
@@ -64021,19 +64197,21 @@ index 93a4ecf..559be5b 100644
 +    return false;
 +}
 +
-+Material* CustomTexManager::GetBuiltinRecolor(const SurfaceParams& params,
-+                                              std::span<u8> upload_data, u64 new_hash) {
++const std::vector<u8>* CustomTexManager::GetBuiltinRecolor(const SurfaceParams& params,
++                                                          std::span<u8> upload_data) {
++    const u64 hash =
++        Common::ComputeHash64<Common::HashAlgo64::CityHash>(upload_data.data(), upload_data.size());
 +    const RecolorRule* rule = nullptr;
 +    for (const RecolorRule& r : BuiltinRecolors) {
-+        if (r.hash == new_hash && r.width == params.width && r.height == params.height) {
++        if (r.hash == hash && r.width == params.width && r.height == params.height) {
 +            rule = &r;
 +        }
 +    }
 +    if (!rule || !LookOn(rule->look)) {
 +        return nullptr;
 +    }
-+    if (const auto it = builtin_materials.find(new_hash); it != builtin_materials.end()) {
-+        return it->second.get();
++    if (const auto it = builtin_recolors.find(hash); it != builtin_recolors.end()) {
++        return &it->second;
 +    }
 +    const u32 width = params.width, height = params.height;
 +    std::vector<u8> rgba(width * height * 4);
@@ -64052,37 +64230,21 @@ index 93a4ecf..559be5b 100644
 +            rgba[i * 4 + c] = static_cast<u8>(std::clamp(rgb[i * 3 + c], 0.f, 255.f));
 +        }
 +    }
-+    auto texture = std::make_unique<CustomTexture>(image_interface);
-+    texture->path = fmt::format("builtin:{:016X}", new_hash);
-+    texture->width = width;
-+    texture->height = height;
-+    texture->hashes = {new_hash};
-+    texture->format = CustomPixelFormat::RGBA8;
-+    texture->file_format = CustomFileFormat::PNG;
-+    texture->type = MapType::Color;
-+    texture->data = std::move(rgba);
-+    auto material = std::make_unique<Material>();
-+    material->width = width;
-+    material->height = height;
-+    material->hash = new_hash;
-+    material->format = CustomPixelFormat::RGBA8;
-+    material->size = texture->data.size();
-+    material->textures = {};
-+    material->AddMapTexture(texture.get());
-+    material->state = DecodeState::Decoded;
-+    LOG_INFO(Render, "Stars Deluxe: recoloured texture {:016X} ({}x{}) built in", new_hash, width,
++    // Back to the game's own format: the upload then decodes it, upscales and filters it like the
++    // game's texture. (A custom texture at the game's 128x256 skipped all that: owner 8 Dec, White
++    // Gengar's eyes blocky and his grin broken up at close range.)
++    std::vector<u8> guest(upload_data.begin(), upload_data.end());
++    EncodeTexture(params, params.addr, params.end, rgba, guest, true);
++    LOG_INFO(Render, "Stars Deluxe: recoloured texture {:016X} ({}x{}) built in", hash, width,
 +             height);
-+    builtin_textures.push_back(std::move(texture));
-+    Material* const out = material.get();
-+    builtin_materials.emplace(new_hash, std::move(material));
-+    return out;
++    return &builtin_recolors.emplace(hash, std::move(guest)).first->second;
 +}
 +
  Material* CustomTexManager::GetMaterial(u64 data_hash) {
      const auto it = material_map.find(data_hash);
      if (it == material_map.end()) {
 diff --git a/src/video_core/custom_textures/custom_tex_manager.h b/src/video_core/custom_textures/custom_tex_manager.h
-index ba8a6b5..6ff183e 100644
+index ba8a6b5..412e41d 100644
 --- a/src/video_core/custom_textures/custom_tex_manager.h
 +++ b/src/video_core/custom_textures/custom_tex_manager.h
 @@ -24,6 +24,11 @@ namespace VideoCore {
@@ -64097,105 +64259,93 @@ index ba8a6b5..6ff183e 100644
  struct AsyncUpload {
      const Material* material;
      std::function<bool()> func;
-@@ -59,6 +64,15 @@ public:
+@@ -59,6 +64,17 @@ public:
      /// Decodes the textures in material to a consumable format and uploads it.
      bool Decode(Material* material, std::function<bool()>&& upload);
  
 +    /// Stars Deluxe: built-in recolours. A rule is a texture hash and a colour recipe (no image
-+    /// data ships): the game's own texture is decoded, recoloured in memory and uploaded as a
-+    /// custom texture. Cheap pre-check on size and format before hashing.
++    /// data ships): the game's own texture is decoded, recoloured in memory and encoded back to
++    /// the game's format, then uploaded like any game texture, so it is upscaled and filtered
++    /// (xBRZ) the same way. Cheap pre-check on size and format before hashing.
 +    static bool MayHaveBuiltinRecolor(const SurfaceParams& params);
 +
-+    /// The recoloured material for this texture (made once, kept), or nullptr without a rule.
-+    Material* GetBuiltinRecolor(const SurfaceParams& params, std::span<u8> upload_data,
-+                                u64 new_hash);
++    /// The recoloured texture in the game's own (tiled) format, made once and kept, or nullptr
++    /// when no rule applies.
++    const std::vector<u8>* GetBuiltinRecolor(const SurfaceParams& params,
++                                             std::span<u8> upload_data);
 +
      /// True when mipmap uploads should be skipped (legacy packs only)
      bool SkipMipmaps() const noexcept {
          return skip_mipmap;
-@@ -87,6 +101,8 @@ private:
+@@ -87,6 +103,7 @@ private:
      std::unordered_map<std::string, std::vector<u64>> path_to_hash_map;
      std::vector<std::unique_ptr<CustomTexture>> custom_textures;
      std::list<AsyncUpload> async_uploads;
-+    std::unordered_map<u64, std::unique_ptr<Material>> builtin_materials;
-+    std::vector<std::unique_ptr<CustomTexture>> builtin_textures;
++    std::unordered_map<u64, std::vector<u8>> builtin_recolors;
      std::unique_ptr<Common::ThreadWorker> workers;
      bool textures_loaded{false};
      bool async_custom_loading{true};
 diff --git a/src/video_core/rasterizer_cache/rasterizer_cache.h b/src/video_core/rasterizer_cache/rasterizer_cache.h
-index d90c638..fbd5772 100644
+index d90c638..d23b029 100644
 --- a/src/video_core/rasterizer_cache/rasterizer_cache.h
 +++ b/src/video_core/rasterizer_cache/rasterizer_cache.h
-@@ -1023,7 +1023,8 @@ void RasterizerCache<T>::ValidateSurface(SurfaceId surface_id, PAddr addr, u32 s
-         }
+@@ -1030,8 +1030,9 @@ void RasterizerCache<T>::ValidateSurface(SurfaceId surface_id, PAddr addr, u32 s
+     }
  
-         FlushRegion(params.addr, params.size);
--        if (!use_custom_textures || !UploadCustomSurface(surface_id, interval)) {
-+        if ((!use_custom_textures || !UploadCustomSurface(surface_id, interval)) &&
-+            !UploadBuiltinRecolor(surface_id, interval)) {
-             UploadSurface(surface, interval);
-         }
-         notify_validated(params.GetInterval());
-@@ -1135,6 +1136,45 @@ bool RasterizerCache<T>::UploadCustomSurface(SurfaceId surface_id, SurfaceInterv
-     return custom_tex_manager.Decode(material, std::move(upload));
+     // Filtered mipmaps often look really bad. We can achieve better quality by
+-    // generating them from the base level.
+-    if (surface.res_scale != 1 && level != 0) {
++    // generating them from the base level. (Stars Deluxe: a recoloured texture's mipmaps always
++    // come from its recoloured base level; the game's own ones have the old colours.)
++    if ((surface.res_scale != 1 || surface.stars_recolored) && level != 0) {
+         runtime.GenerateMipmaps(surface);
+     }
  }
+@@ -1052,7 +1053,18 @@ void RasterizerCache<T>::UploadSurface(Surface& surface, SurfaceInterval interva
+     }
  
-+template <class T>
-+bool RasterizerCache<T>::UploadBuiltinRecolor(SurfaceId surface_id, SurfaceInterval interval) {
-+    Surface& surface = slot_surfaces[surface_id];
-+    if (True(surface.flags & SurfaceFlagBits::RenderTarget)) {
-+        return false;
+     const auto upload_data = source_ptr.GetWriteBytes(load_info.end - load_info.addr);
+-    DecodeTexture(load_info, load_info.addr, load_info.end, upload_data, staging.mapped,
++    // Stars Deluxe: a built-in recolour swaps in its recoloured copy of the game's texture
++    // before the decode, so it is upscaled and filtered like any other texture.
++    std::span<u8> source = upload_data;
++    if (surface.LevelOf(load_info.addr) == 0 && False(surface.flags & SurfaceFlagBits::RenderTarget) &&
++        CustomTexManager::MayHaveBuiltinRecolor(load_info)) {
++        const std::vector<u8>* recolored = custom_tex_manager.GetBuiltinRecolor(load_info, upload_data);
++        surface.stars_recolored = recolored != nullptr;
++        if (recolored) {
++            source = std::span<u8>(const_cast<u8*>(recolored->data()), recolored->size());
++        }
 +    }
-+    const SurfaceParams load_info = surface.FromInterval(interval);
-+    const u32 level = surface.LevelOf(load_info.addr);
-+    if (level != 0) {
-+        return surface.IsCustom(); // its mipmaps come from the recoloured base level
-+    }
-+    if (!CustomTexManager::MayHaveBuiltinRecolor(load_info)) {
-+        return false;
-+    }
-+    MemoryRef source_ptr = memory.GetPhysicalRef(load_info.addr);
-+    if (!source_ptr) [[unlikely]] {
-+        return false;
-+    }
-+    const auto upload_data = source_ptr.GetWriteBytes(load_info.end - load_info.addr);
-+    const u64 hash =
-+        Common::ComputeHash64<Common::HashAlgo64::CityHash>(upload_data.data(), upload_data.size());
-+    Material* material = custom_tex_manager.GetBuiltinRecolor(load_info, upload_data, hash);
-+    if (!material) {
-+        return false;
-+    }
-+    surface.flags |= SurfaceFlagBits::Custom;
-+    if (!slot_surfaces[surface_id].IsCustom()) {
-+        const SurfaceBase old_surface{slot_surfaces[surface_id]};
-+        const SurfaceId old_id =
-+            slot_surfaces.swap_and_insert(surface_id, runtime, old_surface, material);
-+        slot_surfaces[old_id].flags &= ~SurfaceFlagBits::Registered;
-+        sentenced.emplace_back(old_id, runtime.GetResourceTick());
-+    }
-+    Surface& custom = slot_surfaces[surface_id];
-+    custom.UploadCustom(material, 0);
-+    runtime.GenerateMipmaps(custom);
-+    return true;
-+}
-+
- template <class T>
- void RasterizerCache<T>::DownloadSurface(Surface& surface, SurfaceInterval interval) {
-     MICROPROFILE_SCOPE(RasterizerCache_DownloadSurface);
++    DecodeTexture(load_info, load_info.addr, load_info.end, source, staging.mapped,
+                   runtime.NeedsConversion(surface));
+ 
+     const bool should_dump = False(surface.flags & SurfaceFlagBits::Custom) &&
 diff --git a/src/video_core/rasterizer_cache/rasterizer_cache_base.h b/src/video_core/rasterizer_cache/rasterizer_cache_base.h
-index 071235e..cdd76ba 100644
+index 071235e..f3a6aaa 100644
 --- a/src/video_core/rasterizer_cache/rasterizer_cache_base.h
 +++ b/src/video_core/rasterizer_cache/rasterizer_cache_base.h
-@@ -185,6 +185,9 @@ private:
+@@ -185,6 +185,8 @@ private:
      /// Uploads a custom texture identified with hash to the target surface
      bool UploadCustomSurface(SurfaceId surface_id, SurfaceInterval interval);
  
 +    /// Stars Deluxe: uploads a built-in recolour of the surface's texture, if one applies.
-+    bool UploadBuiltinRecolor(SurfaceId surface_id, SurfaceInterval interval);
 +
      /// Copies pixel data in interval from the host GPU surface to the guest VRAM
      void DownloadSurface(Surface& surface, SurfaceInterval interval);
  
+diff --git a/src/video_core/rasterizer_cache/surface_base.h b/src/video_core/rasterizer_cache/surface_base.h
+index e5bab22..7bea657 100644
+--- a/src/video_core/rasterizer_cache/surface_base.h
++++ b/src/video_core/rasterizer_cache/surface_base.h
+@@ -85,6 +85,7 @@ private:
+ 
+ public:
+     SurfaceFlagBits flags{};
++    bool stars_recolored = false; // Stars Deluxe: level 0 holds a built-in recolour
+     const Material* material = nullptr;
+     SurfaceRegions invalid_regions;
+     u32 fill_size = 0;
 diff --git a/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp b/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp
 index fbcf5ce..5045532 100644
 --- a/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp

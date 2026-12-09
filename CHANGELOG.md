@@ -6,6 +6,42 @@ All notable changes to Stars Deluxe, one section per release
 
 ## [Unreleased]
 
+## [0.1.0-beta.13]
+
+### Changed
+- Windows: the texture filter now defaults to None (it was xBRZ). On a tester's PC xBRZ drew grass
+  tiles over the floor inside houses; None fixed it. A filter chosen in Configure > Graphics is
+  kept. Android and Mac keep xBRZ.
+
+### Fixed
+- The built-in shiny looks (Crystal Onix and Steelix, White Gengar, Blue Dragonite, Purple
+  Garchomp, Lavender Slowpoke) were drawn at the game's own texture size with no upscaling or
+  texture filter, so close up they looked blocky: White Gengar's eyes had stair-stepped edges and
+  his grin broke up into faint dashes (owner). The recoloured texture now goes through the same
+  upload as the game's own, so it is upscaled and filtered like everything else.
+- White Gengar: the grey band round his teeth and the gaps between the teeth were lifted to
+  grey-white and vanished into his white body. They are now a dark grey, so the grin reads.
+- Android: with Stars Deluxe not running in the game (Ultra Moon, or Ultra Sun without the v1.2
+  update), the game's bottom screen never showed, so the New Game name keyboard was invisible
+  and the name came out as a blind "Q" (Zeo). If no Stars Deluxe shows up 30 s after the game
+  starts, the app now puts the real bottom screen in a corner panel by itself.
+- Android: on screens that are not 16:9 (most phones, 4:3 handhelds), the picture stretched to
+  the whole screen whenever the bottom-screen window came up (X menu, Party, Summary, Pokédex,
+  some cutscenes) and snapped back when it went (Dimendoru). The picture now keeps
+  its own 16:9 shape with the window on it, as on Windows and Mac.
+- Doors and camera cuts: the moment a door opened (after pressing A at a house, the Pokémon
+  Center, the hotel), the picture jumped 14% wider and stayed that way until the circle wipe or
+  fade (Thruma0212, on Windows; every platform had it). The game holds a copy of the last frame
+  on screen there, and two of the widescreen rules both stretched it. It is no longer stretched.
+
+### Added
+- `tools/trailer/retime.swift`: smooths Android screen recordings. `adb screenrecord` stamps the
+  game's steady 30 fps frames unevenly (7-35 ms apart), which plays back as judder. This lays
+  each game frame on an even grid in a constant 60 fps file (`RETIME_FPS=60` for 60 fps menus).
+- Desktop test hook for promo footage: `usum-rec.req` on the SD card records the game frame by
+  frame with the HD layer on it (no dropped frames whatever the computer's speed), and
+  `tools/frames2mp4.swift` turns the frames into a 60 fps MP4.
+
 ## [0.1.0-beta.12]
 
 ### Fixed
