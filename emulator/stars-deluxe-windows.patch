@@ -138,10 +138,10 @@ index 437b775..38b7920 100644
      ui->toggle_compress_cia->setChecked(Settings::values.compress_cia_installs.GetValue());
      ui->async_fs_operations->setChecked(Settings::values.async_fs_operations.GetValue());
 diff --git a/src/citra_qt/stars_overlay.cpp b/src/citra_qt/stars_overlay.cpp
-index 699277a..f4b1fe1 100644
+index 026d823..eebe67d 100644
 --- a/src/citra_qt/stars_overlay.cpp
 +++ b/src/citra_qt/stars_overlay.cpp
-@@ -29,6 +29,10 @@
+@@ -30,6 +30,10 @@
  #include <QWindow>
  #include "citra_qt/bootmanager.h"
  #include "citra_qt/stars_overlay.h"
@@ -152,7 +152,7 @@ index 699277a..f4b1fe1 100644
  #include "common/file_util.h"
  #include "common/logging/log.h"
  #include "common/settings.h"
-@@ -506,6 +510,164 @@ static void InstallBundledPlugin() {
+@@ -526,6 +530,164 @@ static void InstallBundledPlugin() {
  }
  
  // --- The window ----------------------------------------------------------------------------------
@@ -317,7 +317,7 @@ index 699277a..f4b1fe1 100644
  StarsOverlay::StarsOverlay(QWidget* main_window, GRenderWindow* render_window_, Core::System& system_)
      : QWidget(main_window, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowTransparentForInput |
                                 Qt::WindowDoesNotAcceptFocus | Qt::NoDropShadowWindowHint),
-@@ -518,6 +680,8 @@ StarsOverlay::StarsOverlay(QWidget* main_window, GRenderWindow* render_window_,
+@@ -538,6 +700,8 @@ StarsOverlay::StarsOverlay(QWidget* main_window, GRenderWindow* render_window_,
  #ifdef __APPLE__
      // Which build a tester runs, near the top of every log (Azahar's own line names the commit).
      LOG_INFO(Frontend, "Stars Deluxe {}", StarsMac::AppVersion());
@@ -326,7 +326,7 @@ index 699277a..f4b1fe1 100644
  #endif
      InstallBundledPlugin();
      if (render_window) {
-@@ -529,6 +693,8 @@ StarsOverlay::StarsOverlay(QWidget* main_window, GRenderWindow* render_window_,
+@@ -549,6 +713,8 @@ StarsOverlay::StarsOverlay(QWidget* main_window, GRenderWindow* render_window_,
      title = std::make_unique<StarsTitle>();
  #ifdef __APPLE__
      title->version = QString::fromStdString(StarsMac::AppVersion());
@@ -335,7 +335,7 @@ index 699277a..f4b1fe1 100644
  #endif
      music = std::make_unique<StarsTitleMusic>(this);
      clock.start();
-@@ -585,6 +751,10 @@ void StarsOverlay::Stop() {
+@@ -605,6 +771,10 @@ void StarsOverlay::Stop() {
      if (mac_layer)
          StarsMac::HideLayerView(mac_layer);
  #endif
@@ -346,7 +346,7 @@ index 699277a..f4b1fe1 100644
  }
  
  std::vector<u8> StarsOverlay::ReadMemory(u32 address, u32 size) {
-@@ -735,9 +905,16 @@ void StarsOverlay::AttachToMainWindow() {
+@@ -755,9 +925,16 @@ void StarsOverlay::AttachToMainWindow() {
  }
  
  void StarsOverlay::PlaceOverTopScreen() {
@@ -364,7 +364,7 @@ index 699277a..f4b1fe1 100644
      if (geometry() != global)
          setGeometry(global);
      const auto& layout = render_window->GetFramebufferLayout();
-@@ -1228,6 +1405,12 @@ QImage StarsOverlay::Decode(u32 address, int width, int height, int stride, int
+@@ -1342,6 +1519,12 @@ QImage StarsOverlay::Decode(u32 address, int width, int height, int stride, int
  
  // --- Drawing -------------------------------------------------------------------------------------
  void StarsOverlay::paintEvent(QPaintEvent*) {
@@ -378,10 +378,10 @@ index 699277a..f4b1fe1 100644
      PaintOverlay(p);
  }
 diff --git a/src/citra_qt/stars_overlay.h b/src/citra_qt/stars_overlay.h
-index 9c076c5..51e70ee 100644
+index 0db5928..8e0ff7c 100644
 --- a/src/citra_qt/stars_overlay.h
 +++ b/src/citra_qt/stars_overlay.h
-@@ -62,6 +62,14 @@ private:
+@@ -63,6 +63,14 @@ private:
      bool PlaceMacLayer();
      void PushMacLayer();
  #endif

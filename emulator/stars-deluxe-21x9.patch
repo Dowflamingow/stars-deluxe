@@ -1,5 +1,5 @@
 diff --git a/src/citra_qt/stars_overlay.cpp b/src/citra_qt/stars_overlay.cpp
-index f4b1fe1..fd47610 100644
+index eebe67d..93a526e 100644
 --- a/src/citra_qt/stars_overlay.cpp
 +++ b/src/citra_qt/stars_overlay.cpp
 @@ -10,6 +10,7 @@
@@ -10,7 +10,7 @@ index f4b1fe1..fd47610 100644
  #include <atomic>
  #include <cmath>
  #include <cstring>
-@@ -20,6 +21,7 @@
+@@ -21,6 +22,7 @@
  #include <QCryptographicHash>
  #include <QDir>
  #include <QFile>
@@ -18,7 +18,7 @@ index f4b1fe1..fd47610 100644
  #include <QSettings>
  #include <QFontDatabase>
  #include <QFontMetricsF>
-@@ -714,7 +716,78 @@ StarsOverlay::~StarsOverlay() {
+@@ -734,7 +736,78 @@ StarsOverlay::~StarsOverlay() {
  #endif
  }
  
@@ -97,7 +97,7 @@ index f4b1fe1..fd47610 100644
      found = 0;
      applied_panel = 0xFF;
      layers.clear();
-@@ -865,6 +938,18 @@ bool StarsOverlay::ReadBlock(std::vector<u8>& block) {
+@@ -885,6 +958,18 @@ bool StarsOverlay::ReadBlock(std::vector<u8>& block) {
              single_top_h = t.bottom - t.top;
          }
      }
@@ -116,7 +116,7 @@ index f4b1fe1..fd47610 100644
      if (new_panel != applied_panel) {
          applied_panel = new_panel;
          const u32 w = single_top_w, h = single_top_h, x0 = single_top_x, y0 = single_top_y;
-@@ -1017,6 +1102,28 @@ void StarsOverlay::Tick() {
+@@ -1037,6 +1122,28 @@ void StarsOverlay::Tick() {
      if (++calls_until_shot_check >= 15) {
          calls_until_shot_check = 0;
          const std::string sdmc = FileUtil::GetUserPath(FileUtil::UserPath::SDMCDir);
@@ -142,10 +142,10 @@ index f4b1fe1..fd47610 100644
 +                }
 +            }
 +        }
-         if (FileUtil::Exists(sdmc + "usum-overlay.req")) {
-             FileUtil::Delete(sdmc + "usum-overlay.req");
-             // STARS_SHOT_WIDTH (e.g. 1920): the overlay at that width and the picture at 6x, for
-@@ -1496,17 +1603,28 @@ void StarsOverlay::PaintOverlay(QPainter& p) {
+         // usum-rec.req: "FRAMES [SCALE [QUALITY]] DIR" records FRAMES frames as DIR/00000.jpg...
+         // (the picture at SCALE x the 3DS screen, the overlay on it), then writes DIR/done.txt.
+         if (rec_left == 0 && FileUtil::Exists(sdmc + "usum-rec.req")) {
+@@ -1610,17 +1717,28 @@ void StarsOverlay::PaintOverlay(QPainter& p) {
              return a->level < b->level;
          return ((latest_order - a->order) & 0xFFFF) > ((latest_order - b->order) & 0xFFFF);
      });
@@ -178,10 +178,10 @@ index f4b1fe1..fd47610 100644
          if (side != 0.0f)
              p.translate(side * (1.0f - pr) * 28.0f, 0);
 diff --git a/src/citra_qt/stars_overlay.h b/src/citra_qt/stars_overlay.h
-index 51e70ee..99ee533 100644
+index 8e0ff7c..f60057f 100644
 --- a/src/citra_qt/stars_overlay.h
 +++ b/src/citra_qt/stars_overlay.h
-@@ -156,6 +156,10 @@ private:
+@@ -169,6 +169,10 @@ private:
      float display_scale = 1.0f;
      // The top screen's rectangle in this widget (logical pixels).
      QRectF top_rect;
