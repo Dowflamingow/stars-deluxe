@@ -1,4 +1,5 @@
 #include "Screens/Dialogue.hpp"
+#include "UI/Text.hpp"
 #include "UI/GameAssets.hpp"
 
 #include <algorithm>
@@ -95,7 +96,7 @@ namespace OneScreen
         lv.color = T::SunGold;
         lv.align = UI::Align::Right;
         if (!d.level.empty())
-            T::DrawText(canvas, "Lv. " + d.level, UI::Rect{ x + w - 70, a.y + 11, 70, 16 }, lv);
+            T::DrawText(canvas, UI::Tr("Lv. ") + d.level, UI::Rect{ x + w - 70, a.y + 11, 70, 16 }, lv);
         canvas.FillRect(UI::Rect{ x, a.y + 31, w, 1 }, UI::Rgb(0xFF, 0xC9, 0x3C, 0x80));
         s32 y = a.y + 37;
         if (!d.dex.empty()) { Row(canvas, x, y, w, "No.", d.dex); y += 16; }

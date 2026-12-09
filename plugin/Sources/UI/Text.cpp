@@ -78,6 +78,41 @@ namespace UI
         return cache != nullptr && cache->Source() != nullptr ? cache : nullptr;
     }
 
+    // --- Menu language ---------------------------------------------------------------------
+    struct TrEntry { const char *en; const char *fr; };
+    // French menu text, sorted by the English bytes (strcmp order). The empty first entry
+    // keeps the array non-empty and sorts first; empty text is never looked up.
+    static const TrEntry s_french[] =
+    {
+        { "", "" },
+#include "UI/TextFr.inc"
+    };
+    static u8 s_textLanguage = 2;
+
+    std::string Tr(const char *text)
+    {
+        std::string scratch;
+        return Tr(std::string(text), scratch);
+    }
+
+    void SetTextLanguage(u8 lang)
+    {
+        s_textLanguage = lang;
+    }
+
+    const std::string &Tr(const std::string &text, std::string &scratch)
+    {
+        if (s_textLanguage != 3 || text.empty())
+            return text;
+        const TrEntry *end = s_french + sizeof(s_french) / sizeof(s_french[0]);
+        const TrEntry *e = std::lower_bound(s_french, end, text.c_str(),
+            [](const TrEntry &a, const char *key) { return std::strcmp(a.en, key) < 0; });
+        if (e == end || std::strcmp(e->en, text.c_str()) != 0)
+            return text;
+        scratch = e->fr;
+        return scratch;
+    }
+
     // Scale the Small font is drawn at for a font without a system font.
     static s32 SmallScale(Font font)
     {
@@ -119,13 +154,17 @@ namespace UI
         return NativeHeight(style.font) * std::max<s32>(1, style.scale);
     }
 
-    s32 MeasureText(const std::string &text, const TextStyle &style)
+    s32 MeasureText(const std::string &textIn, const TextStyle &style)
     {
-        return NativeWidth(text, style.font) * std::max<s32>(1, style.scale);
+        std::string scratch;
+        return NativeWidth(Tr(textIn, scratch), style.font) * std::max<s32>(1, style.scale);
     }
 
-    std::string Ellipsize(const std::string &text, s32 maxWidth, const TextStyle &style)
+    // Also what DrawText draws, so drawn text is translated here.
+    std::string Ellipsize(const std::string &textIn, s32 maxWidth, const TextStyle &style)
     {
+        std::string scratch;
+        const std::string &text = Tr(textIn, scratch);
         if (MeasureText(text, style) <= maxWidth)
             return text;
 
@@ -146,8 +185,10 @@ namespace UI
         return MeasureText(dots, style) <= maxWidth ? std::string(dots) : std::string();
     }
 
-    std::vector<std::string> WrapText(const std::string &text, s32 width, const TextStyle &style)
+    std::vector<std::string> WrapText(const std::string &textIn, s32 width, const TextStyle &style)
     {
+        std::string scratch;
+        const std::string &text = Tr(textIn, scratch);
         std::vector<std::string> lines;
         if (width <= 0) return lines;
         std::string line, word;

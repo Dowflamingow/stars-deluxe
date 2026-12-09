@@ -46719,10 +46719,10 @@ index 0000000..77d1c66
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitle.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitle.kt
 new file mode 100644
-index 0000000..bd5455c
+index 0000000..13508a8
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitle.kt
-@@ -0,0 +1,518 @@
+@@ -0,0 +1,519 @@
 +// Copyright Citra Emulator Project / Azahar Emulator Project
 +// Licensed under GPLv2 or any later version
 +// Refer to the license.txt file included.
@@ -46751,6 +46751,7 @@ index 0000000..bd5455c
 +import kotlin.math.pow
 +import kotlin.math.sin
 +import kotlin.random.Random
++import org.citra.citra_emu.R
 +
 +/**
 + * Stars Deluxe title screen, drawn at display resolution when the plugin asks for it
@@ -46792,6 +46793,9 @@ index 0000000..bd5455c
 +    private val bigFace = face(context, 900)
 +    private val promptFace = face(context, 800)
 +    private val footFace = face(context, 650)
++    private val pressStart = context.getString(R.string.stars_title_press_start)
++    private val starting = context.getString(R.string.stars_title_starting)
++    private val footer = context.getString(R.string.stars_title_footer)
 +
 +    private val constellations = listOf(
 +        Constellation(
@@ -46898,10 +46902,7 @@ index 0000000..bd5455c
 +        paint.letterSpacing = 0.06f
 +        paint.textAlign = Paint.Align.CENTER
 +        paint.color = argb(0.20f * clamp01((s - 1500) / 600f), 255, 255, 255)
-+        if (!card) canvas.drawText(
-+            "Pokémon Stars Deluxe  ·  fan-made ROM hack, beta  ·  not affiliated with Nintendo, Game Freak or The Pokémon Company",
-+            w / 2, h - 5f * u, paint
-+        )
++        if (!card) canvas.drawText(footer, w / 2, h - 5f * u, paint)
 +        // Which build this is, small at the bottom right above the fine print (testers forget
 +        // which one they run; also on the Continue menu).
 +        if (!card) {
@@ -47195,7 +47196,7 @@ index 0000000..bd5455c
 +        paint.textAlign = Paint.Align.CENTER
 +        paint.color = argb(alpha, 255, 255, 255)
 +        val dots = ".".repeat(1 + ((t * 2f).toInt() % 3))
-+        val text = "STARTING"
++        val text = starting
 +        val base = h * 0.855f + 6.5f * u + paint.textSize * 0.35f
 +        val tw = paint.measureText(text)
 +        canvas.drawText(text, w / 2, base, paint)
@@ -47222,11 +47223,11 @@ index 0000000..bd5455c
 +        paint.style = Paint.Style.STROKE   // a thin dark outline keeps it clean over the stars
 +        paint.strokeWidth = 1f * u
 +        paint.color = argb(0.6f * alpha, 8, 10, 30)
-+        canvas.drawText("PRESS START", w / 2, base, paint)
++        canvas.drawText(pressStart, w / 2, base, paint)
 +        paint.style = Paint.Style.FILL
 +        paint.color = argb(alpha, 255, 255, 255)
-+        canvas.drawText("PRESS START", w / 2, base, paint)
-+        val tw = paint.measureText("PRESS START")
++        canvas.drawText(pressStart, w / 2, base, paint)
++        val tw = paint.measureText(pressStart)
 +        paint.letterSpacing = 0f
 +        paint.textAlign = Paint.Align.LEFT
 +        for (side in intArrayOf(-1, 1)) {
@@ -59564,6 +59565,20 @@ index 3e90abb..745948e 100644
 -    <monochrome android:drawable="@drawable/ic_citra_monochrome" />
 +    <foreground android:drawable="@drawable/ic_stars_deluxe_art" />
  </adaptive-icon>
+diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
+index 676ed0b..245517d 100644
+--- a/src/android/app/src/main/res/values-fr/strings.xml
++++ b/src/android/app/src/main/res/values-fr/strings.xml
+@@ -1,6 +1,9 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+ 
++    <string name="stars_title_press_start">APPUYEZ SUR START</string>
++    <string name="stars_title_starting">DÉMARRAGE</string>
++    <string name="stars_title_footer">Pokémon Stars Deluxe  ·  ROM hack de fans, bêta  ·  non affilié à Nintendo, Game Freak ou The Pokémon Company</string>
+     <string name="app_disclaimer">Ce logiciel permet d\'exécuter des applications pour la console de jeu portable Nintendo 3DS. Aucun titre de jeu n\'est inclus.\n\nAvant de commencer l\'émulation, veuillez sélectionner un dossier pour y stocker les données utilisateur d\'Azahar.\n\nC\'est quoi ? :\n<a href='https://github.com/azahar-emu/azahar/wiki/Android-User-Data-and-Storage'>Wiki - Données utilisateur et stockage Azahar Android</a></string>
+     <string name="app_notification_channel_description">Notifications de l\'émulateur 3DS Azahar</string>
+     <string name="app_notification_running">Azahar est en cours d\'exécution</string>
 diff --git a/src/android/app/src/main/res/values/arrays.xml b/src/android/app/src/main/res/values/arrays.xml
 index 5e8aff3..6755c15 100644
 --- a/src/android/app/src/main/res/values/arrays.xml
@@ -59700,7 +59715,7 @@ index 0000000..fb865c8
 +    </style>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/strings.xml b/src/android/app/src/main/res/values/strings.xml
-index 12bb68c..1642da4 100644
+index 12bb68c..749346b 100644
 --- a/src/android/app/src/main/res/values/strings.xml
 +++ b/src/android/app/src/main/res/values/strings.xml
 @@ -2,13 +2,13 @@
@@ -59731,7 +59746,7 @@ index 12bb68c..1642da4 100644
      <string name="gpu_driver_manager">GPU Driver Manager</string>
      <string name="install_gpu_driver">Install GPU driver</string>
      <string name="install_gpu_driver_description">Install alternative drivers for potentially better performance or accuracy</string>
-@@ -28,12 +28,16 @@
+@@ -28,12 +28,19 @@
      <string name="custom_driver_not_supported_description">Custom driver loading isn\'t currently supported for this device.\nCheck this option again in the future to see if support was added!</string>
      <string name="share_log_not_found">No log file found</string>
      <string name="select_games_folder">Select Applications Folder</string>
@@ -59739,6 +59754,9 @@ index 12bb68c..1642da4 100644
 +    <string name="select_games_folder_description">Allows Stars Deluxe to populate the application list</string>
      <string name="about">About</string>
      <string name="citra_description">An open-source 3DS emulator</string>
++    <string name="stars_title_press_start">PRESS START</string>
++    <string name="stars_title_starting">STARTING</string>
++    <string name="stars_title_footer">Pokémon Stars Deluxe  ·  fan-made ROM hack, beta  ·  not affiliated with Nintendo, Game Freak or The Pokémon Company</string>
 +    <string name="stars_export_logs" translatable="false">Export logs</string>
 +    <string name="stars_export_logs_done" translatable="false">Logs saved to reports/%1$s</string>
 +    <string name="stars_export_logs_failed" translatable="false">Couldn\'t save the logs: %1$s</string>
@@ -59750,7 +59768,7 @@ index 12bb68c..1642da4 100644
      <string name="theme_and_color_description">Modify the look of the app</string>
      <string name="install_cia_title">Install CIA</string>
  
-@@ -71,27 +75,27 @@
+@@ -71,27 +78,27 @@
  
      <!-- Setup strings -->
      <string name="welcome">Welcome!</string>
@@ -59784,7 +59802,7 @@ index 12bb68c..1642da4 100644
      <string name="permission_denied">Permission denied</string>
      <string name="add_games_warning">Skip selecting applications folder?</string>
      <string name="add_games_warning_description">Software won\'t be displayed in the Applications list if a folder isn\'t selected.</string>
-@@ -99,7 +103,7 @@
+@@ -99,7 +106,7 @@
      <string name="permissions">Permissions</string>
      <string name="select_emulator_data_folders">Data Folders</string>
      <string name="select_emulator_data_folders_description"><![CDATA[Select data folders<br/>(User folder is required)]]></string>
@@ -59793,7 +59811,7 @@ index 12bb68c..1642da4 100644
      <string name="warning_help">Help</string>
      <string name="warning_skip">Skip</string>
      <string name="warning_cancel">Cancel</string>
-@@ -110,14 +114,14 @@
+@@ -110,14 +117,14 @@
      <string name="use_prior_lime3ds_directory">Use Prior Lime3DS Directory</string>
      <string name="select">Select</string>
      <string name="cannot_skip">You can\'t skip setting up the user folder</string>
@@ -59811,7 +59829,7 @@ index 12bb68c..1642da4 100644
      <string name="setup_set_theme">Set Theme</string>
  
      <!-- Search Strings -->
-@@ -378,7 +382,7 @@
+@@ -378,7 +385,7 @@
      <string name="renderer_debug">Debug Renderer</string>
      <string name="renderer_debug_description">Log additional graphics related debug information. When enabled, game performance will be significantly reduced.</string>
      <string name="instant_debug_log">Flush Log Output on Every Message</string>
@@ -59820,7 +59838,7 @@ index 12bb68c..1642da4 100644
      <string name="delay_start_lle_modules">Delay Start With LLE Modules</string>
      <string name="delay_start_lle_modules_description">Delays the start of the app when LLE modules are enabled.</string>
      <string name="deterministic_async_operations">Deterministic Async Operations</string>
-@@ -392,7 +396,7 @@
+@@ -392,7 +399,7 @@
  
    <!-- Layout settings strings -->
      <string name="layout_screen_orientation">Screen Orientation</string>
@@ -59829,7 +59847,7 @@ index 12bb68c..1642da4 100644
      <string name="layout_screen_orientation_landscape">Landscape</string>
      <string name="layout_screen_orientation_landscape_reverse">Reverse Landscape</string>
      <string name="layout_screen_orientation_portrait">Portrait</string>
-@@ -594,7 +598,7 @@
+@@ -594,7 +601,7 @@
      <string name="write_permission_needed">You need to allow write access to external storage for the emulator to work</string>
      <string name="load_settings">Loading Settings…</string>
  
@@ -59838,7 +59856,7 @@ index 12bb68c..1642da4 100644
  
      <string name="select_dir">Select This Directory</string>
      <string name="empty_gamelist">No files were found or no game directory has been selected yet.</string>
-@@ -643,7 +647,7 @@
+@@ -643,7 +650,7 @@
      <string name="unsupported_encrypted">Unsupported encrypted application</string>
      <string name="invalid_system_mode">Invalid system mode</string>
      <string name="invalid_system_mode_message">New 3DS exclusive applications cannot be loaded without enabling the New 3DS mode.</string>
@@ -62426,10 +62444,10 @@ index 0000000..0db5928
 +};
 diff --git a/src/citra_qt/stars_title.cpp b/src/citra_qt/stars_title.cpp
 new file mode 100644
-index 0000000..15c4af1
+index 0000000..1e761d0
 --- /dev/null
 +++ b/src/citra_qt/stars_title.cpp
-@@ -0,0 +1,510 @@
+@@ -0,0 +1,519 @@
 +// Copyright Citra Emulator Project / Azahar Emulator Project
 +// Licensed under GPLv2 or any later version
 +// Refer to the license.txt file included.
@@ -62443,6 +62461,7 @@ index 0000000..15c4af1
 +#include <QFont>
 +#include <QFontMetricsF>
 +#include <QLinearGradient>
++#include <QLocale>
 +#include <QPainter>
 +#include <QPainterPath>
 +#include <QRadialGradient>
@@ -62463,6 +62482,12 @@ index 0000000..15c4af1
 +constexpr qint64 IMPACT_MS = 950;
 +// The emblem's centre inside the logo image (fractions of its width and height).
 +constexpr float EMBLEM_FX = 0.8125f, EMBLEM_FY = 0.413f;
++
++// The title shows before the game's language is known, so it follows the system's.
++bool French() {
++    static const bool fr = QLocale::system().language() == QLocale::French;
++    return fr;
++}
 +
 +float Clamp01(float v) {
 +    return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
@@ -62588,8 +62613,10 @@ index 0000000..15c4af1
 +    p.setFont(small);
 +    p.setPen(Rgba(255, 255, 255, card ? 0.0f : 0.20f * Clamp01((s - 1500) / 600.0f)));
 +    p.drawText(QRectF(a.left(), a.top() + h - 9.5f * u, w, 6.0f * u), Qt::AlignCenter,
-+               QStringLiteral("Pokémon Stars Deluxe  ·  fan-made ROM hack, beta  ·  not affiliated with "
-+                              "Nintendo, Game Freak or The Pokémon Company"));
++               French() ? QStringLiteral("Pokémon Stars Deluxe  ·  ROM hack de fans, bêta  ·  non affilié à "
++                                         "Nintendo, Game Freak ou The Pokémon Company")
++                        : QStringLiteral("Pokémon Stars Deluxe  ·  fan-made ROM hack, beta  ·  not affiliated with "
++                                         "Nintendo, Game Freak or The Pokémon Company"));
 +    // Which build this is, at the bottom right above the fine print (also on the Continue menu).
 +    if (!version.isEmpty() && !card) {
 +        QFont ver(QStringLiteral("Nunito"));
@@ -62899,7 +62926,7 @@ index 0000000..15c4af1
 +    f.setPixelSize(std::max(6, static_cast<int>(6.4f * u)));
 +    f.setLetterSpacing(QFont::AbsoluteSpacing, 1.9f * u);
 +    p.setFont(f);
-+    const QString text = QStringLiteral("STARTING");
++    const QString text = French() ? QStringLiteral("DÉMARRAGE") : QStringLiteral("STARTING");
 +    const QString dots = QString(1 + static_cast<int>(t * 2.0f) % 3, QLatin1Char('.'));
 +    const QRectF line(a.left(), a.top() + h * 0.855f, w, 13 * u);
 +    const float tw = static_cast<float>(QFontMetricsF(f).horizontalAdvance(text));
@@ -62925,7 +62952,7 @@ index 0000000..15c4af1
 +    f.setPixelSize(static_cast<int>(9.6f * u));
 +    f.setLetterSpacing(QFont::AbsoluteSpacing, 2.6f * u);
 +    p.setFont(f);
-+    const QString text = QStringLiteral("PRESS START");
++    const QString text = French() ? QStringLiteral("APPUYEZ SUR START") : QStringLiteral("PRESS START");
 +    const QRectF line(a.left(), a.top() + h * 0.855f, w, 13 * u);
 +    const float tw = static_cast<float>(QFontMetricsF(f).horizontalAdvance(text));
 +    // A thin dark outline keeps the prompt clean over the stars.
