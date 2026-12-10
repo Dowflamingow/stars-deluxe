@@ -10,7 +10,7 @@ All notable changes to Stars Deluxe, one section per release
 
 ### Added
 
-- Menu translations, step one: Stars Deluxe's own menus (X menu, Options rows and descriptions, the Stars menu, notices) can now show in your language. They follow the game's language, or pick one with `language =` in usum-onescreen.ini (for example `pt-BR`). Translations are being written; until one is ready for your language, the menus stay in English. How to help: docs/TRANSLATING.md.
+- Menu translations: Stars Deluxe's own menus (X menu, Options rows and descriptions, the Stars menu, notices) in Spanish, French, German, Italian and Brazilian Portuguese, by Duet. They follow the game's language; Brazilian Portuguese is picked with `language = pt-BR` in usum-onescreen.ini. Other languages stay in English for now; how to help: docs/TRANSLATING.md.
 
 ### Fixed
 

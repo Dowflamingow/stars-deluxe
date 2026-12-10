@@ -587,7 +587,7 @@ namespace OneScreen
         if (n == "battle_video")     return TR("xmenu.name.battle_video", "Battle\nVideo", "X menu button, two lines split by \\n. Game's own word. Max 10 per line");
         if (n == "options")          return TR("xmenu.name.options", "Options", "X menu button. Game's own word. Max 10 per line");
         if (n == "map")              return TR("xmenu.name.map", "Map", "X menu button (the island map). Max 10");
-        if (n == "save")             return TR("xmenu.name.save", "Save", "X menu button (save the game). Max 10");
+        if (n == "save")             return TR("xmenu.name.save", "Save", "X menu button (save the game); a Y badge shares the button, so keep it short. Max 7");
         return std::string(e.line1) + (e.line2[0] ? std::string("\n") + e.line2 : std::string());
     }
 

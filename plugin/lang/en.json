@@ -537,7 +537,7 @@
   },
   "xmenu.name.save": {
     "text": "Save",
-    "note": "X menu button (save the game). Max 10"
+    "note": "X menu button (save the game); a Y badge shares the button, so keep it short. Max 7"
   },
   "xmenu.name.trainer_passport": {
     "text": "Trainer\nPassport",
