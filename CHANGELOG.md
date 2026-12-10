@@ -6,6 +6,13 @@ All notable changes to Stars Deluxe, one section per release
 
 ## [Unreleased]
 
+## [0.1.0-beta.15]
+
+### Fixed
+
+- Z-Moves: the HD fight menu could stall for a while after pressing the Z button and then give up, if it couldn't read the Pokémon's held Z-Crystal (reported with an Arcanine after a double battle). It now asks the game which moves have a Z-Move.
+- Two-answer questions (e.g. the Team Skull grunt in Po Town, "Sounds good, yo / No thanks, yo") could show the game's placeholder text "あ２３４５６…" in the HD text box instead of the question. The full-width form of that placeholder is now skipped too, like the one fixed in beta.11.
+
 ## [0.1.0-beta.14]
 
 ### Fixed

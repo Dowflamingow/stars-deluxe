@@ -1429,7 +1429,7 @@ namespace OneScreen
         }
     }
 
-    static std::string s_allyDebug, s_allyLogged;
+    static std::string s_allyDebug, s_allyLogged, s_zDebug;
     static void ReadSnapshot(u32 sceneManager)
     {
         Screens::BattleSnapshot snap;
@@ -1798,12 +1798,24 @@ namespace OneScreen
         // crystal can power, which the game's real Z list always is.
         if (snap.zSlots)
         {
+            // The game's own move list says which slots have a Z-Move; use it when it is there.
+            // The held crystal was the only check before, and when its read failed (no item
+            // found for the chooser) every lit row was dropped: the menu waited for Z rows that
+            // never came, then gave up (Kichou, beta.14, Arcanine with Firium Z: Fire Fang and
+            // Flame Charge, broken after a double battle, even in singles).
             const u16 crystal = snap.choosing < snap.partyCount ? snap.party[snap.choosing].itemId : 0;
+            const bool listed = state.menu == BattleMenu::Moves && state.listAddress != 0;
             u8 keep = 0;
             for (u8 i = 0; i < snap.moveCount && i < 4; i++)
-                if ((snap.zSlots & (1u << i)) && crystal != 0
-                    && Screens::ZCrystalMatches(crystal, snap.moves[i].move, snap.moves[i].type))
+                if ((snap.zSlots & (1u << i))
+                    && (listed ? (state.listZ & (1u << i)) != 0
+                               : crystal != 0 && Screens::ZCrystalMatches(crystal, snap.moves[i].move, snap.moves[i].type)))
                     keep |= (u8)(1u << i);
+            static u8 s_dropLogged = 0xFF;
+            if (keep != snap.zSlots && s_dropLogged != snap.zSlots)
+                s_zDebug = (Utils::Format("battle-ui: Z rows %X kept %X (list %X, listed %d, crystal %u, chooser %u)",
+                                         snap.zSlots, keep, state.listZ, listed ? 1 : 0, crystal, snap.choosing));
+            s_dropLogged = keep != snap.zSlots ? snap.zSlots : 0xFF;
             snap.zSlots = keep;
         }
 
@@ -1849,6 +1861,11 @@ namespace OneScreen
 
     void BattleScreenUpdate(u32 sceneManager, const std::string &scene, std::vector<std::string> &log)
     {
+        if (!s_zDebug.empty())
+        {
+            log.push_back(s_zDebug);
+            s_zDebug.clear();
+        }
         if (s_allyDebug != s_allyLogged)
         {
             s_allyLogged = s_allyDebug;

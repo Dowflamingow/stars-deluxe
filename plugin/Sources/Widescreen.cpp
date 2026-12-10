@@ -1325,6 +1325,12 @@ namespace OneScreen
         }
         if (name == "123456")   // the layout's placeholder: no speaker
             name.clear();
+        // The layout's sample line ("\u3042234567890...", ASCII or full-width digits), if one
+        // got past the capture: never a line of dialogue, so show nothing rather than it.
+        for (std::string *line : { &line1, &line2 })
+            if (line->find("234567890") != std::string::npos
+                || line->find("\xEF\xBC\x92\xEF\xBC\x93\xEF\xBC\x94\xEF\xBC\x95") != std::string::npos)   // \uFF12-\uFF15
+                line->clear();
         if (!line1.empty() && !line2.empty() && s_talkY[1] > s_talkY[0])
             line1.swap(line2);
         return !line1.empty() || !line2.empty();
@@ -1770,10 +1776,14 @@ namespace OneScreen
                 // A talk window the scene loads but doesn't use keeps the layout's sample text,
                 // "\u3042234567890..." (a restaurant counter's Yes/No showed it in the HD box;
                 // tester, Windows beta.10): not a line of dialogue, so the real window's stays.
+                // Some windows have it with full-width digits, "\u3042\uFF12\uFF13\uFF14..."
+                // (Kichou, beta.14: Po Town grunt's "Sounds good, yo / No thanks, yo" and other
+                // two-answer questions), so both forms count.
                 if (text != 0 && Process::CheckAddress(text + 7, MEMPERM_READ))
                 {
                     const u16 *t = reinterpret_cast<const u16 *>(text);
-                    if (t[0] == 0x3042 && t[1] == u'2' && t[2] == u'3' && t[3] == u'4')
+                    const auto digit = [](u16 c, char d) { return c == (u16)d || c == (u16)(0xFF10 + (d - '0')); };
+                    if (t[0] == 0x3042 && digit(t[1], '2') && digit(t[2], '3') && digit(t[3], '4'))
                         text = 0;
                 }
                 if (text != 0 && Process::CheckAddress(text, MEMPERM_READ) && Process::CheckAddress(text + 143, MEMPERM_READ))

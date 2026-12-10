@@ -73,6 +73,7 @@ namespace OneScreen
         u8  moveType[4] = {}, moveEffect[4] = {};
         u16 listedMoves[4] = {};   // the game's own move list (Moves menu): what it offers now
         u32 listAddress = 0;
+        u8 listZ = 0;              // Moves menu: slots the game lists a Z-Move for (entry +8)
         // Bag: the open pocket's items (the game's own copy, in its order;
         // up to 64), "Which Pokémon do you want to use this item on?" and
         // its cursor (a slot of the battle party), and the item an item's

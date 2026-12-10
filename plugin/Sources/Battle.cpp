@@ -351,6 +351,9 @@ namespace OneScreen
                 state.listedMoves[i] = listed[i];
                 state.moveEffect[i] = Read8(entry + 2);
                 state.moveType[i] = Read8(entry + 0x15);
+                // The game fills +8 with the slot's Z-Move (Inferno Overdrive for Flare Blitz with
+                // Firium Z, the move itself for a status move) and leaves it 0 when it has none.
+                if (Read16(entry + 8) != 0) state.listZ |= (u8)(1u << i);
             }
             // Doubles: the game asks each of our two active Pokémon in turn, and the list is
             // the one being asked (its move IDs at entry +0). The first record is not always
