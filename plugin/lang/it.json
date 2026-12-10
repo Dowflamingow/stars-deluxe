@@ -1,0 +1,602 @@
+{
+  "notice.photo_memory": {
+    "text": "Modalità foto: memoria insufficiente per il fermo immagine",
+    "note": "Notice when photo mode has no memory. Max 64"
+  },
+  "notice.photo_refused": {
+    "text": "Modalità foto: rifiutata - {reason}",
+    "note": "Notice when photo mode can't start; {reason} is in English. Keep it short"
+  },
+  "notice.photo_unavailable": {
+    "text": "Mod. foto: rifiutata - immagine/comandi assenti o stato cambiato",
+    "note": "Notice when photo mode can't start. Max 64"
+  },
+  "notice.save_problem": {
+    "text": "Salvataggio: {result}",
+    "note": "Notice when a quick save didn't happen; {result} is a reason in English. Keep it short"
+  },
+  "notice.saved": {
+    "text": "Salvato · {time}",
+    "note": "Notice after a quick save; {time} is the clock, e.g. 1:14 PM. Max 24"
+  },
+  "notice.saving": {
+    "text": "Salvataggio...",
+    "note": "Notice while a quick save runs. Max 20"
+  },
+  "options.desc.battle_size.extra_small": {
+    "text": "Schermata di lotta al 65 %, ogni parte nel suo\nangolo: piccola, con più campo di lotta.",
+    "note": "Options description box, two lines split by \\n. Max 46 per line"
+  },
+  "options.desc.battle_size.medium": {
+    "text": "Schermata di lotta: riquadri completi con tipi\ne barra squadra nel menu dei comandi.",
+    "note": "Options description box, two lines split by \\n. Max 46 per line"
+  },
+  "options.desc.battle_size.minimal": {
+    "text": "Barre sottili con nome, livello e PS: niente\ntipi né barra squadra, campo più libero.",
+    "note": "Options description box, two lines split by \\n. Max 46 per line"
+  },
+  "options.desc.battle_size.small": {
+    "text": "Schermata di lotta all'80 %, ogni parte\nnel suo angolo, per vedere più campo di lotta.",
+    "note": "Options description box, two lines split by \\n. Max 46 per line"
+  },
+  "options.desc.look_dragonite.off": {
+    "text": "Dragonite cromatico mantiene il verde del\ngioco (dal prossimo che incontri).",
+    "note": "Options description box, two lines split by \\n. Max 46 per line"
+  },
+  "options.desc.look_dragonite.on": {
+    "text": "Dragonite cromatico in azzurro\n(dal prossimo che incontri).",
+    "note": "Options description box, two lines split by \\n. Max 46 per line"
+  },
+  "options.desc.look_garchomp.off": {
+    "text": "Garchomp cromatico mantiene i colori del\ngioco (dal prossimo che incontri).",
+    "note": "Options description box, two lines split by \\n. Max 46 per line"
+  },
+  "options.desc.look_garchomp.on": {
+    "text": "Garchomp cromatico viola con pinne magenta,\nsecondo hex (dal prossimo che incontri).",
+    "note": "Options description box, two lines split by \\n. Max 46 per line"
+  },
+  "options.desc.look_gengar.off": {
+    "text": "Gengar cromatico mantiene i colori del\ngioco (dal prossimo che incontri).",
+    "note": "Options description box, two lines split by \\n. Max 46 per line"
+  },
+  "options.desc.look_gengar.on": {
+    "text": "Gengar cromatico bianco, secondo hex\n(dal prossimo che incontri).",
+    "note": "Options description box, two lines split by \\n. Max 46 per line"
+  },
+  "options.desc.look_onix.off": {
+    "text": "Onix e Steelix cromatici mantengono i colori\ndel gioco (dal prossimo che incontri).",
+    "note": "Options description box, two lines split by \\n. Max 46 per line"
+  },
+  "options.desc.look_onix.on": {
+    "text": "Onix e Steelix cromatici in cristallo azzurro\nghiaccio (dal prossimo che incontri).",
+    "note": "Options description box, two lines split by \\n. Max 46 per line"
+  },
+  "options.desc.look_slowpoke.off": {
+    "text": "Slowpoke cromatico mantiene il rosa del\ngioco (dal prossimo che incontri).",
+    "note": "Options description box, two lines split by \\n. Max 46 per line"
+  },
+  "options.desc.look_slowpoke.on": {
+    "text": "Slowpoke cromatico color lavanda, secondo hex\n(dal prossimo che incontri).",
+    "note": "Options description box, two lines split by \\n. Max 46 per line"
+  },
+  "options.desc.menu_size.medium": {
+    "text": "Il menu X: pulsanti di Alola con icona e il\nnome completo di ogni schermata.",
+    "note": "Options description box, two lines split by \\n. Max 46 per line"
+  },
+  "options.desc.menu_size.minimal": {
+    "text": "Il menu X più piccolo: solo icone; il nome\ndi quella scelta appare sotto.",
+    "note": "Options description box, two lines split by \\n. Max 46 per line"
+  },
+  "options.desc.menu_size.small": {
+    "text": "Un menu X più piccolo: pulsanti compatti con\nnomi brevi, per vedere più del mondo.",
+    "note": "Options description box, two lines split by \\n. Max 46 per line"
+  },
+  "options.desc.rotom.game_art": {
+    "text": "Rotom accanto al riquadro quando parla:\nl'illustrazione del Pokédex del tuo gioco.",
+    "note": "Options description box, two lines split by \\n. Max 46 per line"
+  },
+  "options.desc.rotom.pixel": {
+    "text": "Rotom accanto al riquadro quando parla:\nuno sprite pixel, come nei giochi classici.",
+    "note": "Options description box, two lines split by \\n. Max 46 per line"
+  },
+  "options.desc.rotom.vector": {
+    "text": "Rotom accanto al riquadro quando parla:\ngrafica HD nitida.",
+    "note": "Options description box, two lines split by \\n. Max 46 per line"
+  },
+  "options.desc.screen_shape.16_9": {
+    "text": "L'immagine 16:9 del gioco, con bande ai lati\ndi uno schermo più largo.",
+    "note": "Options description box, two lines split by \\n. Max 46 per line"
+  },
+  "options.desc.screen_shape.fill": {
+    "text": "L'immagine riempie uno schermo più largo di\n16:9 (quasi ogni telefono); il 3D si allarga.",
+    "note": "Options description box, two lines split by \\n. Max 46 per line"
+  },
+  "options.question": {
+    "text": "Vuoi applicare queste modifiche?",
+    "note": "Options: the game's own question when leaving. Max 46"
+  },
+  "options.row.battle_effects": {
+    "text": "Animazioni",
+    "note": "Options row (the game's own option; use the game's word). Max 16"
+  },
+  "options.row.battle_size": {
+    "text": "Dimensione lotta",
+    "note": "Options row: size of the battle display. Max 22"
+  },
+  "options.row.battle_style": {
+    "text": "Stile lotta",
+    "note": "Options row (the game's own option; use the game's word). Max 16"
+  },
+  "options.row.button_mode": {
+    "text": "Comandi",
+    "note": "Options row (the game's own option; use the game's word). Max 16"
+  },
+  "options.row.look_dragonite": {
+    "text": "Dragonite blu",
+    "note": "Options row: shiny Dragonite recolour. Max 22"
+  },
+  "options.row.look_garchomp": {
+    "text": "Garchomp viola",
+    "note": "Options row: shiny Garchomp recolour. Max 22"
+  },
+  "options.row.look_gengar": {
+    "text": "Gengar bianco",
+    "note": "Options row: shiny Gengar recolour. Max 22"
+  },
+  "options.row.look_onix": {
+    "text": "Onix/Steelix cristallo",
+    "note": "Options row: shiny Onix/Steelix recolour. Max 22"
+  },
+  "options.row.look_slowpoke": {
+    "text": "Slowpoke lavanda",
+    "note": "Options row: shiny Slowpoke recolour. Max 22"
+  },
+  "options.row.menu_size": {
+    "text": "Dimensione menu",
+    "note": "Options row: size of the X menu. Max 22"
+  },
+  "options.row.party_box": {
+    "text": "Squadra/Box",
+    "note": "Options row: where caught Pokemon go (the game's own option; use the game's word). Max 16"
+  },
+  "options.row.rotom": {
+    "text": "Rotom",
+    "note": "Options row: how Rotom looks beside the text box. Max 22"
+  },
+  "options.row.screen_shape": {
+    "text": "Formato schermo",
+    "note": "Options row (ours). Max 22"
+  },
+  "options.row.text_speed": {
+    "text": "Velocità testo",
+    "note": "Options row (the game's own option; use the game's word). Max 16"
+  },
+  "options.value.automatic": {
+    "text": "Automatico",
+    "note": "Options value (Party/Box). Game's word. Max 12"
+  },
+  "options.value.default": {
+    "text": "Normale",
+    "note": "Options value (Button Mode). Game's word. Max 12"
+  },
+  "options.value.extra_small": {
+    "text": "Minuscola",
+    "note": "Options value (Battle Size). Max 12"
+  },
+  "options.value.fast": {
+    "text": "Veloce",
+    "note": "Options value (Text Speed). Game's word. Max 12"
+  },
+  "options.value.fill": {
+    "text": "Riempi",
+    "note": "Options value (Screen Shape): fill a wide screen. Max 12"
+  },
+  "options.value.game_art": {
+    "text": "Del gioco",
+    "note": "Options value (Rotom): the game's own art. Max 12"
+  },
+  "options.value.manual": {
+    "text": "Manuale",
+    "note": "Options value (Party/Box). Game's word. Max 12"
+  },
+  "options.value.medium": {
+    "text": "Media",
+    "note": "Options value (Battle/Menu Size). Max 12"
+  },
+  "options.value.minimal": {
+    "text": "Minima",
+    "note": "Options value (Battle/Menu Size). Max 12"
+  },
+  "options.value.normal": {
+    "text": "Normale",
+    "note": "Options value (Text Speed). Game's word. Max 12"
+  },
+  "options.value.off": {
+    "text": "No",
+    "note": "Options value: switched off. Max 12"
+  },
+  "options.value.on": {
+    "text": "Sì",
+    "note": "Options value: switched on. Max 12"
+  },
+  "options.value.pixel": {
+    "text": "Pixel",
+    "note": "Options value (Rotom): pixel sprite. Max 12"
+  },
+  "options.value.set": {
+    "text": "Fisso",
+    "note": "Options value (Battle Style). Game's word. Max 12"
+  },
+  "options.value.slow": {
+    "text": "Lenta",
+    "note": "Options value (Text Speed). Game's word. Max 12"
+  },
+  "options.value.small": {
+    "text": "Piccola",
+    "note": "Options value (Battle/Menu Size). Max 12"
+  },
+  "options.value.switch": {
+    "text": "Cambio",
+    "note": "Options value (Battle Style). Game's word. Max 12"
+  },
+  "options.value.vector": {
+    "text": "Vettoriale",
+    "note": "Options value (Rotom): smooth drawn art. Max 12"
+  },
+  "prompt.back": {
+    "text": "Indietro",
+    "note": "Button hint beside B: go back. Max 10"
+  },
+  "prompt.choose": {
+    "text": "Scegli",
+    "note": "Button hint beside A: choose this. Max 10"
+  },
+  "prompt.close": {
+    "text": "Chiudi",
+    "note": "Button hint beside B: close this menu. Max 10"
+  },
+  "prompt.confirm": {
+    "text": "Conferma",
+    "note": "Button hint beside A: confirm. Max 10"
+  },
+  "prompt.no": {
+    "text": "No",
+    "note": "Answer No. Max 10"
+  },
+  "prompt.yes": {
+    "text": "Sì",
+    "note": "Answer Yes. Max 10"
+  },
+  "stars.auto_panel.name": {
+    "text": "Pannello auto: {value}",
+    "note": "Stars menu entry; {value} is on/off. Max 30"
+  },
+  "stars.auto_panel.note": {
+    "text": "Passa dal seguire la scena al restare come impostato. Dura fino al prossimo avvio; scrivi auto in usum-onescreen.ini per mantenerlo.",
+    "note": "Stars menu description. Max 200"
+  },
+  "stars.battle_layout.bar": {
+    "text": "Barra",
+    "note": "Stars menu value: battle menu layout name. Max 10"
+  },
+  "stars.battle_layout.classic": {
+    "text": "Classico",
+    "note": "Stars menu value: battle menu layout name. Max 10"
+  },
+  "stars.battle_layout.name": {
+    "text": "Menu lotta: {value}",
+    "note": "Stars menu entry; {value} is Classic/Bar/Rail. Max 30"
+  },
+  "stars.battle_layout.note": {
+    "text": "Cambia l'aspetto del menu di lotta. Salvato in usum-onescreen.ini.",
+    "note": "Stars menu description. Max 200"
+  },
+  "stars.battle_layout.rail": {
+    "text": "Binario",
+    "note": "Stars menu value: battle menu layout name. Max 10"
+  },
+  "stars.battle_size.name": {
+    "text": "Dim. lotta: {value}",
+    "note": "Stars menu entry; {value} is the size. Max 30"
+  },
+  "stars.battle_size.note": {
+    "text": "La schermata di lotta: media, o piccola (80 %, ogni parte nel suo angolo). Salvato in usum-onescreen.ini.",
+    "note": "Stars menu description. Max 200"
+  },
+  "stars.battle_speed.custom": {
+    "text": "Su misura",
+    "note": "Stars menu value: battle speed set by hand in the ini. Max 10"
+  },
+  "stars.battle_speed.fast": {
+    "text": "Veloce",
+    "note": "Stars menu value (battle speed). Max 10"
+  },
+  "stars.battle_speed.instant": {
+    "text": "Istantanea",
+    "note": "Stars menu value (battle speed). Max 10"
+  },
+  "stars.battle_speed.name": {
+    "text": "Velocità lotta: {value}",
+    "note": "Stars menu entry; {value} is Normal/Fast/Instant/Custom. Max 30"
+  },
+  "stars.battle_speed.normal": {
+    "text": "Normale",
+    "note": "Stars menu value (battle speed). Max 10"
+  },
+  "stars.battle_speed.note": {
+    "text": "Alterna Normale, Veloce, Istantanea per le attese dei messaggi e le barre PS/Esp. Salvato in usum-onescreen.ini.",
+    "note": "Stars menu description. Max 200"
+  },
+  "stars.bottom.full": {
+    "text": "vista intera",
+    "note": "Stars menu value: bottom screen filling the view. Max 12"
+  },
+  "stars.bottom.name": {
+    "text": "Schermo inferiore: {value} (L + R)",
+    "note": "Stars menu entry; {value} is off/small panel/full view. Max 34"
+  },
+  "stars.bottom.note": {
+    "text": "Mostra lo schermo inferiore del gioco su quello superiore: no, pannellino o vista intera (L + R fa lo stesso ovunque). Per la mappa del Pokédex o quando il gioco chiede di toccare Rotom.",
+    "note": "Stars menu description. Max 200"
+  },
+  "stars.bottom.panel": {
+    "text": "pannellino",
+    "note": "Stars menu value: bottom screen as a small corner panel. Max 12"
+  },
+  "stars.instant_text.name": {
+    "text": "Testo istantaneo: {value}",
+    "note": "Stars menu entry; {value} is on/off. Max 30"
+  },
+  "stars.instant_text.note": {
+    "text": "Attiva o disattiva il testo istantaneo. A fine pagina serve ancora premere. Salvato in usum-onescreen.ini.",
+    "note": "Stars menu description. Max 200"
+  },
+  "stars.panel.name": {
+    "text": "Schermo inferiore sopra",
+    "note": "Stars menu entry (always-on switch). Max 30"
+  },
+  "stars.panel.note": {
+    "text": "Mostra lo schermo inferiore su quello superiore. La combinazione del pannello alterna: no, pannellino, vista intera. Cursore e tasti si impostano in usum-onescreen.ini.",
+    "note": "Stars menu description. Max 200"
+  },
+  "stars.party_bar.always": {
+    "text": "Sempre",
+    "note": "Stars menu value (party bar). Max 20"
+  },
+  "stars.party_bar.choosing": {
+    "text": "Scelta comando",
+    "note": "Stars menu value: party bar shows while choosing a battle command. Max 20"
+  },
+  "stars.party_bar.name": {
+    "text": "Barra squadra: {value}",
+    "note": "Stars menu entry; {value} is Always/Off/Choosing a command. Max 34"
+  },
+  "stars.party_bar.note": {
+    "text": "La barra squadra in lotta: solo mentre scegli un comando, sempre, o no. Salvato in usum-onescreen.ini.",
+    "note": "Stars menu description. Max 200"
+  },
+  "stars.party_bar.off": {
+    "text": "No",
+    "note": "Stars menu value (party bar). Max 20"
+  },
+  "stars.pc.name": {
+    "text": "Apri il PC (Box)",
+    "note": "Stars menu entry. Max 30"
+  },
+  "stars.pc.note": {
+    "text": "Apri i Box del PC qui, come al PC di un Centro Pokémon. Funziona nel mondo di gioco quando non succede altro; si aprono alla chiusura del menu. pc_key in usum-onescreen.ini imposta una combinazione.",
+    "note": "Stars menu description. Max 200"
+  },
+  "stars.photo.name": {
+    "text": "Modalità foto (chiudi il menu)",
+    "note": "Stars menu entry. Max 34"
+  },
+  "stars.photo.note": {
+    "text": "Blocca il gioco e nasconde le aggiunte del plugin alla chiusura del menu. Esci con photo_key, o con B se non c'è una combinazione. Funziona anche photo on|off|status.",
+    "note": "Stars menu description. Max 200"
+  },
+  "stars.quick_reset.name": {
+    "text": "Reset rapido: {value}",
+    "note": "Stars menu entry; {value} is on/off. Max 30"
+  },
+  "stars.quick_reset.note": {
+    "text": "Sì: L + R + Start torna subito al tuo salvataggio. No: il titolo normale.",
+    "note": "Stars menu description. Max 200"
+  },
+  "stars.reload_settings.name": {
+    "text": "Ricarica impostazioni",
+    "note": "Stars menu entry. Max 30"
+  },
+  "stars.reload_settings.note": {
+    "text": "Rilegge /usum-onescreen.ini. I problemi finiscono in usum-onescreen.log.",
+    "note": "Stars menu description. Max 200"
+  },
+  "stars.reset_now.name": {
+    "text": "Reset rapido ora",
+    "note": "Stars menu entry: soft reset now. Max 30"
+  },
+  "stars.reset_now.note": {
+    "text": "Reset software diretto al tuo salvataggio (intro, titolo e Continua premuti per te). Tieni premuto B per fermarti al titolo.",
+    "note": "Stars menu description. Max 200"
+  },
+  "stars.save.name": {
+    "text": "Salvataggio rapido",
+    "note": "Stars menu entry. Max 30"
+  },
+  "stars.save.note": {
+    "text": "Salva la tua avventura con il salvataggio del gioco alla chiusura del menu. Solo nel mondo di gioco, senza altro in corso. save_key imposta una combinazione facoltativa.",
+    "note": "Stars menu description. Max 200"
+  },
+  "stars.shiny.name": {
+    "text": "Prob. cromatici: {value}",
+    "note": "Stars menu entry; {value} is like 1/4096. Max 30"
+  },
+  "stars.shiny.note": {
+    "text": "Probabilità di cromatico per tiro: 1/8192, 1/4096 (quella del gioco), 1/2048, 1/1365 (con il Cromamuleto), 1/1024, 1/512. Il Cromamuleto e le catene di rinforzi aggiungono i loro tiri.",
+    "note": "Stars menu description. Max 200"
+  },
+  "stars.value.off": {
+    "text": "no",
+    "note": "Stars menu value: switched off (lower case). Max 8"
+  },
+  "stars.value.on": {
+    "text": "sì",
+    "note": "Stars menu value: switched on (lower case). Max 8"
+  },
+  "stars.view_settings.name": {
+    "text": "Vedi impostazioni",
+    "note": "Stars menu entry. Max 30"
+  },
+  "stars.view_settings.note": {
+    "text": "Mostra le impostazioni in uso, lette da /usum-onescreen.ini all'avvio.",
+    "note": "Stars menu description. Max 200"
+  },
+  "xmenu.dock.battle_video": {
+    "text": "Video Lotta",
+    "note": "X menu side dock: Battle Video on one line. Max 12"
+  },
+  "xmenu.dock.festival_plaza": {
+    "text": "Festiplaza",
+    "note": "X menu side dock: Festival Plaza on one line, abbreviated. Max 12"
+  },
+  "xmenu.dock.festival_plaza_line1": {
+    "text": "Festi-",
+    "note": "X menu side dock, first of two lines for Festival Plaza, abbreviated. Max 6"
+  },
+  "xmenu.dock.photo_album": {
+    "text": "Album",
+    "note": "X menu side dock: Photo Album on one line. Max 12"
+  },
+  "xmenu.dock.poke_pelago": {
+    "text": "Poké Resort",
+    "note": "X menu side dock: Poke Pelago on one line. Max 12"
+  },
+  "xmenu.dock.pokemon_refresh": {
+    "text": "Poké Relax",
+    "note": "X menu side dock: Pokemon Refresh on one line. Max 12"
+  },
+  "xmenu.dock.qr_scanner": {
+    "text": "Scanner QR",
+    "note": "X menu side dock: QR Scanner on one line. Max 12"
+  },
+  "xmenu.dock.quick_link": {
+    "text": "Link Rapido",
+    "note": "X menu side dock: Quick Link on one line. Max 12"
+  },
+  "xmenu.dock.trainer_passport": {
+    "text": "Passaporto",
+    "note": "X menu side dock: Trainer Passport on one line. Max 12"
+  },
+  "xmenu.name.bag": {
+    "text": "Borsa",
+    "note": "X menu button. Game's own word. Max 10 per line"
+  },
+  "xmenu.name.battle_video": {
+    "text": "Video\nLotta",
+    "note": "X menu button, two lines split by \\n. Game's own word. Max 10 per line"
+  },
+  "xmenu.name.festival_plaza": {
+    "text": "Festi-\nplaza",
+    "note": "X menu button, two lines split by \\n. Game's own word. Max 10 per line"
+  },
+  "xmenu.name.map": {
+    "text": "Mappa",
+    "note": "X menu button (the island map). Max 10"
+  },
+  "xmenu.name.options": {
+    "text": "Opzioni",
+    "note": "X menu button. Game's own word. Max 10 per line"
+  },
+  "xmenu.name.photo_album": {
+    "text": "Album\nfoto",
+    "note": "X menu button, two lines split by \\n. Game's own word. Max 10 per line"
+  },
+  "xmenu.name.poke_pelago": {
+    "text": "Poké\nResort",
+    "note": "X menu button, two lines split by \\n. Game's own word. Max 10 per line"
+  },
+  "xmenu.name.pokedex": {
+    "text": "Pokédex",
+    "note": "X menu button. Game's own word. Max 10 per line"
+  },
+  "xmenu.name.pokemon": {
+    "text": "Pokémon",
+    "note": "X menu button, the party. Game's own word. Max 10 per line"
+  },
+  "xmenu.name.pokemon_refresh": {
+    "text": "Poké\nRelax",
+    "note": "X menu button, two lines split by \\n. Game's own word. Max 10 per line"
+  },
+  "xmenu.name.qr_scanner": {
+    "text": "Scanner\nQR",
+    "note": "X menu button, two lines split by \\n. Game's own word. Max 10 per line"
+  },
+  "xmenu.name.quick_link": {
+    "text": "Link\nRapido",
+    "note": "X menu button, two lines split by \\n. Game's own word. Max 10 per line"
+  },
+  "xmenu.name.save": {
+    "text": "Salva",
+    "note": "X menu button (save the game). Max 10"
+  },
+  "xmenu.name.trainer_passport": {
+    "text": "Passaporto\nAllenatore",
+    "note": "X menu button, two lines split by \\n. Game's own word. Max 10 per line"
+  },
+  "xmenu.not_here": {
+    "text": "Non disponibile qui: usa il pannello inferiore",
+    "note": "X menu footer for an entry our menu can't open here. Max 52"
+  },
+  "xmenu.opening": {
+    "text": "Apertura: {name}...",
+    "note": "X menu footer while a screen opens; {name} is an X menu entry. Max 30"
+  },
+  "xmenu.prompt.open": {
+    "text": "Apri",
+    "note": "X menu button hint beside A. Max 10"
+  },
+  "xmenu.prompt.open_lr": {
+    "text": "Apri (L+R)",
+    "note": "X menu button hint beside A; L+R is the key combo, keep it. Max 12"
+  },
+  "xmenu.prompt.page": {
+    "text": "Pagina",
+    "note": "X menu button hint beside R: next page of buttons. Max 10"
+  },
+  "xmenu.prompt.save": {
+    "text": "Salva",
+    "note": "X menu button hint beside Y: save the game. Max 10"
+  },
+  "xmenu.short.battle_video": {
+    "text": "Video",
+    "note": "Small X menu: one short word for Battle Video. Max 9"
+  },
+  "xmenu.short.festival_plaza": {
+    "text": "Plaza",
+    "note": "Small X menu: one short word for Festival Plaza. Max 9"
+  },
+  "xmenu.short.photo_album": {
+    "text": "Album",
+    "note": "Small X menu: one short word for Photo Album. Max 9"
+  },
+  "xmenu.short.poke_pelago": {
+    "text": "Resort",
+    "note": "Small X menu: one short word for Poke Pelago. Max 9"
+  },
+  "xmenu.short.pokemon_refresh": {
+    "text": "Relax",
+    "note": "Small X menu: one short word for Pokemon Refresh. Max 9"
+  },
+  "xmenu.short.qr_scanner": {
+    "text": "QR",
+    "note": "Small X menu: one short word for QR Scanner. Max 9"
+  },
+  "xmenu.short.quick_link": {
+    "text": "Link",
+    "note": "Small X menu: one short word for Quick Link. Max 9"
+  },
+  "xmenu.short.trainer_passport": {
+    "text": "Passap.",
+    "note": "Small X menu: one short word for Trainer Passport. Max 9"
+  }
+}
