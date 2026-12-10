@@ -2,6 +2,7 @@
 #include "SettingsFile.hpp"
 
 #include <cstdlib>
+#include <cstring>
 #include <cerrno>
 #include <cmath>
 #include <atomic>
@@ -416,6 +417,18 @@ namespace OneScreen
             else if (v == "minimal") s.battleSize = BattleSize::Minimal;
             else return "bad battle_size '" + value + "' (use medium, small, extra_small or minimal)";
         }
+        else if (k == "language")
+        {
+            std::string v = value;
+            while (!v.empty() && (v.back() == ' ' || v.back() == '\t')) v.pop_back();
+            while (!v.empty() && (v.front() == ' ' || v.front() == '\t')) v.erase(0, 1);
+            if (v.size() >= sizeof(s.language)) return "bad language '" + value + "' (use auto, en, es, fr, de, it, pt-BR ...)";
+            for (char c : v)
+                if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-'))
+                    return "bad language '" + value + "' (use auto, en, es, fr, de, it, pt-BR ...)";
+            std::memset(s.language, 0, sizeof(s.language));
+            std::memcpy(s.language, v.data(), v.size());
+        }
         else if (k == "quick_reset")
         {
             if (!ParseBool(value, s.quickReset))
@@ -615,6 +628,9 @@ namespace OneScreen
             "; Quick reset: after a soft reset (L + R + Start) the game goes straight back to your\n"
             "; save (opening, title and Continue pressed for you; hold B to stop it): on or off.\n"
             "quick_reset = on\n"
+            "; Language of the Stars Deluxe menus: auto (the game's language, default) or one with a file\n"
+            "; in the plugin's lang folder: en, es, fr, de, it, pt-BR. Missing texts show in English.\n"
+            "language = auto\n"
             "\n"
             "[battle]\n"
             "; Native battle menu look: classic, bar or rail. The plugin menu's\n"

@@ -1290,23 +1290,31 @@ namespace Screens
         Rect cells[TargetCount];
         for (u8 i = 0; i < TargetCount; i++)
             cells[i] = Rect{ area.x + 8 + (i % 2) * (cellW + 4), area.y + 26 + (i / 2) * (cellH + 4), cellW, cellH };
+        // A spread move (Razor Leaf, Earthquake) hits every Pokemon it can target: all of them
+        // light up, as on the game's own buttons, not only the one under the cursor (deptthepro,
+        // Windows beta.15: one foe gold, the other only outlined).
+        const bool spread = menu.Spread() || snap.spread;
+        const auto lit = [&](u8 i) {
+            return TargetSelectable(snap.targets[i], menu.MoveTarget()) && (spread || i == menu.Cursor());
+        };
         for (u8 i = 0; i < TargetCount; i++)
         {
             const TargetSlot &slot = snap.targets[i];
             const bool selectable = TargetSelectable(slot, menu.MoveTarget());
-            if (!(selectable && i == menu.Cursor()))
+            if (!lit(i))
             {
                 canvas.FillRoundRect(cells[i], 10, selectable ? Theme::SurfaceRaised : Rgb(0x1B, 0x2C, 0x47, 0x70));
                 canvas.StrokeRoundRect(cells[i], 10, slot.foe ? Rgb(0xFF, 0x5A, 0x5F, 0x90) : Theme::SurfaceEdge, 1);
             }
         }
-        if (menu.Cursor() < TargetCount && TargetSelectable(snap.targets[menu.Cursor()], menu.MoveTarget()))
-            Highlight(canvas, cells[menu.Cursor()], 10, Theme::SunGold, 220);
+        for (u8 i = 0; i < TargetCount; i++)
+            if (lit(i))
+                Highlight(canvas, cells[i], 10, Theme::SunGold, 220);
         for (u8 i = 0; i < TargetCount; i++)
         {
             const TargetSlot &slot = snap.targets[i];
             const bool selectable = TargetSelectable(slot, menu.MoveTarget());
-            const bool on = selectable && i == menu.Cursor();
+            const bool on = lit(i);
             const std::string label = slot.name.empty() ? (slot.live ? TargetLabel(i) : "Empty") : slot.name;
             const bool showLevel = selectable && slot.level > 0;
             CompactText(canvas, label, Rect{ cells[i].x + 4, cells[i].y + (showLevel ? 2 : selectable ? 7 : 3), cells[i].w - 8, 15 },

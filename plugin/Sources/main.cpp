@@ -1,3 +1,4 @@
+#include "Lang.hpp"
 #include "Fps60.hpp"
 #include "Screens/Dialogue.hpp"
 #include "Screens/FestivalPlaza.hpp"
@@ -270,6 +271,7 @@ namespace CTRPluginFramework
         OneScreen::SetSettings(settings);
         OneScreen::ButtonsSetPhotoCombo(settings.photoKey);
         OneScreen::AutoPanelSetEnabled(settings.autoPanel);
+        OneScreen::Lang::SetOverride(settings.language);
         WriteLog("settings: " + OneScreen::DescribeSettings(settings), false);
         WriteLog(OneScreen::SetWidescreenAspect(settings.aspect), false);
         WriteLog(OneScreen::SetModelOutlines(settings.outlines), false);
@@ -662,6 +664,21 @@ namespace CTRPluginFramework
     // Loop timing (the "loop" command): passes of PanelEntry and how long each takes.
     static volatile u32 s_loopPasses = 0, s_slow20 = 0, s_slow50 = 0;
     static volatile u64 s_loopTicks = 0, s_loopMaxTicks = 0;
+
+    // The Stars menu's entries (InitMenu); their names are kept by RefreshMenuNames.
+    static MenuEntry *s_autoEntry = nullptr;
+    static MenuEntry *s_layoutEntry = nullptr;
+    static MenuEntry *s_partyBarEntry = nullptr;
+    static MenuEntry *s_battleSizeEntry = nullptr;
+    static MenuEntry *s_textEntry = nullptr;
+    static MenuEntry *s_speedEntry = nullptr;
+
+    static MenuEntry *s_shinyEntry = nullptr;
+    static MenuEntry *s_quickEntry = nullptr;
+    static MenuEntry *s_bottomEntry = nullptr;
+    static MenuEntry *s_panelEntry = nullptr, *s_resetNowEntry = nullptr, *s_pcEntry = nullptr, *s_photoEntry = nullptr,
+                     *s_saveEntry = nullptr, *s_viewEntry = nullptr, *s_reloadEntry = nullptr;
+    static void RefreshMenuNames(void);
 
     static void RunCommand(const std::string &line)
     {
@@ -1109,6 +1126,15 @@ namespace CTRPluginFramework
         }
         else if (line == "overlay")
             WriteLog(OneScreen::UI::Record::Status(), false);
+        else if (line == "menunames")   // the Stars menu's names now, in our menus' language (Lang.hpp)
+        {
+            RefreshMenuNames();
+            for (MenuEntry *e : { s_panelEntry, s_bottomEntry, s_autoEntry, s_layoutEntry, s_partyBarEntry, s_battleSizeEntry, s_textEntry,
+                                  s_resetNowEntry, s_quickEntry, s_shinyEntry, s_speedEntry, s_pcEntry, s_photoEntry, s_saveEntry,
+                                  s_viewEntry, s_reloadEntry })
+                if (e != nullptr)
+                    WriteLog("menu: " + e->Name(), false);
+        }
         else if (line == "reload")   // Stars Deluxe: re-read usum-onescreen.ini without the Select menu
             LoadSettings();
         else if (line == "battleui on" || line == "battleui off")
@@ -1569,6 +1595,7 @@ namespace CTRPluginFramework
     }
 
     static void PanelEntryBody(MenuEntry *entry);
+    static void RefreshMenuNames(void);
     static void PanelEntry(MenuEntry *entry)
     {
         if (!OnPluginStack())
@@ -1587,6 +1614,18 @@ namespace CTRPluginFramework
     static void PanelEntryBody(MenuEntry *entry)
     {
         ProfStart();
+        {
+            // Our menus' language: the game's, or the ini's (Lang.hpp). Logged when it changes.
+            OneScreen::Lang::Update();
+            static std::string s_langLogged;
+            const std::string status = OneScreen::Lang::Status();
+            if (status != s_langLogged)
+            {
+                s_langLogged = status;
+                WriteLog(status, false);
+                RefreshMenuNames();
+            }
+        }
         static u32 frames = 0;
         static std::string scene;
 
@@ -2045,52 +2084,118 @@ namespace CTRPluginFramework
     // Menu entries below are actions: A in the plugin menu (opened with
     // Select, CTRPF's default menu hotkey) runs them. Their names show the
     // current state and are refreshed each time the menu opens.
-    static MenuEntry *s_autoEntry = nullptr;
-    static MenuEntry *s_layoutEntry = nullptr;
-    static MenuEntry *s_partyBarEntry = nullptr;
-    static MenuEntry *s_battleSizeEntry = nullptr;
-    static MenuEntry *s_textEntry = nullptr;
-    static MenuEntry *s_speedEntry = nullptr;
 
-    static MenuEntry *s_shinyEntry = nullptr;
-    static MenuEntry *s_quickEntry = nullptr;
-    static MenuEntry *s_bottomEntry = nullptr;
+    static std::string OnOff(bool on)
+    {
+        return on ? TR("stars.value.on", "on", "Stars menu value: switched on (lower case). Max 8")
+                  : TR("stars.value.off", "off", "Stars menu value: switched off (lower case). Max 8");
+    }
+
+    static std::string Titled(const char *label, const std::string &value)
+    {
+        return OneScreen::Lang::Fill(label, { { "value", value } });
+    }
+
+    // The Stars (Select) menu's names and descriptions, in our menus' language (Lang.hpp). Called
+    // after each change and when the language changes.
     static void RefreshMenuNames(void)
     {
+        const auto note = [](MenuEntry *entry, const char *text) { if (entry != nullptr) entry->Note() = text; };
+        if (s_panelEntry != nullptr)
+            s_panelEntry->Name() = TR("stars.panel.name", "Bottom screen on top", "Stars menu entry (always-on switch). Max 30");
+        note(s_panelEntry, TR("stars.panel.note", "Shows the bottom screen on the top screen. The panel combo cycles: off, small panel, full view. "
+                                                  "Cursor controls and keys are set in usum-onescreen.ini.", "Stars menu description. Max 200"));
         if (s_bottomEntry != nullptr)
         {
             const OneScreen::PanelMode mode = OneScreen::GetPanelMode();
-            s_bottomEntry->Name() = std::string("Bottom screen: ")
-                + (mode == OneScreen::PanelMode::Off ? "off" : mode == OneScreen::PanelMode::Panel ? "small panel" : "full view")
-                + " (L + R)";
+            s_bottomEntry->Name() = Titled(TR("stars.bottom.name", "Bottom screen: {value} (L + R)", "Stars menu entry; {value} is off/small panel/full view. Max 34"),
+                mode == OneScreen::PanelMode::Off ? OnOff(false)
+                : mode == OneScreen::PanelMode::Panel ? TR("stars.bottom.panel", "small panel", "Stars menu value: bottom screen as a small corner panel. Max 12")
+                                                      : TR("stars.bottom.full", "full view", "Stars menu value: bottom screen filling the view. Max 12"));
         }
+        note(s_bottomEntry, TR("stars.bottom.note", "Show the game's own bottom screen on the top screen: off, a small panel, or the full "
+                                                    "view (L + R does the same anywhere). For the Rotom Dex map, or when the game asks you "
+                                                    "to tap Rotom.", "Stars menu description. Max 200"));
         if (s_shinyEntry != nullptr)
-            s_shinyEntry->Name() = Utils::Format("Shiny odds: 1/%u", OneScreen::GetSettings().shinyOdds);
+            s_shinyEntry->Name() = Titled(TR("stars.shiny.name", "Shiny odds: {value}", "Stars menu entry; {value} is like 1/4096. Max 30"),
+                                          Utils::Format("1/%u", OneScreen::GetSettings().shinyOdds));
+        note(s_shinyEntry, TR("stars.shiny.note", "Shiny odds per roll: 1/8192, 1/4096 (the game's), 1/2048, 1/1365 (the Shiny Charm's), 1/1024, 1/512. "
+                                                  "The Shiny Charm and SOS chains still add their rolls.", "Stars menu description. Max 200"));
         if (s_quickEntry != nullptr)
-            s_quickEntry->Name() = std::string("Quick reset: ") + (OneScreen::GetSettings().quickReset ? "on" : "off");
+            s_quickEntry->Name() = Titled(TR("stars.quick_reset.name", "Quick reset: {value}", "Stars menu entry; {value} is on/off. Max 30"),
+                                          OnOff(OneScreen::GetSettings().quickReset));
+        note(s_quickEntry, TR("stars.quick_reset.note", "On: L + R + Start resets straight back to your save. Off: the normal title.", "Stars menu description. Max 200"));
+        if (s_resetNowEntry != nullptr)
+            s_resetNowEntry->Name() = TR("stars.reset_now.name", "Quick reset now", "Stars menu entry: soft reset now. Max 30");
+        note(s_resetNowEntry, TR("stars.reset_now.note", "Soft reset straight back to your save (the opening, title and Continue are pressed for you). "
+                                                         "Hold B to stop at the title.", "Stars menu description. Max 200"));
         const auto &settings = OneScreen::GetSettings();
         if (s_textEntry)
-            s_textEntry->Name() = std::string("Instant text: ") + (settings.instantText ? "on" : "off");
+            s_textEntry->Name() = Titled(TR("stars.instant_text.name", "Instant text: {value}", "Stars menu entry; {value} is on/off. Max 30"), OnOff(settings.instantText));
+        note(s_textEntry, TR("stars.instant_text.note", "Toggle instant typing. Page ends still need a press. Saved to usum-onescreen.ini.", "Stars menu description. Max 200"));
         if (s_speedEntry)
-            s_speedEntry->Name() = std::string("Battle speed: ")
-                + (settings.battleMessages == settings.battleBars
-                    ? OneScreen::BattleSpeedTitle(settings.battleMessages) : "Custom");
+        {
+            const OneScreen::BattleSpeed speed = settings.battleMessages;
+            s_speedEntry->Name() = Titled(TR("stars.battle_speed.name", "Battle speed: {value}", "Stars menu entry; {value} is Normal/Fast/Instant/Custom. Max 30"),
+                settings.battleMessages != settings.battleBars ? TR("stars.battle_speed.custom", "Custom", "Stars menu value: battle speed set by hand in the ini. Max 10")
+                : speed == OneScreen::BattleSpeed::Fast ? TR("stars.battle_speed.fast", "Fast", "Stars menu value (battle speed). Max 10")
+                : speed == OneScreen::BattleSpeed::Instant ? TR("stars.battle_speed.instant", "Instant", "Stars menu value (battle speed). Max 10")
+                                                           : TR("stars.battle_speed.normal", "Normal", "Stars menu value (battle speed). Max 10"));
+        }
+        note(s_speedEntry, TR("stars.battle_speed.note", "Cycle Normal, Fast, Instant for message waits and HP/EXP bars. Saved to usum-onescreen.ini.", "Stars menu description. Max 200"));
         if (s_autoEntry != nullptr)
-            s_autoEntry->Name() = std::string("Auto panel: ") + (OneScreen::AutoPanelEnabled() ? "on" : "off");
+            s_autoEntry->Name() = Titled(TR("stars.auto_panel.name", "Auto panel: {value}", "Stars menu entry; {value} is on/off. Max 30"), OnOff(OneScreen::AutoPanelEnabled()));
+        note(s_autoEntry, TR("stars.auto_panel.note", "Switch between following the scene and staying as set. "
+                                                      "Lasts until the next boot; set auto in usum-onescreen.ini to keep it.", "Stars menu description. Max 200"));
         if (s_layoutEntry != nullptr)
-            s_layoutEntry->Name() = std::string("Battle layout: ")
-                                    + OneScreen::BattleLayoutTitle(OneScreen::BattleScreenLayout());
+        {
+            const OneScreen::BattleLayout layout = OneScreen::BattleScreenLayout();
+            s_layoutEntry->Name() = Titled(TR("stars.battle_layout.name", "Battle layout: {value}", "Stars menu entry; {value} is Classic/Bar/Rail. Max 30"),
+                layout == OneScreen::BattleLayout::Bar ? TR("stars.battle_layout.bar", "Bar", "Stars menu value: battle menu layout name. Max 10")
+                : layout == OneScreen::BattleLayout::Rail ? TR("stars.battle_layout.rail", "Rail", "Stars menu value: battle menu layout name. Max 10")
+                                                          : TR("stars.battle_layout.classic", "Classic", "Stars menu value: battle menu layout name. Max 10"));
+        }
+        note(s_layoutEntry, TR("stars.battle_layout.note", "Change how the battle menu looks. Saved to usum-onescreen.ini.", "Stars menu description. Max 200"));
         if (s_battleSizeEntry != nullptr)
-            s_battleSizeEntry->Name() = std::string("Battle size: ")
-                + (OneScreen::GetSettings().battleSize == OneScreen::BattleSize::Small ? "Small"
-                   : OneScreen::GetSettings().battleSize == OneScreen::BattleSize::ExtraSmall ? "Extra Small"
-                   : OneScreen::GetSettings().battleSize == OneScreen::BattleSize::Minimal ? "Minimal" : "Medium");
+        {
+            const OneScreen::BattleSize size = OneScreen::GetSettings().battleSize;
+            s_battleSizeEntry->Name() = Titled(TR("stars.battle_size.name", "Battle size: {value}", "Stars menu entry; {value} is the size. Max 30"),
+                size == OneScreen::BattleSize::Small ? TR("options.value.small", "Small", "Options value (Battle/Menu Size). Max 12")
+                : size == OneScreen::BattleSize::ExtraSmall ? TR("options.value.extra_small", "Extra Small", "Options value (Battle Size). Max 12")
+                : size == OneScreen::BattleSize::Minimal ? TR("options.value.minimal", "Minimal", "Options value (Battle/Menu Size). Max 12")
+                                                         : TR("options.value.medium", "Medium", "Options value (Battle/Menu Size). Max 12"));
+        }
+        note(s_battleSizeEntry, TR("stars.battle_size.note", "The battle display: medium, or small (80 %, each part toward its corner). "
+                                                             "Saved to usum-onescreen.ini.", "Stars menu description. Max 200"));
         if (s_partyBarEntry != nullptr)
         {
             const OneScreen::PartyBarMode mode = OneScreen::GetSettings().partyBar;
-            s_partyBarEntry->Name() = std::string("Party bar: ")
-                + (mode == OneScreen::PartyBarMode::Always ? "Always" : mode == OneScreen::PartyBarMode::Off ? "Off" : "Choosing a command");
+            s_partyBarEntry->Name() = Titled(TR("stars.party_bar.name", "Party bar: {value}", "Stars menu entry; {value} is Always/Off/Choosing a command. Max 34"),
+                mode == OneScreen::PartyBarMode::Always ? TR("stars.party_bar.always", "Always", "Stars menu value (party bar). Max 20")
+                : mode == OneScreen::PartyBarMode::Off ? TR("stars.party_bar.off", "Off", "Stars menu value (party bar). Max 20")
+                                                       : TR("stars.party_bar.choosing", "Choosing a command", "Stars menu value: party bar shows while choosing a battle command. Max 20"));
         }
+        note(s_partyBarEntry, TR("stars.party_bar.note", "The party bar in battle: only while choosing a command, always, or off. "
+                                                         "Saved to usum-onescreen.ini.", "Stars menu description. Max 200"));
+        if (s_pcEntry != nullptr)
+            s_pcEntry->Name() = TR("stars.pc.name", "Open PC (Boxes)", "Stars menu entry. Max 30");
+        note(s_pcEntry, TR("stars.pc.note", "Open the PC boxes here, as at a Pokemon Center PC. Works in the overworld "
+                                            "when nothing else is going on; they open when this menu closes. "
+                                            "pc_key in usum-onescreen.ini sets a button combo for it.", "Stars menu description. Max 200"));
+        if (s_photoEntry != nullptr)
+            s_photoEntry->Name() = TR("stars.photo.name", "Photo mode (close menu to enter)", "Stars menu entry. Max 34");
+        note(s_photoEntry, TR("stars.photo.note", "Freeze the game and hide plugin overlays after closing this menu. "
+                                                  "Exit with photo_key, or B when no combo is configured. photo on|off|status also works.", "Stars menu description. Max 200"));
+        if (s_saveEntry != nullptr)
+            s_saveEntry->Name() = TR("stars.save.name", "Quick save", "Stars menu entry. Max 30");
+        note(s_saveEntry, TR("stars.save.note", "Save your adventure through the game's save flow after closing this menu. "
+                                                "Only available in the idle overworld. save_key sets an optional combo.", "Stars menu description. Max 200"));
+        if (s_viewEntry != nullptr)
+            s_viewEntry->Name() = TR("stars.view_settings.name", "View settings", "Stars menu entry. Max 30");
+        note(s_viewEntry, TR("stars.view_settings.note", "Show the settings in use, read from /usum-onescreen.ini at boot.", "Stars menu description. Max 200"));
+        if (s_reloadEntry != nullptr)
+            s_reloadEntry->Name() = TR("stars.reload_settings.name", "Reload settings file", "Stars menu entry. Max 30");
+        note(s_reloadEntry, TR("stars.reload_settings.note", "Read /usum-onescreen.ini again. Problems go to usum-onescreen.log.", "Stars menu description. Max 200"));
     }
 
     // Stars Deluxe is not active (an unsupported title or version, or code that doesn't match:
@@ -2288,7 +2393,7 @@ namespace CTRPluginFramework
 
     static void InitMenu(PluginMenu &menu)
     {
-        MenuEntry *panel = new MenuEntry("Bottom screen on top", PanelEntry,
+        MenuEntry *panel = s_panelEntry = new MenuEntry("Bottom screen on top", PanelEntry,
                                          "Shows the bottom screen on the top screen. The panel combo cycles: off, small panel, full view. "
                                          "Cursor controls and keys are set in usum-onescreen.ini.");
         menu += panel;
@@ -2317,7 +2422,7 @@ namespace CTRPluginFramework
         s_textEntry = new MenuEntry("Instant text", nullptr, ToggleInstantText,
             "Toggle instant typing. Page ends still need a press. Saved to usum-onescreen.ini.");
         menu += s_textEntry;
-        menu += new MenuEntry("Quick reset now", nullptr, [](MenuEntry *) {
+        menu += s_resetNowEntry = new MenuEntry("Quick reset now", nullptr, [](MenuEntry *) {
                                   // The game's own soft reset (L + R + Start), held for a moment.
                                   OneScreen::ButtonsPress(Key::L | Key::R | Key::Start, 30);
                               },
@@ -2331,19 +2436,19 @@ namespace CTRPluginFramework
         s_speedEntry = new MenuEntry("Battle speed", nullptr, CycleBattleSpeed,
             "Cycle Normal, Fast, Instant for message waits and HP/EXP bars. Saved to usum-onescreen.ini.");
         menu += s_speedEntry;
-        menu += new MenuEntry("Open PC (Boxes)", nullptr, OpenPc,
+        menu += s_pcEntry = new MenuEntry("Open PC (Boxes)", nullptr, OpenPc,
                               "Open the PC boxes here, as at a Pokemon Center PC. Works in the overworld "
                               "when nothing else is going on; they open when this menu closes. "
                               "pc_key in usum-onescreen.ini sets a button combo for it.");
-        menu += new MenuEntry("Photo mode (close menu to enter)", nullptr, RequestPhoto,
+        menu += s_photoEntry = new MenuEntry("Photo mode (close menu to enter)", nullptr, RequestPhoto,
             "Freeze the game and hide plugin overlays after closing this menu. "
             "Exit with photo_key, or B when no combo is configured. photo on|off|status also works.");
-        menu += new MenuEntry("Quick save", nullptr, QuickSave,
+        menu += s_saveEntry = new MenuEntry("Quick save", nullptr, QuickSave,
                               "Save your adventure through the game's save flow after closing this menu. "
                               "Only available in the idle overworld. save_key sets an optional combo.");
-        menu += new MenuEntry("View settings", nullptr, ShowSettings,
+        menu += s_viewEntry = new MenuEntry("View settings", nullptr, ShowSettings,
                               "Show the settings in use, read from /usum-onescreen.ini at boot.");
-        menu += new MenuEntry("Reload settings file", nullptr, ReloadSettings,
+        menu += s_reloadEntry = new MenuEntry("Reload settings file", nullptr, ReloadSettings,
                               "Read /usum-onescreen.ini again. Problems go to usum-onescreen.log.");
         RefreshMenuNames();
     }

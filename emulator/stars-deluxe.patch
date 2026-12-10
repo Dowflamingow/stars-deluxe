@@ -46631,10 +46631,10 @@ index 0000000..ad4be05
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsPlugin.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsPlugin.kt
 new file mode 100644
-index 0000000..77d1c66
+index 0000000..4c84e99
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsPlugin.kt
-@@ -0,0 +1,82 @@
+@@ -0,0 +1,108 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +// Stars Deluxe: the app carries the Stars Deluxe plugin (assets/plugin/usum-onescreen.3gx, put
 +// there by tools/package.sh) and installs it into the user folder's
@@ -46642,7 +46642,8 @@ index 0000000..77d1c66
 +//
 +// It never overwrites a plugin someone put there themselves: it writes when the file is
 +// missing, or when the file is exactly the copy an earlier version of the app installed (an
-+// app update brings a newer plugin). Anything else is left alone.
++// app update brings a newer plugin). Anything else is left alone. The menu translations
++// (assets/lang/*.json) go to the plugin folder's lang/ the same way, file by file.
 +
 +package org.citra.citra_emu.overlay
 +
@@ -46660,19 +46661,15 @@ index 0000000..77d1c66
 +    private fun sha1(bytes: ByteArray): String =
 +        MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) }
 +
-+    /** Called once the user folder is set up. Returns what it did, for the log. */
-+    fun install(context: Context): String {
-+        val bundled = try {
-+            context.assets.open(ASSET).use { it.readBytes() }
-+        } catch (e: Exception) {
-+            return "no bundled plugin"
-+        }
-+        val bundledSha = sha1(bundled)
++    /** Writes [bytes] to [dir]/[name] when the file is missing or is the copy the app wrote last
++     *  time (its SHA-1 kept under [key]); a file someone changed is left alone. */
++    private fun installFile(context: Context, bytes: ByteArray, dir: String, name: String, key: String, what: String): String {
++        val bundledSha = sha1(bytes)
 +        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 +        val tree = CitraApplication.documentsTree
-+        val path = "$DIR/$NAME"
++        val path = "$dir/$name"
 +        return try {
-+            tree.folderUriHelper(DIR, createIfNotExists = true) ?: return "can't create $DIR"
++            tree.folderUriHelper(dir, createIfNotExists = true) ?: return "can't create $dir"
 +            val existing: ByteArray? = if (tree.exists(path)) {
 +                context.contentResolver.openInputStream(tree.getUri(path))?.use { it.readBytes() }
 +            } else null
@@ -46680,20 +46677,48 @@ index 0000000..77d1c66
 +            val write = when {
 +                existing == null -> true
 +                existingSha == bundledSha -> false
-+                existingSha == prefs.getString(KEY_INSTALLED, null) -> true   // our older copy
-+                else -> false                                                   // someone else's
++                existingSha == prefs.getString(key, null) -> true   // our older copy
++                else -> false                                        // someone else's
 +            }
 +            if (!write) {
-+                if (existingSha == bundledSha) prefs.edit().putString(KEY_INSTALLED, bundledSha).apply()
-+                return if (existingSha == bundledSha) "plugin up to date" else "plugin replaced by hand, left alone"
++                if (existingSha == bundledSha) prefs.edit().putString(key, bundledSha).apply()
++                return if (existingSha == bundledSha) "$what up to date" else "$what replaced by hand, left alone"
 +            }
-+            if (!tree.exists(path) && !tree.createFile(DIR, NAME)) return "can't create $path"
-+            context.contentResolver.openOutputStream(tree.getUri(path), "wt")?.use { it.write(bundled) }
++            if (!tree.exists(path) && !tree.createFile(dir, name)) return "can't create $path"
++            context.contentResolver.openOutputStream(tree.getUri(path), "wt")?.use { it.write(bytes) }
 +                ?: return "can't write $path"
-+            prefs.edit().putString(KEY_INSTALLED, bundledSha).apply()
-+            "plugin installed (${bundled.size} bytes)"
++            prefs.edit().putString(key, bundledSha).apply()
++            "$what installed (${bytes.size} bytes)"
 +        } catch (e: Exception) {
-+            "plugin install failed: ${e.message}"
++            "$what install failed: ${e.message}"
++        }
++    }
++
++    /** Called once the user folder is set up. Returns what it did, for the log. */
++    fun install(context: Context): String {
++        val bundled = try {
++            context.assets.open(ASSET).use { it.readBytes() }
++        } catch (e: Exception) {
++            return "no bundled plugin"
++        }
++        return installFile(context, bundled, DIR, NAME, KEY_INSTALLED, "plugin")
++    }
++
++    /** The menu translations (assets/lang/<code>.json, from the plugin's lang folder) into the
++     *  plugin folder's lang/, by the same rules, each file on its own. */
++    fun installLang(context: Context): List<String> {
++        val names = try {
++            context.assets.list("lang")?.filter { it.endsWith(".json") } ?: emptyList()
++        } catch (e: Exception) {
++            emptyList()
++        }
++        return names.map { name ->
++            try {
++                val bytes = context.assets.open("lang/$name").use { it.readBytes() }
++                installFile(context, bytes, "$DIR/lang", name, "lang_installed_sha1_$name", "lang/$name")
++            } catch (e: Exception) {
++                "lang/$name install failed: ${e.message}"
++            }
 +        }
 +    }
 +
@@ -46714,6 +46739,7 @@ index 0000000..77d1c66
 +        // crashed the app on start).
 +        val result = install(context)
 +        android.util.Log.i("StarsDeluxe", result)
++        for (line in installLang(context)) android.util.Log.i("StarsDeluxe", line)
 +        android.util.Log.i("StarsDeluxe", markLightDevice())
 +    }
 +}
@@ -60295,10 +60321,10 @@ index 7aeb4bf..afdc18f 100644
      <enum>QAction::AboutRole</enum>
 diff --git a/src/citra_qt/stars_overlay.cpp b/src/citra_qt/stars_overlay.cpp
 new file mode 100644
-index 0000000..026d823
+index 0000000..af22256
 --- /dev/null
 +++ b/src/citra_qt/stars_overlay.cpp
-@@ -0,0 +1,1944 @@
+@@ -0,0 +1,1995 @@
 +// Copyright Citra Emulator Project / Azahar Emulator Project
 +// Licensed under GPLv2 or any later version
 +// Refer to the license.txt file included.
@@ -60773,6 +60799,56 @@ index 0000000..026d823
 +        out[i] = from[i] + (to[i] - from[i]) * e;
 +}
 +
++// The menu translations (lang/<code>.json beside the plugin in the app; tools/package-mac.sh)
++// into the plugin folder's lang/, by the plugin's rules, file by file: written when missing or
++// when it is the copy the app wrote last; a file someone changed (a translator testing theirs)
++// is left alone.
++static void InstallBundledLang() {
++    QString source;
++    for (const QString& path : {QCoreApplication::applicationDirPath() + QStringLiteral("/lang"),
++                                QCoreApplication::applicationDirPath() + QStringLiteral("/../Resources/lang")}) {
++        if (QDir(path).exists()) {
++            source = path;
++            break;
++        }
++    }
++    if (source.isEmpty())
++        return;
++    const QString dir = QString::fromStdString(FileUtil::GetUserPath(FileUtil::UserPath::SDMCDir)) +
++                        QStringLiteral("luma/plugins/00040000001B5000/lang");
++    QSettings settings;
++    for (const QString& name : QDir(source).entryList({QStringLiteral("*.json")}, QDir::Files)) {
++        QFile in(source + QLatin1Char('/') + name);
++        if (!in.open(QIODevice::ReadOnly))
++            continue;
++        const QByteArray bundled = in.readAll();
++        const QByteArray sha = QCryptographicHash::hash(bundled, QCryptographicHash::Sha1).toHex();
++        const QString key = QStringLiteral("StarsDeluxe/lang_installed_sha1_") + name;
++        const QString target = dir + QLatin1Char('/') + name;
++        QFile existing(target);
++        if (existing.exists() && existing.open(QIODevice::ReadOnly)) {
++            const QByteArray have = QCryptographicHash::hash(existing.readAll(), QCryptographicHash::Sha1).toHex();
++            existing.close();
++            if (have == sha) {
++                settings.setValue(key, sha);
++                continue;
++            }
++            if (have != settings.value(key).toByteArray()) {
++                LOG_INFO(Frontend, "Stars Deluxe: lang/{} changed by hand, left alone", name.toStdString());
++                continue;
++            }
++        }
++        QDir().mkpath(dir);
++        QFile out(target);
++        if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate) || out.write(bundled) != bundled.size()) {
++            LOG_ERROR(Frontend, "Stars Deluxe: can't write {}", target.toStdString());
++            continue;
++        }
++        settings.setValue(key, sha);
++        LOG_INFO(Frontend, "Stars Deluxe: lang/{} installed", name.toStdString());
++    }
++}
++
 +// --- The bundled plugin ----------------------------------------------------------------------------
 +// The app carries the Stars Deluxe plugin (Resources/usum-onescreen.3gx, put there by
 +// tools/package-mac.sh) and installs it into sdmc/luma/plugins/00040000001B5000/ at start, so
@@ -60780,6 +60856,7 @@ index 0000000..026d823
 +// it is the copy an earlier version of the app installed (an app update brings a newer plugin);
 +// a plugin someone put there themselves is left alone.
 +static void InstallBundledPlugin() {
++    InstallBundledLang();   // the menu translations first: they come with any plugin
 +    QString source;
 +    for (const QString& path :
 +         {QCoreApplication::applicationDirPath() + QStringLiteral("/usum-onescreen.3gx"),

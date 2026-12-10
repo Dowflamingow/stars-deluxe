@@ -1,4 +1,5 @@
 #include "Screens/Options.hpp"
+#include "Lang.hpp"
 
 #include <cstdio>
 
@@ -68,6 +69,121 @@ namespace OneScreen
     static int ExtraCount(int extra) { return extra == ShapeRow || IsLookRow(extra) ? 2 : extra == 3 ? 3 : extra == 2 ? MenuSizeCount : BattleSizeCount; }
     static const char *ExtraName(int extra, int v) { return extra == ShapeRow ? ShapeValues[v] : IsLookRow(extra) ? LookValues[v] : extra == 3 ? RotomValues[v] : extra == 2 ? MenuSizeValues[v] : BattleSizeValues[v]; }
     static const char *ExtraLabel(int extra) { return extra == ShapeRow ? ShapeLabel : IsLookRow(extra) ? LookLabels[extra - FirstLookRow] : extra == 3 ? RotomLabel : extra == 2 ? MenuSizeLabel : BattleSizeLabel; }
+
+    // --- What the Options screen shows, in our menus' language (Lang.hpp). The game's own rows
+    // keep their English in s_rows for the log; these are only for drawing. ---
+    static const char *ShownRowLabel(int row)
+    {
+        switch (row)
+        {
+        case 0: return TR("options.row.text_speed", "Text Speed", "Options row (the game's own option; use the game's word). Max 16");
+        case 1: return TR("options.row.battle_effects", "Battle Effects", "Options row (the game's own option; use the game's word). Max 16");
+        case 2: return TR("options.row.battle_style", "Battle Style", "Options row (the game's own option; use the game's word). Max 16");
+        case 3: return TR("options.row.button_mode", "Button Mode", "Options row (the game's own option; use the game's word). Max 16");
+        default: return TR("options.row.party_box", "Party/Box", "Options row: where caught Pokemon go (the game's own option; use the game's word). Max 16");
+        }
+    }
+    static const char *ShownRowValue(int row, int v)
+    {
+        if (v < 0) return "?";
+        switch (row * 4 + v)
+        {
+        case 0: return TR("options.value.slow", "Slow", "Options value (Text Speed). Game's word. Max 12");
+        case 1: return TR("options.value.normal", "Normal", "Options value (Text Speed). Game's word. Max 12");
+        case 2: return TR("options.value.fast", "Fast", "Options value (Text Speed). Game's word. Max 12");
+        case 4: return TR("options.value.on", "On", "Options value: switched on. Max 12");
+        case 5: return TR("options.value.off", "Off", "Options value: switched off. Max 12");
+        case 8: return TR("options.value.switch", "Switch", "Options value (Battle Style). Game's word. Max 12");
+        case 9: return TR("options.value.set", "Set", "Options value (Battle Style). Game's word. Max 12");
+        case 12: return TR("options.value.default", "Default", "Options value (Button Mode). Game's word. Max 12");
+        case 13: return "L=A";
+        default: break;
+        }
+        if (row == 4) return v == 0 ? TR("options.value.manual", "Manual", "Options value (Party/Box). Game's word. Max 12")
+                                    : TR("options.value.automatic", "Automatic", "Options value (Party/Box). Game's word. Max 12");
+        return s_rows[row].values[v];
+    }
+    static const char *ShownExtraLabel(int extra)
+    {
+        if (extra == ShapeRow) return TR("options.row.screen_shape", "Screen Shape", "Options row (ours). Max 22");
+        if (IsLookRow(extra))
+            switch (extra - FirstLookRow)
+            {
+            case 0: return TR("options.row.look_onix", "Crystal Onix & Steelix", "Options row: shiny Onix/Steelix recolour. Max 22");
+            case 1: return TR("options.row.look_gengar", "White Gengar", "Options row: shiny Gengar recolour. Max 22");
+            case 2: return TR("options.row.look_dragonite", "Blue Dragonite", "Options row: shiny Dragonite recolour. Max 22");
+            case 3: return TR("options.row.look_garchomp", "Purple Garchomp", "Options row: shiny Garchomp recolour. Max 22");
+            default: return TR("options.row.look_slowpoke", "Lavender Slowpoke", "Options row: shiny Slowpoke recolour. Max 22");
+            }
+        if (extra == 3) return TR("options.row.rotom", "Rotom", "Options row: how Rotom looks beside the text box. Max 22");
+        if (extra == 2) return TR("options.row.menu_size", "Menu Size", "Options row: size of the X menu. Max 22");
+        return TR("options.row.battle_size", "Battle Size", "Options row: size of the battle display. Max 22");
+    }
+    static const char *ShownExtraName(int extra, int v)
+    {
+        if (extra == ShapeRow) return v == 0 ? "16:9" : TR("options.value.fill", "Fill", "Options value (Screen Shape): fill a wide screen. Max 12");
+        if (IsLookRow(extra)) return v == 0 ? TR("options.value.on", "On", "Options value: switched on. Max 12") : TR("options.value.off", "Off", "Options value: switched off. Max 12");
+        if (extra == 3)
+            return v == 0 ? TR("options.value.game_art", "Game art", "Options value (Rotom): the game's own art. Max 12")
+                 : v == 1 ? TR("options.value.vector", "Vector", "Options value (Rotom): smooth drawn art. Max 12")
+                          : TR("options.value.pixel", "Pixel", "Options value (Rotom): pixel sprite. Max 12");
+        const bool menu = extra == 2;
+        const int size = menu && v == 2 ? 3 : v;   // Menu Size has no Extra Small
+        return size == 0 ? TR("options.value.medium", "Medium", "Options value (Battle/Menu Size). Max 12")
+             : size == 1 ? TR("options.value.small", "Small", "Options value (Battle/Menu Size). Max 12")
+             : size == 2 ? TR("options.value.extra_small", "Extra Small", "Options value (Battle Size). Max 12")
+                         : TR("options.value.minimal", "Minimal", "Options value (Battle/Menu Size). Max 12");
+    }
+    // The description of an extra row's value, "\n" between its two lines.
+    static const char *ExtraDescription(int extra, int v)
+    {
+        if (extra == ShapeRow)
+            switch (v)
+            {
+            case 0: return TR("options.desc.screen_shape.16_9", "The game's 16:9 picture, with bars at the\nsides of a wider screen.", "Options description box, two lines split by \\n. Max 46 per line");
+            case 1: return TR("options.desc.screen_shape.fill", "The picture fills a screen wider than 16:9\n(most phones); the 3D view widens to match.", "Options description box, two lines split by \\n. Max 46 per line");
+            }
+        if (IsLookRow(extra))
+        {
+            const bool on = v == 0;
+            switch (extra - FirstLookRow)
+            {
+            case 0: return on ? TR("options.desc.look_onix.on", "Shiny Onix and Steelix in ice-blue crystal\n(from the next one you meet).", "Options description box, two lines split by \\n. Max 46 per line")
+                             : TR("options.desc.look_onix.off", "Shiny Onix and Steelix keep the game's own\nshiny colours (from the next one you meet).", "Options description box, two lines split by \\n. Max 46 per line");
+            case 1: return on ? TR("options.desc.look_gengar.on", "Shiny Gengar in white, after hex's look\n(from the next one you meet).", "Options description box, two lines split by \\n. Max 46 per line")
+                             : TR("options.desc.look_gengar.off", "Shiny Gengar keeps the game's own shiny\ncolours (from the next one you meet).", "Options description box, two lines split by \\n. Max 46 per line");
+            case 2: return on ? TR("options.desc.look_dragonite.on", "Shiny Dragonite in baby blue\n(from the next one you meet).", "Options description box, two lines split by \\n. Max 46 per line")
+                             : TR("options.desc.look_dragonite.off", "Shiny Dragonite keeps the game's own green\nshiny colours (from the next one you meet).", "Options description box, two lines split by \\n. Max 46 per line");
+            case 3: return on ? TR("options.desc.look_garchomp.on", "Shiny Garchomp in purple with magenta fins,\nafter hex's look (from the next one you meet).", "Options description box, two lines split by \\n. Max 46 per line")
+                             : TR("options.desc.look_garchomp.off", "Shiny Garchomp keeps the game's own shiny\ncolours (from the next one you meet).", "Options description box, two lines split by \\n. Max 46 per line");
+            case 4: return on ? TR("options.desc.look_slowpoke.on", "Shiny Slowpoke in lavender, after hex's look\n(from the next one you meet).", "Options description box, two lines split by \\n. Max 46 per line")
+                             : TR("options.desc.look_slowpoke.off", "Shiny Slowpoke keeps the game's own pink\nshiny colours (from the next one you meet).", "Options description box, two lines split by \\n. Max 46 per line");
+            }
+        }
+        if (extra == 3)
+            switch (v)
+            {
+            case 0: return TR("options.desc.rotom.game_art", "Rotom beside the text box when it talks:\nthe Rotom Dex art from your game's Pokedex.", "Options description box, two lines split by \\n. Max 46 per line");
+            case 1: return TR("options.desc.rotom.vector", "Rotom beside the text box when it talks:\nsmooth HD art.", "Options description box, two lines split by \\n. Max 46 per line");
+            case 2: return TR("options.desc.rotom.pixel", "Rotom beside the text box when it talks:\na pixel sprite, like the classic games.", "Options description box, two lines split by \\n. Max 46 per line");
+            }
+        if (extra == 2)
+            switch (v)
+            {
+            case 0: return TR("options.desc.menu_size.medium", "The X menu: Alola buttons with an icon and\nthe full name of each screen.", "Options description box, two lines split by \\n. Max 46 per line");
+            case 1: return TR("options.desc.menu_size.small", "A smaller X menu: compact buttons with short\nnames, for more of the world in view.", "Options description box, two lines split by \\n. Max 46 per line");
+            case 2: return TR("options.desc.menu_size.minimal", "The smallest X menu: icon buttons only; the\nchosen one's name shows under them.", "Options description box, two lines split by \\n. Max 46 per line");
+            }
+        switch (v)
+        {
+            case 0: return TR("options.desc.battle_size.medium", "The battle display: full plates with types,\nand the party bar on the command menu.", "Options description box, two lines split by \\n. Max 46 per line");
+            case 1: return TR("options.desc.battle_size.small", "The battle display at 80 %, each part toward\nits corner, for more of the battlefield.", "Options description box, two lines split by \\n. Max 46 per line");
+            case 2: return TR("options.desc.battle_size.extra_small", "The battle display at 65 %, each part toward\nits corner: small, and the most battlefield.", "Options description box, two lines split by \\n. Max 46 per line");
+            case 3: return TR("options.desc.battle_size.minimal", "Slim bars with name, level and HP only: no\ntypes or party bar, for the clearest battlefield.", "Options description box, two lines split by \\n. Max 46 per line");
+        }
+        return "";
+    }
+
     // The list scrolls (owner, 5 Dec: "make that like scrollable"): seven rows show; the window
     // keeps the cursor's row in view with one row below it where there is one.
     static constexpr int VisibleRows = 7;
@@ -556,10 +672,10 @@ namespace OneScreen
                 canvas.VLine(s.x, s.y, s.h, divider);
                 TextStyle text;
                 text.color = hd ? WindowText : OptionText;
-                DrawText(canvas, ExtraLabel(extra), UI::Rect{ r.x + RowTextInset + 2, r.y + 1, split - RowTextInset - 6, r.h - 4 }, text);
+                DrawText(canvas, ShownExtraLabel(extra), UI::Rect{ r.x + RowTextInset + 2, r.y + 1, split - RowTextInset - 6, r.h - 4 }, text);
                 const int v = ExtraValue(extra);
                 text.align = UI::Align::Center;
-                DrawText(canvas, ExtraName(extra, v), UI::Inset(s, 22, 0, 22, 0), text);
+                DrawText(canvas, ShownExtraName(extra, v), UI::Inset(s, 22, 0, 22, 0), text);
                 const s32 cy = s.y + s.h / 2;
                 if (v > 0)
                     DrawValueArrow(canvas, s.x + 6, cy, true, on);
@@ -581,10 +697,10 @@ namespace OneScreen
 
             TextStyle text;
             text.color = hd ? WindowText : OptionText;
-            DrawText(canvas, s_rows[row].label, UI::Rect{ r.x + RowTextInset + 2, r.y + 2, split - RowTextInset - 6, r.h - 6 }, text);
+            DrawText(canvas, ShownRowLabel(row), UI::Rect{ r.x + RowTextInset + 2, r.y + 2, split - RowTextInset - 6, r.h - 6 }, text);
             const int v = m_shown.values[row];
             text.align = UI::Align::Center;
-            DrawText(canvas, v >= 0 ? s_rows[row].values[v] : "?", UI::Inset(s, 22, 0, 22, 0), text);
+            DrawText(canvas, ShownRowValue(row, v), UI::Inset(s, 22, 0, 22, 0), text);
             const s32 cy = s.y + s.h / 2;
             if (v > 0)
                 DrawValueArrow(canvas, s.x + 6, cy, true, selected);
@@ -599,38 +715,15 @@ namespace OneScreen
         canvas.Group(0);
 
         // The row's description (the game's own box sits under the area): an HD window under the list.
-        // Battle Size: a description per choice.
-        static const char *const sizeDesc[BattleSizeCount][2] = {
-            { "The battle display: full plates with types,", "and the party bar on the command menu." },
-            { "The battle display at 80 %, each part toward", "its corner, for more of the battlefield." },
-            { "The battle display at 65 %, each part toward", "its corner: small, and the most battlefield." },
-            { "Slim bars with name, level and HP only: no", "types or party bar, for the clearest battlefield." } };
-        static const char *const menuDesc[MenuSizeCount][2] = {
-            { "The X menu: Alola buttons with an icon and", "the full name of each screen." },
-            { "A smaller X menu: compact buttons with short", "names, for more of the world in view." },
-            { "The smallest X menu: icon buttons only; the", "chosen one's name shows under them." } };
-        static const char *const rotomDesc[3][2] = {
-            { "Rotom beside the text box when it talks:", "the Rotom Dex art from your game's Pokedex." },
-            { "Rotom beside the text box when it talks:", "smooth HD art." },
-            { "Rotom beside the text box when it talks:", "a pixel sprite, like the classic games." } };
         const int sizeNow = ExtraValue(m_extra) < ExtraCount(m_extra) ? ExtraValue(m_extra) : 0;
-        static const char *const lookDesc[LookRows][2][2] = {
-            { { "Shiny Onix and Steelix in ice-blue crystal", "(from the next one you meet)." },
-              { "Shiny Onix and Steelix keep the game's own", "shiny colours (from the next one you meet)." } },
-            { { "Shiny Gengar in white, after hex's look", "(from the next one you meet)." },
-              { "Shiny Gengar keeps the game's own shiny", "colours (from the next one you meet)." } },
-            { { "Shiny Dragonite in baby blue", "(from the next one you meet)." },
-              { "Shiny Dragonite keeps the game's own green", "shiny colours (from the next one you meet)." } },
-            { { "Shiny Garchomp in purple with magenta fins,", "after hex's look (from the next one you meet)." },
-              { "Shiny Garchomp keeps the game's own shiny", "colours (from the next one you meet)." } },
-            { { "Shiny Slowpoke in lavender, after hex's look", "(from the next one you meet)." },
-              { "Shiny Slowpoke keeps the game's own pink", "shiny colours (from the next one you meet)." } } };
-        static const char *const shapeDesc[2][2] = {
-            { "The game's 16:9 picture, with bars at the", "sides of a wider screen." },
-            { "The picture fills a screen wider than 16:9", "(most phones); the 3D view widens to match." } };
-        const int look = IsLookRow(m_extra) ? m_extra - FirstLookRow : 0;
-        const std::string desc1 = m_extra == ShapeRow ? shapeDesc[sizeNow][0] : IsLookRow(m_extra) ? lookDesc[look][sizeNow][0] : m_extra == 3 ? rotomDesc[sizeNow][0] : m_extra == 2 ? menuDesc[sizeNow][0] : m_extra ? sizeDesc[sizeNow][0] : m_desc1;
-        const std::string desc2 = m_extra == ShapeRow ? shapeDesc[sizeNow][1] : IsLookRow(m_extra) ? lookDesc[look][sizeNow][1] : m_extra == 3 ? rotomDesc[sizeNow][1] : m_extra == 2 ? menuDesc[sizeNow][1] : m_extra ? sizeDesc[sizeNow][1] : m_desc2;
+        std::string desc1 = m_desc1, desc2 = m_desc2;
+        if (m_extra)
+        {
+            const std::string d = ExtraDescription(m_extra, sizeNow);
+            const size_t cut = d.find('\n');
+            desc1 = d.substr(0, cut);
+            desc2 = cut == std::string::npos ? std::string() : d.substr(cut + 1);
+        }
         if (!m_shown.dialog && !(desc1.empty() && desc2.empty()))
         {
             const s32 boxTop = area.y + 6 + VisibleRows * pitch + 1;
@@ -648,15 +741,16 @@ namespace OneScreen
         if (!m_shown.dialog)
         {
             if (!m_confirming)
-                DrawScreenPrompts(canvas, area, { { Button::B, "Back" } }, { { Button::A, "Confirm" } });
+                DrawScreenPrompts(canvas, area, { { Button::B, TR("prompt.back", "Back", "Button hint beside B: go back. Max 10") } },
+                                  { { Button::A, TR("prompt.confirm", "Confirm", "Button hint beside A: confirm. Max 10") } });
             return;
         }
 
         // The game's question: the list dims, the message window covers its
         // top, Yes / No pills at the right with the cursor.
         canvas.FillRect(area, UI::Rgb(0x00, 0x00, 0x00, 0x60));
-        const UI::Rect below = DrawMessageWindow(canvas, UI::Inset(area, 4, 4, 4, 0), "Would you like to make these changes?");
-        const char *answers[2] = { "Yes", "No" };
+        const UI::Rect below = DrawMessageWindow(canvas, UI::Inset(area, 4, 4, 4, 0), TR("options.question", "Would you like to make these changes?", "Options: the game's own question when leaving. Max 46"));
+        const char *answers[2] = { TR("prompt.yes", "Yes", "Answer Yes. Max 10"), TR("prompt.no", "No", "Answer No. Max 10") };
         const s32 pillW = 124;
         for (int c = 0; c < 2; c++)
         {
@@ -664,7 +758,8 @@ namespace OneScreen
             DrawRow(canvas, pill, RowKind::Option, answers[c], c == m_shown.choice && !m_confirming);
         }
         if (!m_confirming)
-            DrawScreenPrompts(canvas, area, { { Button::B, "No" } }, { { Button::A, "Choose" } });
+            DrawScreenPrompts(canvas, area, { { Button::B, TR("prompt.no", "No", "Answer No. Max 10") } },
+                                  { { Button::A, TR("prompt.choose", "Choose", "Button hint beside A: choose this. Max 10") } });
     }
 
     std::string OptionsScreen::Status(void) const

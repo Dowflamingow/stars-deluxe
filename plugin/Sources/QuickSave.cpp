@@ -1,4 +1,5 @@
 #include "QuickSave.hpp"
+#include "Lang.hpp"
 #include "Screens/Notice.hpp"
 #include <3ds.h>
 #include <CTRPluginFramework.hpp>
@@ -98,7 +99,11 @@ namespace OneScreen
     {
         log.push_back("save: " + result);
         // Stars Deluxe: when it saved, so a glance says the save is fresh.
-        ShowNotice(result == "saved" ? "Saved \xC2\xB7 " + ClockText() : "Save: " + result,
+        // The notice in our menus' language; a reason (the log's words) stays as it is.
+        const std::string shown = result == "saved"
+            ? Lang::Fill(TR("notice.saved", "Saved \xC2\xB7 {time}", "Notice after a quick save; {time} is the clock, e.g. 1:14 PM. Max 24"), { { "time", ClockText() } })
+            : Lang::Fill(TR("notice.save_problem", "Save: {result}", "Notice when a quick save didn't happen; {result} is a reason in English. Keep it short"), { { "result", result } });
+        ShowNotice(shown,
                    result == "saved" ? NoticeKind::Done : NoticeKind::Problem, result == "saved" ? 150 : 240);
     }
 
@@ -120,7 +125,7 @@ namespace OneScreen
         }
         s_previousPanel = GetPanelMode();
         SetPanelMode(PanelMode::Off);
-        ShowNotice("Saving...", NoticeKind::Busy, 600);
+        ShowNotice(TR("notice.saving", "Saving...", "Notice while a quick save runs. Max 20"), NoticeKind::Busy, 600);
         log.push_back("save: saving");
     }
 

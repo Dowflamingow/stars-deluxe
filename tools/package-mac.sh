@@ -24,6 +24,10 @@ cp .local/azahar-src/src/android/app/src/main/assets/fonts/Nunito.ttf "$APP/Cont
 # (stars_overlay.cpp InstallBundledPlugin), so players copy nothing.
 tools/build-plugin.sh > .local/package-mac-plugin.log 2>&1 || die "plugin build failed (.local/package-mac-plugin.log)"
 cp plugin/usum-onescreen.3gx "$APP/Contents/Resources/usum-onescreen.3gx"
+# The menu translations (plugin/lang/*.json but en.json: English is built into the plugin), which
+# the app installs into the plugin folder's lang/ (InstallBundledLang).
+mkdir -p "$APP/Contents/Resources/lang"
+for f in plugin/lang/*.json; do [ "$(basename "$f")" = en.json ] || cp "$f" "$APP/Contents/Resources/lang/"; done
 
 P="$APP/Contents/Info.plist"
 # The app icon: the owner's star logo picture (art/social/pfp-1200.png, the X profile picture),

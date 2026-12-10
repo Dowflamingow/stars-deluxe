@@ -52,6 +52,10 @@ Copy-Item art/logo/stars-deluxe-logo.png "$Out/title-logo.png"
 Copy-Item art/music/stars-deluxe-title.m4a "$Out/title-theme.m4a"
 Copy-Item "$Src/src/android/app/src/main/assets/fonts/Nunito.ttf" "$Out/Nunito.ttf"
 Copy-Item $Plugin "$Out/usum-onescreen.3gx"
+# The menu translations (but en.json: English is built into the plugin); the app installs them
+# into the plugin folder's lang/ (stars_overlay.cpp InstallBundledLang).
+New-Item -ItemType Directory -Force "$Out/lang" | Out-Null
+Get-ChildItem plugin/lang/*.json -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne "en.json" } | ForEach-Object { Copy-Item $_.FullName "$Out/lang/" }
 
 Copy-Item LICENSE "$Out/LICENSE-StarsDeluxe.txt"
 Copy-Item docs/PLAYING.md "$Out/PLAYING.md"

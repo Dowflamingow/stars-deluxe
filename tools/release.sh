@@ -48,9 +48,13 @@ export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 export JAVA_HOME="${JAVA_HOME:-$(ls -d $R/.local/jdk/*/Contents/Home 2>/dev/null | head -1)}"
 CMAKE=.local/buildtools/lib/python3.9/site-packages/cmake/data/bin/cmake
 
+python3 -I tools/lang-extract.py --check || die "plugin/lang/en.json is out of date: run tools/lang-extract.py and commit it"
 echo "release: plugin"
 tools/build-plugin.sh > .local/release-plugin.log 2>&1 || die "plugin build failed (.local/release-plugin.log)"
 cp plugin/usum-onescreen.3gx "$AZ/src/android/app/src/main/assets/plugin/usum-onescreen.3gx"
+# The menu translations (but en.json: English is built in), installed by StarsPlugin.kt.
+rm -rf "$AZ/src/android/app/src/main/assets/lang"; mkdir -p "$AZ/src/android/app/src/main/assets/lang"
+for f in plugin/lang/*.json; do [ "$(basename "$f")" = en.json ] || cp "$f" "$AZ/src/android/app/src/main/assets/lang/"; done
 
 echo "release: Android app"
 (cd "$AZ/src/android" && ./gradlew assembleVanillaRelease > "$R/.local/release-apk.log" 2>&1) || die "APK build failed (.local/release-apk.log)"

@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "Lang.hpp"
 #include "Settings.hpp"
 #include "UI/Layout.hpp"
 #include "UI/Theme.hpp"
@@ -566,13 +567,54 @@ namespace OneScreen
         canvas.HLine(fill.x + radius - 4, fill.y + fill.h - 3, fill.w - 2 * (radius - 4), Mix(color, Rgb(0, 0, 0), 90));
     }
 
+
+    // --- Names in our menus' language (Lang.hpp) ---
+    // The full name, "\n" between its two lines on a big button (the game's own names, so the
+    // translations use each language's official X menu words).
+    static std::string FullName(const XMenuEntry &e)
+    {
+        const std::string n = e.name;
+        if (n == "pokemon")          return TR("xmenu.name.pokemon", "Pok\xC3\xA9mon", "X menu button, the party. Game's own word. Max 10 per line");
+        if (n == "pokedex")          return TR("xmenu.name.pokedex", "Pok\xC3\xA9" "dex", "X menu button. Game's own word. Max 10 per line");
+        if (n == "bag")              return TR("xmenu.name.bag", "Bag", "X menu button. Game's own word. Max 10 per line");
+        if (n == "photo_album")      return TR("xmenu.name.photo_album", "Photo\nAlbum", "X menu button, two lines split by \\n. Game's own word. Max 10 per line");
+        if (n == "quick_link")       return TR("xmenu.name.quick_link", "Quick\nLink", "X menu button, two lines split by \\n. Game's own word. Max 10 per line");
+        if (n == "festival_plaza")   return TR("xmenu.name.festival_plaza", "Festival\nPlaza", "X menu button, two lines split by \\n. Game's own word. Max 10 per line");
+        if (n == "trainer_passport") return TR("xmenu.name.trainer_passport", "Trainer\nPassport", "X menu button, two lines split by \\n. Game's own word. Max 10 per line");
+        if (n == "poke_pelago")      return TR("xmenu.name.poke_pelago", "Pok\xC3\xA9\nPelago", "X menu button, two lines split by \\n. Game's own word. Max 10 per line");
+        if (n == "pokemon_refresh")  return TR("xmenu.name.pokemon_refresh", "Pok\xC3\xA9mon\nRefresh", "X menu button, two lines split by \\n. Game's own word. Max 10 per line");
+        if (n == "qr_scanner")       return TR("xmenu.name.qr_scanner", "QR\nScanner", "X menu button, two lines split by \\n. Game's own word. Max 10 per line");
+        if (n == "battle_video")     return TR("xmenu.name.battle_video", "Battle\nVideo", "X menu button, two lines split by \\n. Game's own word. Max 10 per line");
+        if (n == "options")          return TR("xmenu.name.options", "Options", "X menu button. Game's own word. Max 10 per line");
+        if (n == "map")              return TR("xmenu.name.map", "Map", "X menu button (the island map). Max 10");
+        if (n == "save")             return TR("xmenu.name.save", "Save", "X menu button (save the game). Max 10");
+        return std::string(e.line1) + (e.line2[0] ? std::string("\n") + e.line2 : std::string());
+    }
+
+    static void NameLines(const XMenuEntry &e, std::string &l1, std::string &l2)
+    {
+        const std::string full = FullName(e);
+        const size_t cut = full.find('\n');
+        l1 = full.substr(0, cut);
+        l2 = cut == std::string::npos ? std::string() : full.substr(cut + 1);
+    }
+
+    static std::string OneLine(const XMenuEntry &e)
+    {
+        std::string full = FullName(e);
+        for (char &c : full) if (c == '\n') c = ' ';
+        return full;
+    }
+
     // White capitals with a dark outline in the entry's colour, one or two
     // lines, at the game's size if they fit, else smaller. The system font
     // (no game font loaded) is wider: there, labels that don't fit in
     // capitals keep their own case.
     static void DrawLabel(UI::Canvas &canvas, const XMenuEntry &e, const UI::Rect &r, UI::Color color)
     {
-        const bool two = e.line2[0] != '\0';
+        std::string name1, name2;
+        NameLines(e, name1, name2);
+        const bool two = !name2.empty();
         const UI::Rect box = UI::Inset(r, 6, 3, 6, 4);
         Theme::TextStyle style;
         style.color = Rgb(255, 255, 255);
@@ -581,8 +623,8 @@ namespace OneScreen
         std::string line1, line2;
         const auto fits = [&](bool upper, Theme::TextSize size)
         {
-            line1 = upper ? Theme::Upper(e.line1) : std::string(e.line1);
-            line2 = upper ? Theme::Upper(e.line2) : std::string(e.line2);
+            line1 = upper ? Theme::Upper(name1) : name1;
+            line2 = upper ? Theme::Upper(name2) : name2;
             style.size = size;
             return Theme::MeasureText(line1, size) <= box.w && Theme::MeasureText(line2, size) <= box.w
                    && (two ? 2 : 1) * Theme::LineHeight(size) <= box.h + 4;
@@ -605,29 +647,31 @@ namespace OneScreen
     static std::string ShortLabel(const XMenuEntry &e)
     {
         const std::string n = e.name;
-        if (n == "trainer_passport") return "Passport";
-        if (n == "pokemon_refresh")  return "Refresh";
-        if (n == "poke_pelago")      return "Pelago";
-        if (n == "festival_plaza")   return "Plaza";
-        if (n == "photo_album")      return "Album";
-        if (n == "quick_link")       return "Link";
-        if (n == "qr_scanner")       return "QR";
-        if (n == "battle_video")     return "Video";
-        return e.line1;
+        if (n == "trainer_passport") return TR("xmenu.short.trainer_passport", "Passport", "Small X menu: one short word for Trainer Passport. Max 9");
+        if (n == "pokemon_refresh")  return TR("xmenu.short.pokemon_refresh", "Refresh", "Small X menu: one short word for Pokemon Refresh. Max 9");
+        if (n == "poke_pelago")      return TR("xmenu.short.poke_pelago", "Pelago", "Small X menu: one short word for Poke Pelago. Max 9");
+        if (n == "festival_plaza")   return TR("xmenu.short.festival_plaza", "Plaza", "Small X menu: one short word for Festival Plaza. Max 9");
+        if (n == "photo_album")      return TR("xmenu.short.photo_album", "Album", "Small X menu: one short word for Photo Album. Max 9");
+        if (n == "quick_link")       return TR("xmenu.short.quick_link", "Link", "Small X menu: one short word for Quick Link. Max 9");
+        if (n == "qr_scanner")       return TR("xmenu.short.qr_scanner", "QR", "Small X menu: one short word for QR Scanner. Max 9");
+        if (n == "battle_video")     return TR("xmenu.short.battle_video", "Video", "Small X menu: one short word for Battle Video. Max 9");
+        std::string l1, l2;
+        NameLines(e, l1, l2);
+        return l1;
     }
 
     static std::string DockLabel(const XMenuEntry &e)
     {
         const std::string n = e.name;
-        if (n == "trainer_passport") return "Passport";
-        if (n == "pokemon_refresh")  return "Refresh";
-        if (n == "poke_pelago")      return "Pok\xC3\xA9 Pelago";
-        if (n == "festival_plaza")   return "Fest. Plaza";
-        if (n == "photo_album")      return "Photo Album";
-        if (n == "quick_link")       return "Quick Link";
-        if (n == "qr_scanner")       return "QR Scanner";
-        if (n == "battle_video")     return "Battle Video";
-        return e.line2[0] ? std::string(e.line1) + " " + e.line2 : std::string(e.line1);
+        if (n == "trainer_passport") return TR("xmenu.dock.trainer_passport", "Passport", "X menu side dock: Trainer Passport on one line. Max 12");
+        if (n == "pokemon_refresh")  return TR("xmenu.dock.pokemon_refresh", "Refresh", "X menu side dock: Pokemon Refresh on one line. Max 12");
+        if (n == "poke_pelago")      return TR("xmenu.dock.poke_pelago", "Pok\xC3\xA9 Pelago", "X menu side dock: Poke Pelago on one line. Max 12");
+        if (n == "festival_plaza")   return TR("xmenu.dock.festival_plaza", "Fest. Plaza", "X menu side dock: Festival Plaza on one line, abbreviated. Max 12");
+        if (n == "photo_album")      return TR("xmenu.dock.photo_album", "Photo Album", "X menu side dock: Photo Album on one line. Max 12");
+        if (n == "quick_link")       return TR("xmenu.dock.quick_link", "Quick Link", "X menu side dock: Quick Link on one line. Max 12");
+        if (n == "qr_scanner")       return TR("xmenu.dock.qr_scanner", "QR Scanner", "X menu side dock: QR Scanner on one line. Max 12");
+        if (n == "battle_video")     return TR("xmenu.dock.battle_video", "Battle Video", "X menu side dock: Battle Video on one line. Max 12");
+        return OneLine(e);
     }
 
     // --- Stars Deluxe X menu buttons (owner, 4 Dec: "each option ... with a button image",
@@ -923,9 +967,11 @@ namespace OneScreen
         style.outline = Mix(base, Rgb(0, 0, 0), 150);
         style.fit = true;
         const bool small = s_dock && SmallMenu();
-        const std::string one = small ? ShortLabel(e) : s_dock ? DockLabel(e) : (e.line2[0] ? std::string(e.line1) + " " + e.line2 : std::string(e.line1));
+        std::string name1, name2;
+        NameLines(e, name1, name2);
+        const std::string one = small ? ShortLabel(e) : s_dock ? DockLabel(e) : OneLine(e);
         const int line = Theme::LineHeight(style.size);
-        if (small || Theme::MeasureText(one, style.size) <= box.w || e.line2[0] == '\0')
+        if (small || Theme::MeasureText(one, style.size) <= box.w || name2.empty())
         {
             // One line, never taller than the pill less a margin.
             const int h = std::min<int>(line, r.h - 8);
@@ -950,8 +996,8 @@ namespace OneScreen
         else
         {
             // Two compact lines, 3 px clear of the rim top and bottom (owner: Poke Pelago stuck out).
-            std::string l1 = e.line1, l2 = e.line2;
-            if (name == "festival_plaza" && s_dock) l1 = "Fest.";
+            std::string l1 = name1, l2 = name2;
+            if (name == "festival_plaza" && s_dock) l1 = TR("xmenu.dock.festival_plaza_line1", "Fest.", "X menu side dock, first of two lines for Festival Plaza, abbreviated. Max 6");
             const int h = std::min<int>(line, (r.h - 6) / 2);
             const int t = r.y + (r.h - 2 * h) / 2;
             style.maxHeight = h;
@@ -1018,10 +1064,11 @@ namespace OneScreen
         if (view.opening >= 0 && view.opening < (int)entries.size())
         {
             const XMenuEntry &e = entries[view.opening];
-            message = std::string("Opening ") + e.line1 + (e.line2[0] ? " " : "") + e.line2 + "...";
+            message = Lang::Fill(TR("xmenu.opening", "Opening {name}...", "X menu footer while a screen opens; {name} is an X menu entry. Max 30"),
+                                 { { "name", OneLine(e) } });
         }
         else if (valid && !Enabled(view.enabled, view.cursor))
-            message = "Not available here: use the bottom screen (panel)";
+            message = TR("xmenu.not_here", "Not available here: use the bottom screen (panel)", "X menu footer for an entry our menu can't open here. Max 52");
         if (!message.empty())
         {
             const UI::Rect window = UI::Inset(footer, 0, -3, 0, -3);
@@ -1037,8 +1084,11 @@ namespace OneScreen
         // so no "(L+R)" hint.
         const bool bottom = valid && OpensOnBottom(view.cursor) && !s_dock;
         struct Chip { Theme::Button button; const char *label; };
-        const Chip chips[] = { { Theme::Button::A, bottom ? "Open (L+R)" : "Open" }, { Theme::Button::B, "Close" },
-                               { Theme::Button::Y, "Save" }, { Theme::Button::L, "" }, { Theme::Button::R, "Page" } };
+        const Chip chips[] = { { Theme::Button::A, bottom ? TR("xmenu.prompt.open_lr", "Open (L+R)", "X menu button hint beside A; L+R is the key combo, keep it. Max 12")
+                                                          : TR("xmenu.prompt.open", "Open", "X menu button hint beside A. Max 10") },
+                               { Theme::Button::B, TR("prompt.close", "Close", "Button hint beside B: close this menu. Max 10") },
+                               { Theme::Button::Y, TR("xmenu.prompt.save", "Save", "X menu button hint beside Y: save the game. Max 10") },
+                               { Theme::Button::L, "" }, { Theme::Button::R, TR("xmenu.prompt.page", "Page", "X menu button hint beside R: next page of buttons. Max 10") } };
         // The dock has no room (or need) for Y (on the Save tile) and the page keys.
         const int count = s_dock ? 2 : 5;
         if (s_dock && Minimal())

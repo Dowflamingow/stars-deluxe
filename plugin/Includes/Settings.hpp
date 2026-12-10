@@ -98,6 +98,7 @@ namespace OneScreen
         bool         lavenderSlowpoke = true;       // shiny Slowpoke in lavender after hex (built-in recolour), owner, 6 Dec
         bool         purpleGarchomp = true;         // shiny Garchomp in purple after hex (built-in recolour), owner, 6 Dec
         uint8_t      rotomStyle = 0;                // Rotom pop-up: 0 the game's own Rotom Dex art, 1 vector, 2 pixel (owner, 5 Dec)
+        char         language[12] = {};             // our menus' language: "" follows the game (Lang.hpp)
         bool         quickReset = true;             // soft reset straight back to Continue (TitleScreen)
         unsigned     shinyOdds = 4096;              // shiny odds per roll: 1 in this (ShinyOdds.hpp)
         bool         instantText = false;

@@ -1,3 +1,4 @@
+#include "Lang.hpp"
 #include "PhotoMode.hpp"
 #include "Screens/Notice.hpp"
 
@@ -108,7 +109,7 @@ namespace OneScreen
         if (*why)
         {
             s_requested = false;
-            ShowNotice(std::string("Photo mode: refused - ") + why, NoticeKind::Problem);
+            ShowNotice(Lang::Fill(TR("notice.photo_refused", "Photo mode: refused - {reason}", "Notice when photo mode can't start; {reason} is in English. Keep it short"), { { "reason", why } }), NoticeKind::Problem);
             return true;
         }
 
@@ -143,7 +144,7 @@ namespace OneScreen
             InputCaptureBegin(capture, (capture & CaptureStickBits) != 0, (capture & CaptureTouchBit) != 0);
             OSD::LightweightMode = lightweight;
             Process::Play();
-            ShowNotice("Photo mode: refused - frame/input unavailable or state changed", NoticeKind::Problem);
+            ShowNotice(TR("notice.photo_unavailable", "Photo mode: refused - frame/input unavailable or state changed", "Notice when photo mode can't start. Max 64"), NoticeKind::Problem);
             return true;
         }
 
@@ -164,7 +165,7 @@ namespace OneScreen
             InputCaptureBegin(capture, (capture & CaptureStickBits) != 0, (capture & CaptureTouchBit) != 0);
             OSD::LightweightMode = lightweight;
             Process::Play();
-            ShowNotice("Photo mode: not enough memory for the frozen frame", NoticeKind::Problem);
+            ShowNotice(TR("notice.photo_memory", "Photo mode: not enough memory for the frozen frame", "Notice when photo mode has no memory. Max 64"), NoticeKind::Problem);
             return true;
         }
         std::memcpy(cleanTop.get(), (void *)top.LeftFramebuffer, topBytes);

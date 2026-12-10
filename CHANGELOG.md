@@ -6,6 +6,16 @@ All notable changes to Stars Deluxe, one section per release
 
 ## [Unreleased]
 
+## [0.1.0-beta.16]
+
+### Added
+
+- Menu translations, step one: Stars Deluxe's own menus (X menu, Options rows and descriptions, the Stars menu, notices) can now show in your language. They follow the game's language, or pick one with `language =` in usum-onescreen.ini (for example `pt-BR`). Translations are being written; until one is ready for your language, the menus stay in English. How to help: docs/TRANSLATING.md.
+
+### Fixed
+
+- Battles: on the "Confirm spread move" page (Razor Leaf, Dazzling Gleam, Earthquake…) only the Pokémon under the cursor lit up, though the move hits all of them. Every Pokémon it hits is highlighted now.
+
 ## [0.1.0-beta.15]
 
 ### Fixed
