@@ -1334,7 +1334,10 @@ namespace OneScreen
         else if (s_forcedOff)
         {
             s_forcedOff = false;
-            AutoPanelSetEnabled(AutoPanelEnabled());
+            if (inBag && !s_game.Valid())
+                AutoPanelScreenClosed();
+            else
+                AutoPanelSetEnabled(AutoPanelEnabled());
         }
 
         // The level-up card sits over the HD Bag, which stays drawn (as it was) but neither

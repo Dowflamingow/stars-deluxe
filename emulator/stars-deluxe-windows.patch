@@ -65,7 +65,7 @@ index 26bb807..bb22e90 100644
  target_link_libraries(citra_qt PRIVATE ${PLATFORM_LIBRARIES} Threads::Threads)
  
 diff --git a/src/citra_qt/citra_qt.cpp b/src/citra_qt/citra_qt.cpp
-index 448d6a8..17201c0 100644
+index 448d6a8..a5017b5 100644
 --- a/src/citra_qt/citra_qt.cpp
 +++ b/src/citra_qt/citra_qt.cpp
 @@ -44,6 +44,10 @@
@@ -79,7 +79,44 @@ index 448d6a8..17201c0 100644
  #include "citra_qt/camera/qt_multimedia_camera.h"
  #include "citra_qt/camera/still_image_camera.h"
  #include "citra_qt/citra_qt.h"
-@@ -1054,6 +1058,16 @@ void GMainWindow::RestoreUIState() {
+@@ -259,6 +263,17 @@ static int GetMajorVersion(const std::string& version) {
+ }
+ #endif
+ 
++#ifdef _WIN32
++/// Stars Deluxe: exists while a game is starting on Vulkan. Still there at the next start means
++/// Vulkan closed the app.
++static std::string StarsVulkanMarker() {
++    return FileUtil::GetUserPath(FileUtil::UserPath::ConfigDir) + "stars_vulkan_starting";
++}
++
++/// Counts game starts, so that one start's 20 s timer can't remove a later start's marker.
++static int stars_game_starts = 0;
++#endif
++
+ GMainWindow::GMainWindow(Core::System& system_)
+     : ui{std::make_unique<Ui::MainWindow>()}, system{system_}, movie{system.Movie()},
+       user_data_migrator{this}, config{std::make_unique<QtConfig>()}, emu_thread{nullptr} {
+@@ -542,11 +557,14 @@ GMainWindow::GMainWindow(Core::System& system_)
+     physical_devices = GetVulkanPhysicalDevices();
+ #endif
+ #if defined(_WIN32) && defined(ENABLE_VULKAN) && defined(ENABLE_OPENGL)
+-    // Stars Deluxe: Vulkan is the Windows default; a PC without a Vulkan device starts on OpenGL.
+-    if (physical_devices.empty() &&
+-        Settings::values.graphics_api.GetValue() == Settings::GraphicsAPI::Vulkan) {
+-        LOG_WARNING(Frontend, "Stars Deluxe: no Vulkan device found, using OpenGL");
++    // Stars Deluxe: Vulkan is the Windows default; a PC that can't run it starts on OpenGL. Some
++    // old GPUs list a Vulkan device that the renderer then refuses, closing the app. (Drivers
++    // that crash while starting are caught in BootGame.)
++    if (Settings::values.graphics_api.GetValue() == Settings::GraphicsAPI::Vulkan &&
++        !IsVulkanDeviceUsable(Settings::values.physical_device.GetValue())) {
++        LOG_WARNING(Frontend, "Stars Deluxe: no usable Vulkan device found, using OpenGL");
+         Settings::values.graphics_api = Settings::GraphicsAPI::OpenGL;
++        UpdateAPIIndicator();
+     }
+ #endif
+ 
+@@ -1054,6 +1072,16 @@ void GMainWindow::RestoreUIState() {
  
      game_list->LoadInterfaceLayout();
  
@@ -96,7 +133,74 @@ index 448d6a8..17201c0 100644
      ui->action_Single_Window_Mode->setChecked(UISettings::values.single_window_mode.GetValue());
      ToggleWindowMode();
  
-@@ -2796,7 +2810,27 @@ void GMainWindow::ToggleSecondaryFullscreen() {
+@@ -1591,6 +1619,25 @@ void GMainWindow::BootGame(const QString& filename) {
+             title_id == 0 ? name : fmt::format("{:016X}", title_id);
+         LOG_INFO(Frontend, "Loading per application config file for title {}", config_file_name);
+         QtConfig per_game_config(config_file_name, QtConfig::ConfigType::PerGameConfig);
++#if defined(_WIN32) && defined(ENABLE_VULKAN) && defined(ENABLE_OPENGL)
++        // Stars Deluxe: the marker is still there, so the last start on Vulkan closed the app.
++        // Checked after the per-game settings, so a per-game choice of Vulkan falls back too.
++        if (Settings::values.graphics_api.GetValue() == Settings::GraphicsAPI::Vulkan &&
++            FileUtil::Exists(StarsVulkanMarker())) {
++            LOG_WARNING(Frontend, "Stars Deluxe: closed while starting on Vulkan, using OpenGL");
++            FileUtil::Delete(StarsVulkanMarker());
++            Settings::values.graphics_api.SetGlobal(true);
++            Settings::values.graphics_api = Settings::GraphicsAPI::OpenGL;
++            per_game_config.Save();
++            config->Save();
++            UpdateAPIIndicator();
++            QMessageBox::information(
++                this, tr("Switched to OpenGL"),
++                tr("Stars Deluxe closed while starting last time, so it now uses OpenGL instead "
++                   "of Vulkan.<br/><br/>You can change it back in <b>Emulation > Configure > "
++                   "Graphics</b>."));
++        }
++#endif
+     }
+ 
+     // Artic Server cannot accept a client multiple times, so multiple loaders are not
+@@ -1615,7 +1662,16 @@ void GMainWindow::BootGame(const QString& filename) {
+     game_list->SaveInterfaceLayout();
+     config->Save();
+ 
++#ifdef _WIN32
++    if (Settings::values.graphics_api.GetValue() == Settings::GraphicsAPI::Vulkan) {
++        FileUtil::CreateEmptyFile(StarsVulkanMarker());
++    }
++#endif
++
+     if (!LoadROM(filename)) {
++#ifdef _WIN32
++        FileUtil::Delete(StarsVulkanMarker()); // The app survived: not a Vulkan crash.
++#endif
+         render_window->ReleaseRenderTarget();
+         secondary_window->ReleaseRenderTarget();
+         return;
+@@ -1698,12 +1754,23 @@ void GMainWindow::BootGame(const QString& filename) {
+     }
+ 
+     OnResumeGame(true);
++#ifdef _WIN32
++    // Stars Deluxe: still running after 20 s, so Vulkan started fine.
++    QTimer::singleShot(20000, this, [start = ++stars_game_starts] {
++        if (start == stars_game_starts) {
++            FileUtil::Delete(StarsVulkanMarker());
++        }
++    });
++#endif
+ }
+ 
+ void GMainWindow::ShutdownGame() {
+     if (!emulation_running) {
+         return;
+     }
++#ifdef _WIN32
++    FileUtil::Delete(StarsVulkanMarker()); // Closed by the player, not by a crash.
++#endif
+     stars_overlay->Stop();
+ 
+     if (ui->action_Fullscreen->isChecked()) {
+@@ -2796,7 +2863,27 @@ void GMainWindow::ToggleSecondaryFullscreen() {
      }
  }
  
@@ -396,6 +500,40 @@ index 0db5928..8e0ff7c 100644
  
  private:
      struct Tween {
+diff --git a/src/citra_qt/util/graphics_device_info.cpp b/src/citra_qt/util/graphics_device_info.cpp
+index da2ba7c..c250390 100644
+--- a/src/citra_qt/util/graphics_device_info.cpp
++++ b/src/citra_qt/util/graphics_device_info.cpp
+@@ -47,4 +47,17 @@ std::vector<QString> GetVulkanPhysicalDevices() {
+ 
+     return result;
+ }
++
++bool IsVulkanDeviceUsable(std::size_t index) {
++    try {
++        Vulkan::Instance instance{};
++        const auto physical_devices = instance.GetPhysicalDevices();
++        return index < physical_devices.size() &&
++               physical_devices[index].getProperties().apiVersion >=
++                   Vulkan::TargetVulkanApiVersion;
++    } catch (const std::runtime_error& err) {
++        LOG_ERROR(Frontend, "Error occured while querying for physical devices: {}", err.what());
++        return false;
++    }
++}
+ #endif
+diff --git a/src/citra_qt/util/graphics_device_info.h b/src/citra_qt/util/graphics_device_info.h
+index b3dd802..a051f3a 100644
+--- a/src/citra_qt/util/graphics_device_info.h
++++ b/src/citra_qt/util/graphics_device_info.h
+@@ -15,4 +15,7 @@ QString GetOpenGLRenderer();
+ #ifdef ENABLE_VULKAN
+ /// Returns a list of all available vulkan GPUs.
+ std::vector<QString> GetVulkanPhysicalDevices();
++
++/// Stars Deluxe: whether the GPU at this index is new enough for the Vulkan renderer.
++bool IsVulkanDeviceUsable(std::size_t index);
+ #endif
 diff --git a/src/common/common_paths.h b/src/common/common_paths.h
 index 6495f2a..0875bc0 100644
 --- a/src/common/common_paths.h
@@ -410,3 +548,160 @@ index 6495f2a..0875bc0 100644
  #define LEGACY_CITRA_DATA_DIR "Citra"
  #define LEGACY_LIME3DS_DATA_DIR "Lime3DS"
  #elif defined(__APPLE__)
+diff --git a/src/input_common/main.cpp b/src/input_common/main.cpp
+index 42025eb..90b1226 100644
+--- a/src/input_common/main.cpp
++++ b/src/input_common/main.cpp
+@@ -5,6 +5,7 @@
+ #include <iostream>
+ #include <memory>
+ #include <thread>
++#include "common/logging/log.h"
+ #include "common/param_package.h"
+ #include "input_common/analog_from_button.h"
+ #ifdef ENABLE_GCADAPTER
+@@ -67,6 +68,12 @@ void Shutdown() {
+     motion_emu.reset();
+     Input::UnregisterFactory<Input::TouchDevice>("emu_window");
+     Input::UnregisterFactory<Input::TouchDevice>("touch_from_button");
++    // Stars Deluxe: SDL is still stuck on a controller, and any SDL call would wait for it too.
++    // Leave it all to the operating system; the app is closing.
++    if (sdl && sdl->IsStillStarting()) {
++        LOG_WARNING(Input, "Controllers never finished starting; leaving SDL as it is");
++        static_cast<void>(sdl.release());
++    }
+     sdl.reset();
+     udp.reset();
+ }
+diff --git a/src/input_common/sdl/sdl.h b/src/input_common/sdl/sdl.h
+index d7f24c6..9a34fdb 100644
+--- a/src/input_common/sdl/sdl.h
++++ b/src/input_common/sdl/sdl.h
+@@ -30,6 +30,12 @@ public:
+     virtual ~State() = default;
+ 
+     virtual Pollers GetPollers(Polling::DeviceType type) = 0;
++
++    /// Stars Deluxe: true while SDL is still starting on its own thread (a controller that never
++    /// answers). That thread is using this object, so it must not be destroyed.
++    virtual bool IsStillStarting() const {
++        return false;
++    }
+ };
+ 
+ class NullState : public State {
+diff --git a/src/input_common/sdl/sdl_impl.cpp b/src/input_common/sdl/sdl_impl.cpp
+index 4388fbe..c8e9f0d 100644
+--- a/src/input_common/sdl/sdl_impl.cpp
++++ b/src/input_common/sdl/sdl_impl.cpp
+@@ -782,10 +782,42 @@ SDLState::SDLState() {
+     RegisterFactory<TouchDevice>("sdl", std::make_shared<SDLTouchFactory>(*this));
+     // If the frontend is going to manage the event loop, then we dont start one here
+     start_thread = !SDL_WasInit(SDL_INIT_GAMECONTROLLER);
+-    if (start_thread && SDL_Init(SDL_INIT_GAMECONTROLLER) < 0) {
+-        LOG_CRITICAL(Input, "SDL_Init(SDL_INIT_GAMECONTROLLER) failed with: {}", SDL_GetError());
++    if (!start_thread) {
++        StartControllers();
+         return;
+     }
++
++    // Stars Deluxe (Windows): SDL_Init and opening the controllers read reports from each
++    // controller, and SDL waits for those without a time limit. A DualSense that never answered
++    // kept Stars Deluxe from ever showing its window (only a background process, empty log).
++    // So the poll thread starts SDL and the controllers itself, and we wait for it only briefly:
++    // if a controller hangs, the game still opens, and controllers that connect later still work.
++    initialized = true;
++    poll_thread = std::thread([this] {
++        using namespace std::chrono_literals;
++        if (SDL_Init(SDL_INIT_GAMECONTROLLER) < 0) {
++            LOG_CRITICAL(Input, "SDL_Init(SDL_INIT_GAMECONTROLLER) failed with: {}",
++                         SDL_GetError());
++            start_failed = true;
++            return;
++        }
++        StartControllers();
++        controllers_started = true;
++        while (initialized) {
++            SDL_PumpEvents();
++            std::this_thread::sleep_for(10ms);
++        }
++    });
++    for (int i = 0; i < 300 && !controllers_started && !start_failed; ++i) {
++        std::this_thread::sleep_for(std::chrono::milliseconds(10));
++    }
++    if (!controllers_started) {
++        LOG_WARNING(Input, "Controllers are taking long to start (a controller isn't answering);"
++                           " opening without waiting for them");
++    }
++}
++
++void SDLState::StartControllers() {
+     if (SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1") == SDL_FALSE) {
+         LOG_ERROR(Input, "Failed to set Hint for background events: {}", SDL_GetError());
+     }
+@@ -813,15 +845,6 @@ SDLState::SDLState() {
+     SDL_AddEventWatch(&SDLEventWatcher, this);
+ 
+     initialized = true;
+-    if (start_thread) {
+-        poll_thread = std::thread([this] {
+-            using namespace std::chrono_literals;
+-            while (initialized) {
+-                SDL_PumpEvents();
+-                std::this_thread::sleep_for(10ms);
+-            }
+-        });
+-    }
+     // Because the events for joystick connection happens before we have our event watcher
+     // added, we can just open all the joysticks right here
+     for (int i = 0; i < SDL_NumJoysticks(); ++i) {
+@@ -835,12 +858,14 @@ SDLState::~SDLState() {
+     UnregisterFactory<AnalogDevice>("sdl");
+     UnregisterFactory<MotionDevice>("sdl");
+     UnregisterFactory<TouchDevice>("sdl");
+-    CloseJoysticks();
+-    SDL_DelEventWatch(&SDLEventWatcher, this);
+ 
+     initialized = false;
+     if (start_thread) {
+         poll_thread.join();
++    }
++    CloseJoysticks();
++    SDL_DelEventWatch(&SDLEventWatcher, this);
++    if (start_thread && !start_failed) {
+         SDL_QuitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER);
+     }
+ }
+diff --git a/src/input_common/sdl/sdl_impl.h b/src/input_common/sdl/sdl_impl.h
+index 087e7af..c86a366 100644
+--- a/src/input_common/sdl/sdl_impl.h
++++ b/src/input_common/sdl/sdl_impl.h
+@@ -44,6 +44,10 @@ public:
+     /// Get all DevicePoller that use the SDL backend for a specific device type
+     Pollers GetPollers(Polling::DeviceType type) override;
+ 
++    bool IsStillStarting() const override {
++        return start_thread && !controllers_started && !start_failed;
++    }
++
+     /// Used by the Pollers during config
+     std::atomic<bool> polling = false;
+     Common::SPSCQueue<SDL_Event> event_queue;
+@@ -69,9 +73,17 @@ private:
+     std::shared_ptr<SDLAnalogFactory> analog_factory;
+     std::shared_ptr<SDLMotionFactory> motion_factory;
+ 
++    /// Sets the hints, adds the event watcher and opens the controllers already plugged in.
++    void StartControllers();
++
+     bool start_thread = false;
+     std::atomic<bool> initialized = false;
+ 
++    // Stars Deluxe (Windows): SDL starts the controllers on poll_thread, so a controller that
++    // never answers (seen with a DualSense) can't keep the window from opening.
++    std::atomic<bool> controllers_started = false;
++    std::atomic<bool> start_failed = false;
++
+     std::thread poll_thread;
+     // maximum events allowed in the queue - if more than this are there, something is wrong
+ };

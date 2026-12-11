@@ -987,7 +987,10 @@ namespace OneScreen
         else if (s_forcedOff)
         {
             s_forcedOff = false;
-            AutoPanelSetEnabled(AutoPanelEnabled());
+            if (inBox && !s_game.valid)
+                AutoPanelScreenClosed();
+            else
+                AutoPanelSetEnabled(AutoPanelEnabled());
         }
 
         if (s_ourAction && !ActionRunning())

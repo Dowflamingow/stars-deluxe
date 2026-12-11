@@ -13,7 +13,7 @@ OUT      := build
 PYTHON   ?= python3
 CODE_BIN ?=
 
-TESTS    := $(OUT)/record_test $(OUT)/photo_mode_test $(OUT)/quick_save_test $(OUT)/image_test $(OUT)/hires_test $(OUT)/band_column_test $(OUT)/layer_runs_test $(OUT)/pillarbox_test $(OUT)/input_capture_test $(OUT)/settings_test $(OUT)/settings_file_test $(OUT)/ui_host_test $(OUT)/party_data_test $(OUT)/action_queue_test $(OUT)/xmenu_test $(OUT)/battle_menu_test $(OUT)/keyboard_test $(OUT)/pokedex_test $(OUT)/native_screens_test $(OUT)/bag_test $(OUT)/map_test $(OUT)/party_menu_test $(OUT)/boxes_test $(OUT)/field_settle_test $(OUT)/catch_scenes_test $(OUT)/pc_anywhere_test $(OUT)/move_learn_test $(OUT)/rotom_prompt_test $(OUT)/theme_test $(OUT)/screen_buffer_test $(OUT)/poke_icons_test $(OUT)/festival_plaza_test $(OUT)/pelago_test $(OUT)/side_panels_test $(OUT)/battle_widescreen_test $(OUT)/field_fov_test
+TESTS    := $(OUT)/record_test $(OUT)/photo_mode_test $(OUT)/quick_save_test $(OUT)/image_test $(OUT)/hires_test $(OUT)/band_column_test $(OUT)/layer_runs_test $(OUT)/pillarbox_test $(OUT)/input_capture_test $(OUT)/settings_test $(OUT)/settings_file_test $(OUT)/ui_host_test $(OUT)/party_data_test $(OUT)/action_queue_test $(OUT)/xmenu_test $(OUT)/battle_menu_test $(OUT)/keyboard_test $(OUT)/pokedex_test $(OUT)/native_screens_test $(OUT)/bag_test $(OUT)/map_test $(OUT)/party_menu_test $(OUT)/boxes_test $(OUT)/field_settle_test $(OUT)/catch_scenes_test $(OUT)/pc_anywhere_test $(OUT)/move_learn_test $(OUT)/rotom_prompt_test $(OUT)/theme_test $(OUT)/screen_buffer_test $(OUT)/poke_icons_test $(OUT)/festival_plaza_test $(OUT)/pelago_test $(OUT)/side_panels_test $(OUT)/battle_widescreen_test $(OUT)/field_fov_test $(OUT)/zmove_text_test
 
 .DEFAULT_GOAL := all
 
@@ -66,6 +66,11 @@ $(OUT)/field_settle_test: field_settle_test.cpp ../Includes/FieldSettle.hpp
 	@mkdir -p $(OUT)
 	$(CXX) $(CXXFLAGS) field_settle_test.cpp -o $@
 
+TESTS += $(OUT)/panel_wait_test
+$(OUT)/panel_wait_test: panel_wait_test.cpp ../Includes/PanelWait.hpp
+	@mkdir -p $(OUT)
+	$(CXX) $(CXXFLAGS) panel_wait_test.cpp -o $@
+
 $(OUT)/catch_scenes_test: catch_scenes_test.cpp ../Includes/CatchScenes.hpp
 	@mkdir -p $(OUT)
 	$(CXX) $(CXXFLAGS) catch_scenes_test.cpp -o $@
@@ -88,6 +93,10 @@ $(OUT)/pc_anywhere_test: pc_anywhere_test.cpp ../Includes/PcAnywhereRules.hpp $(
 	@mkdir -p $(OUT)
 	$(CXX) $(CXXFLAGS) pc_anywhere_test.cpp $(SETTINGS_SRCS) -o $@
 
+$(OUT)/zmove_text_test: zmove_text_test.cpp ../Includes/Screens/ZMoveText.hpp
+	@mkdir -p $(OUT)
+	$(CXX) $(CXXFLAGS) zmove_text_test.cpp -o $@
+
 $(OUT)/field_fov_test: field_fov_test.cpp ../Includes/Widescreen.hpp ../Includes/PcAnywhereRules.hpp $(SETTINGS_SRCS) $(SETTINGS_HDRS)
 	@mkdir -p $(OUT)
 	$(CXX) $(CXXFLAGS) field_fov_test.cpp $(SETTINGS_SRCS) -o $@
@@ -109,7 +118,7 @@ $(OUT)/party_data_test: party_data_test.cpp ../Sources/PartyData.cpp ../Includes
 	@mkdir -p $(OUT)
 	$(CXX) $(CXXFLAGS) party_data_test.cpp ../Sources/PartyData.cpp -o $@
 
-UI_SRCS  := $(SETTINGS_SRCS) $(addprefix ../Sources/UI/,Raster.cpp Record.cpp Text.cpp Font.cpp Layer.cpp Icons.cpp Glyphs.cpp Demo.cpp) icon_service_stub.cpp
+UI_SRCS  := $(SETTINGS_SRCS) $(addprefix ../Sources/UI/,Raster.cpp Record.cpp Text.cpp Font.cpp Layer.cpp Icons.cpp Glyphs.cpp Demo.cpp) icon_service_stub.cpp lang_stub.cpp
 UI_HDRS  := $(wildcard ../Includes/UI/*.hpp) ../Includes/Settings.hpp
 PREVIEW  := ../analysis/private/ui-demo.png
 XMENU_PREVIEW := ../analysis/private/xmenu-preview.ppm
@@ -254,6 +263,7 @@ run: $(TESTS)
 	@mkdir -p previews
 	./$(OUT)/side_panels_test previews
 	./$(OUT)/field_fov_test
+	./$(OUT)/zmove_text_test
 	./$(OUT)/pelago_test $(OUT)
 	./$(OUT)/blur_test
 	$(PYTHON) -I blur_command_test.py
@@ -268,6 +278,7 @@ run: $(TESTS)
 	./$(OUT)/settings_test
 	./$(OUT)/settings_file_test
 	./$(OUT)/field_settle_test
+	./$(OUT)/panel_wait_test
 	./$(OUT)/catch_scenes_test
 	./$(OUT)/quick_save_test
 	./$(OUT)/record_test

@@ -37,6 +37,10 @@ namespace OneScreen
     // The clothing shop drawn in HD (KisekaeScreen): the panel stays off so the try-on model shows.
     void AutoPanelSetKisekae(bool on);
 
+    // An HD screen closed before its scene ended: ends the manual override, and the panel stays
+    // off until the scene changes (3 s at most, PanelWait.hpp).
+    void AutoPanelScreenClosed(void);
+
     void AutoPanelSetEnabled(bool enabled);
     bool AutoPanelEnabled(void);
 

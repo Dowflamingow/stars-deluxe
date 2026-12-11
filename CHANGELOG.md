@@ -6,6 +6,24 @@ All notable changes to Stars Deluxe, one section per release
 
 ## [Unreleased]
 
+## [0.1.0-beta.17]
+
+### Fixed
+
+- Leaving the Town Map, the bottom-screen panel stayed over the field for about half a second; closing the Bag or the PC, it flashed up for about a second before the X menu came back. The panel now stays off between two screens. Found and fixed by goldn.
+- After a Z-Move that did no damage (a type immunity), the battle text stayed hidden for the rest of the turn: the foe's move, "It doesn't affect…", and a failed SOS call's "Its help didn't appear!". The text now comes back with the first line after the Z-Move's cut-scene. Found and fixed by goldn.
+- Windows: on some older PCs Stars Deluxe closed as soon as the game started (Daniel, Intel
+  HD 4600 era PC). Such a graphics chip can list Vulkan without being able to run it, so the
+  switch to OpenGL for PCs without Vulkan never happened. Now it also switches when the chip is
+  too old for Vulkan 1.1, and if a start on Vulkan ever closes the app, the next start uses
+  OpenGL and says so (change it back in Emulation > Configure > Graphics). (HXW / Waysel07)
+- Windows: with a PS5 controller (DualSense) plugged in, Stars Deluxe sometimes never opened its
+  window: it only showed up as a background process in Task Manager, with an empty log. The
+  controller library waits without a time limit for each controller to answer while starting,
+  and that controller never did. Controllers now start next to the game instead of before it: if
+  one doesn't answer, the window still opens after 3 seconds, keyboard and mouse work, and the
+  log says "Controllers are taking long to start". (HXW / Waysel07)
+
 ## [0.1.0-beta.16]
 
 ### Added

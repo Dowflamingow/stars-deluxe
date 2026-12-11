@@ -26,6 +26,7 @@
 #include "Screens/BattleMenu.hpp"
 #include "Screens/Bag.hpp"
 #include "Screens/MoveLearn.hpp"
+#include "Screens/ZMoveText.hpp"
 #include "UI/Assets.hpp"
 #include "UI/Device.hpp"
 #include "UI/Layer.hpp"
@@ -282,8 +283,10 @@ namespace OneScreen
     // Stars Deluxe: cinematic moves. When a move is used ("X used Y!") the plates and the party
     // strip step aside so the animation plays on a clean screen; they come back as soon as an HP
     // value moves (the damage is still seen) or with the next command menu. A Z-Move (its
-    // "Z-Power" / "full-force" lines) also hides the message toasts until its damage lands.
-    static bool s_cinema = false, s_zCinema = false;
+    // "Z-Power" / "full-force" lines) also hides the message toasts until its damage lands, or the next
+    // message after its cut-scene.
+    static bool s_cinema = false, s_zCinema = false, s_zFullForce = false;
+    static std::string s_zEndedBy;   // test (battleui): the line that brought the text back after a Z-Move
     static std::string s_cinemaText;
     static u32 s_cinemaGauge = 0, s_cinemaFrames = 0;
     static bool s_cinemaToastsOff = false, s_cinemaMenuWas = false;
@@ -1295,6 +1298,17 @@ namespace OneScreen
                     s_cinemaStill = 0;
                     s_zCinema = false;
                 }
+                if (zLine)
+                    s_zFullForce = all.find("full-force") != std::string::npos;
+                else if (s_zCinema && HasInk(all))
+                {
+                    const UI::GameAssets *assets = UI::Assets();
+                    if (Screens::AfterZCutscene(all, s_zFullForce, assets != nullptr ? &assets->moveNames : nullptr))
+                    {
+                        s_zCinema = false;
+                        s_zEndedBy = Utils::Format("%s (full-force %d)", all.c_str(), s_zFullForce ? 1 : 0);
+                    }
+                }
             }
             s_cinemaMenuWas = menuNow && inBattle && on;
             if (s_cinema) s_cinemaFrames++;
@@ -2262,6 +2276,7 @@ namespace OneScreen
                + s_menu.Status(s_snap).substr(11) + "; " + MoveLearnStatus()
                + Utils::Format("; cinema %d reveal %lu frames %lu toasts-off %d gauge %lu (moves %lu) exp %ld still %lu",
                                s_cinema ? 1 : 0, s_cinemaReveal, s_cinemaFrames, s_cinemaToastsOff ? 1 : 0,
-                               s_cinemaGauge, BattleHpGaugeMoves(), (long)s_cinemaExp, s_cinemaStill) + BattleGaugeDebug();
+                               s_cinemaGauge, BattleHpGaugeMoves(), (long)s_cinemaExp, s_cinemaStill)
+               + "; z text back on \"" + s_zEndedBy + "\"" + BattleGaugeDebug();
     }
 }

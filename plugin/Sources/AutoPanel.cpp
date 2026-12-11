@@ -4,6 +4,7 @@
 
 #include "FieldSettle.hpp"
 #include "Panel.hpp"
+#include "PanelWait.hpp"
 #include "Scene.hpp"
 #include "Settings.hpp"
 #include "QuickSave.hpp"
@@ -25,8 +26,7 @@ namespace OneScreen
     static bool s_afterEvolution = false;
     static bool s_kisekae = false;        // the clothing shop's HD screen is up (AutoPanelSetKisekae)
     static bool s_nativeScreen = false;   // an HD screen draws the scene (AutoPanelSetNativeScreen)
-    static int s_xmenuWait = 0;         // frames the X menu's panel has been wanted but not shown
-    static const int XMenuPanelDelay = 15;
+    static PanelWait s_wait;            // no panel flash between two screens
     static bool s_battleGamePage = false; // the native battle menu is on a game screen it has no page for
     static bool s_largePage = false;      // a page whose bottom screen is the content (the Pokedex habitat map)
     static bool s_override = false;
@@ -62,10 +62,17 @@ namespace OneScreen
             s_afterEvolution = scene == "Zukan" && s_scene == "Evolution";
             s_scene = scene;
             s_override = false;
+            s_wait.Reset();
             if (scene == SceneTitle)
                 s_menuOpen = false;
             if (scene == SceneField)
+            {
                 s_settle.Enter();
+                // The panel of the screen just left (the Town Map's) must not stay up while the
+                // field state settles: it showed over the field for half a second or more.
+                if (s_enabled && ModeForScene(GetSettings(), scene, false) == SceneMode::Off)
+                    SetPanelMode(PanelMode::Off);
+            }
         }
 
         // The field state says whether the X menu is open. After entering the
@@ -106,16 +113,12 @@ namespace OneScreen
                                : (PanelMode)ModeForScene(GetSettings(), s_scene, s_menuOpen);
         if (want == GetPanelMode())
         {
-            s_xmenuWait = 0;
+            s_wait.wanted = 0;
             return false;
         }
-        // The X menu's own mode (Quick Link and the game's dialogs live there) must not
-        // flash on when X is pressed: the native X menu takes a few frames to see the menu
-        // and hold the panel off. Turn the panel on there only once it has been wanted for
-        // a while.
-        if (want != PanelMode::Off && s_scene == SceneField && s_menuOpen && ++s_xmenuWait < XMenuPanelDelay)
+        if (want != PanelMode::Off && GetPanelMode() == PanelMode::Off && !s_wait.Show(!scene.empty(), s_largePage))
             return false;
-        s_xmenuWait = 0;
+        s_wait.wanted = 0;
         SetPanelMode(want);
         return true;
     }
@@ -157,6 +160,12 @@ namespace OneScreen
     {
         s_enabled = enabled;
         s_override = false;
+    }
+
+    void AutoPanelScreenClosed(void)
+    {
+        s_override = false;
+        s_wait.Closed();
     }
 
     bool AutoPanelEnabled(void)
