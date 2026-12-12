@@ -24,7 +24,7 @@
     "note": "Notice while a quick save runs. Max 20"
   },
   "options.desc.battle_size.extra_small": {
-    "text": "L'affichage de combat à 65 %, chaque partie\ndans son coin : petit, et le plus de terrain.",
+    "text": "Affichage de combat à 65 %, chaque élément\ndans son coin : petit, et terrain au maximum.",
     "note": "Options description box, two lines split by \\n. Max 46 per line"
   },
   "options.desc.battle_size.medium": {
@@ -52,7 +52,7 @@
     "note": "Options description box, two lines split by \\n. Max 46 per line"
   },
   "options.desc.look_garchomp.on": {
-    "text": "Carchacrok chromatique violet, ailerons\nmagenta, selon hex (dès le prochain croisé).",
+    "text": "Carchacrok chromatique violet, ailerons\nmagenta, d'après hex (dès le prochain croisé).",
     "note": "Options description box, two lines split by \\n. Max 46 per line"
   },
   "options.desc.look_gengar.off": {
@@ -60,7 +60,7 @@
     "note": "Options description box, two lines split by \\n. Max 46 per line"
   },
   "options.desc.look_gengar.on": {
-    "text": "Ectoplasma chromatique en blanc, selon hex\n(à partir du prochain rencontré).",
+    "text": "Ectoplasma chromatique en blanc, d'après hex\n(à partir du prochain rencontré).",
     "note": "Options description box, two lines split by \\n. Max 46 per line"
   },
   "options.desc.look_onix.off": {
@@ -76,7 +76,7 @@
     "note": "Options description box, two lines split by \\n. Max 46 per line"
   },
   "options.desc.look_slowpoke.on": {
-    "text": "Ramoloss chromatique en lavande, selon hex\n(à partir du prochain rencontré).",
+    "text": "Ramoloss chromatique en lavande, d'après hex\n(à partir du prochain rencontré).",
     "note": "Options description box, two lines split by \\n. Max 46 per line"
   },
   "options.desc.menu_size.medium": {
@@ -84,11 +84,11 @@
     "note": "Options description box, two lines split by \\n. Max 46 per line"
   },
   "options.desc.menu_size.minimal": {
-    "text": "Le plus petit menu X : icônes seules ; le nom\nde celle choisie s'affiche dessous.",
+    "text": "Le plus petit menu X : icônes seules ; le nom\nde l'icône choisie s'affiche dessous.",
     "note": "Options description box, two lines split by \\n. Max 46 per line"
   },
   "options.desc.menu_size.small": {
-    "text": "Un menu X plus petit : boutons compacts aux\nnoms courts, pour voir plus du monde.",
+    "text": "Un menu X plus petit : boutons compacts aux\nnoms courts, pour voir davantage le décor.",
     "note": "Options description box, two lines split by \\n. Max 46 per line"
   },
   "options.desc.rotom.game_art": {
@@ -96,7 +96,7 @@
     "note": "Options description box, two lines split by \\n. Max 46 per line"
   },
   "options.desc.rotom.pixel": {
-    "text": "Motisma à côté du texte quand il parle :\nun sprite pixel, comme les jeux classiques.",
+    "text": "Motisma à côté du texte quand il parle :\nun sprite en pixel art, comme les vieux jeux.",
     "note": "Options description box, two lines split by \\n. Max 46 per line"
   },
   "options.desc.rotom.vector": {
@@ -432,7 +432,7 @@
     "note": "Stars menu entry; {value} is like 1/4096. Max 30"
   },
   "stars.shiny.note": {
-    "text": "Chance de chromatique par tirage : 1/8192, 1/4096 (celle du jeu), 1/2048, 1/1365 (avec le Charme Chroma), 1/1024, 1/512. Le Charme Chroma et les chaînes SOS ajoutent leurs tirages.",
+    "text": "Chances de chromatique par tirage : 1/8192, 1/4096 (celle du jeu), 1/2048, 1/1365 (avec le Charme Chroma), 1/1024, 1/512. Le Charme Chroma et les chaînes SOS ajoutent leurs tirages.",
     "note": "Stars menu description. Max 200"
   },
   "stars.value.off": {
@@ -480,7 +480,7 @@
     "note": "X menu side dock: QR Scanner on one line. Max 12"
   },
   "xmenu.dock.quick_link": {
-    "text": "Conn. Rapide",
+    "text": "Conn. rapide",
     "note": "X menu side dock: Quick Link on one line. Max 12"
   },
   "xmenu.dock.trainer_passport": {
